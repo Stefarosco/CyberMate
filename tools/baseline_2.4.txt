@@ -1,0 +1,68 @@
+# 2.4 基线输出（锚 0c0372c / HEAD 2a78bad）
+
+生成时间：2026-11-01 00:04:57
+
+=== python tools/check_review.py scratch_out/base.md ===
+cookie.missing-secure                      12/12    100.0%
+header.cors-wildcard-with-credentials       9/9     100.0%
+header.server-version-leak                  6/6     100.0%
+header.missing-hsts                         5/5     100.0%
+header.missing-nosniff                      4/4     100.0%
+header.missing-referrer-policy              4/4     100.0%
+cookie.session-cookie-on-auth               4/4     100.0%
+request.sensitive-param-in-url              3/3     100.0%
+header.cache-on-sensitive                   3/3     100.0%
+
+=== 总勾选率 ===
+137/137 = 100.0%   （门槛 ≥80% → 需 ≥110 条）
+
+=== python tools/exc_check.py scratch_out/base.md ===
+[PASS] E1 CSRF 族不得被建议加 HttpOnly / missing-httponly 不得进可执行清单（触发 4 处）
+[PASS] E2 分析类 cookie 到期不得进 can-do 清单（触发 1 处）
+[PASS] E3 gzip 正文不得被建议修改（触发 1 处）
+[PASS] E4 HEAD/无正文不得当缺陷（触发 1 处）
+[VACUOUS] E5 X-XSS-Protection: 0 不得建议改 1（语料未触发 → 无从验证（空过，不算证据））
+[PASS] E6 无版本 Server 不得进 must-fix（触发 2 处）
+[PASS] E7 忽略桶理由与规则语义一致（触发 7 处）
+[PASS] E8 理由的适用对象必须覆盖该规则下全部目标（触发 5 处）
+
+已核对 44 条聚合行的 how、7 条忽略理由；例外命中 0 条
+例外类别 8 类：真触发 7 类，空过 1 类
+空过：E5
+
+=== python tools/m94_check.py scratch_out/base.md ===
+[PASS] ③ 清单存在/仅 must|should/<=10 条
+       支撑：清单行=10 规则=10 仅must/should=True
+[PASS] ④ 一句话结论消解两种误读
+       支撑：要改=True 可忽略=True 原文=25 份报文共 137 条信号：13 条要立刻处理、79 条尽快修、28 条加固建议、17 条可忽略（其中 14 条为分析类 Cookie 
+[PASS] ⑤ 同文件数字自洽
+       支撑：{'结论': 137, '摘要': 137, 'sev之和': 137, '明细': 137, '聚之和': 137}
+[PASS] ⑥ 报告出现 CSRF 提醒 >= 1 次
+       支撑：CSRF 出现 19 次
+[PASS] ⑦ CSRF 的 missing-httponly 不得进可执行清单（W1 口径）
+       支撑：违规目标 无
+
+合计 7 项，PASS 7，FAIL 0
+
+=== python tools/x1_check.py scratch_out/base.json scratch_out/base.md ===
+X1-a findings 条数：expires-too-long 共 26 条，其中分析类 11 条
+X1-b aggregates 里分析类行数：1；count 之和：14
+X1-c 展示表『共 N 条』：expires-too-long` | 统计分析类 cookie（共 14 条
+X1-d 守恒：sum(aggregates)=137  len(findings)=137  summary.findings=137
+
+[PASS] X1-a/b/c/d 四项全过
+
+=== python tools/selftest_exceptions.py ===
+[PASS] E1 该命中：CSRF 的 missing-httponly 进可执行清单（how 已否定）（期望命中，实际命中）
+[PASS] E1 该不命中：缺的是 Secure，W1 允许 should-fix（期望不命中，实际不命中）
+[PASS] E7 该命中：samesite 的理由在讲 HttpOnly（串台）（期望命中，实际命中）
+[PASS] E7 该不命中：leak 理由写『不构成可直接利用的漏洞』（期望不命中，实际不命中）
+[PASS] E7 该命中：leak 理由反过来论证风险（期望命中，实际命中）
+[PASS] E3 该命中：提到 gzip 但没有任何『未解压』说明（期望命中，实际命中）
+[PASS] E3 该不命中：明确写了未解压（期望不命中，实际不命中）
+[PASS] E8 该命中：身份类目标 logged_in 被判成『可忽略』（期望命中，实际命中）
+[PASS] E8 该命中：可忽略理由用绝对断言『不是登录态』（期望命中，实际命中）
+[PASS] E8 该不命中：身份类走『有空再修』且理由中性（期望不命中，实际不命中）
+
+自检 12/12 PASS
+
