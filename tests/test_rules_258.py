@@ -94,8 +94,16 @@ class TestHeadExplainedButNotWarnedJ1(TempDirMixin):
         self.assertEqual(self.report.message_warnings, [])
 
     def test_key_still_present_in_dict(self):
-        self.assertIn("message_warnings", self.report.to_dict())
-        self.assertEqual(self.report.to_dict()["message_warnings"], [])
+        payload = self.report.to_dict()
+        self.assertIn("message_warnings", payload)
+        self.assertIsInstance(payload["message_warnings"], list)
+        self.assertEqual(payload["message_warnings"], [])
+
+    def test_key_present_in_json_and_is_list(self):
+        import json as _json
+        payload = _json.loads(self.report.to_json())
+        self.assertIn("message_warnings", payload)
+        self.assertIsInstance(payload["message_warnings"], list)
 
     def test_notes_still_explain_rfc(self):
         self.assertTrue(any("HEAD" in note for note in self.loaded.notes))
