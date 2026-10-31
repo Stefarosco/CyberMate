@@ -607,10 +607,28 @@ def render_markdown(results, *, meta) -> str:
         lines.append(f"- 格式：{item.source_format}")
         lines.append(f"- 事务数：{item.transactions}")
         shown = _visible_findings(item, meta["min_severity"])
+        # 2.4.7-X1：只做**渲染层**合并——同规则同类别（分析类 cookie）收成一行，
+        # findings / aggregates / 不变量一律不动，逐条证据仍可用 --json 查到。
+        merged_analytics = 0
+        if meta.get("aggregate", True):
+            kept = []
+            for finding in shown:
+                if is_analytics_cookie_noise(finding):
+                    merged_analytics += 1
+                    if merged_analytics > 1:
+                        continue
+                kept.append(finding)
+            shown = kept
         lines.append(f"- 信号：{len(shown)} 条（本文件全部 {len(item.findings)} 条，"
                      f"high {item.counters.get('high', 0)} / medium {item.counters.get('medium', 0)}"
                      f" / low {item.counters.get('low', 0)} / info {item.counters.get('info', 0)}）")
         lines.append("")
+        if merged_analytics > 1:
+            lines.append(
+                f"- 说明：分析类 cookie 的 `cookie.expires-too-long` 已收成一行，"
+                f"共 {merged_analytics} 条，逐条见 `--json`（findings 未合并）"
+            )
+            lines.append("")
         if not shown:
             lines.append("（无可展示信号）")
             lines.append("")
