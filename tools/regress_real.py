@@ -77,6 +77,8 @@ def run_one(path, analyzer, loader, https_mode="auto"):
         "untraced_degradations": [],
         "scheme": None,
         "https_hint": None,
+        "message_warnings": [],
+        "message_warnings_has_key": None,
     }
     try:
         loaded = loader.load_exchange(path)
@@ -132,6 +134,12 @@ def run_one(path, analyzer, loader, https_mode="auto"):
                 result["untraced_degradations"].append(
                     f"t{index}.{where} body_kind={kind} 但没有 warning 也没有 notes")
 
+    payload = report.to_dict()
+    result["message_warnings_has_key"] = "message_warnings" in payload
+    result["message_warnings"] = payload.get("message_warnings") or []
+    missing, extra = message_warning_correspondence(exchange, payload)
+    result["message_warnings_missing"] = [f"{w} t{t}: {x[:60]}" for w, t, x in missing]
+    result["message_warnings_extra"] = [f"{w} t{t}: {x[:60]}" for w, t, x in extra]
     findings = list(report.findings)
     result["findings"] = len(findings)
     counts = Counter(f.severity for f in findings)
@@ -170,6 +178,10 @@ def render_table(results, color=True):
             anomaly = f"{len(r['evidence_violations'])} 条 evidence 不在 canonical_text 里"
         elif r.get("untraced_degradations"):
             anomaly = "降级未留痕：" + "；".join(r["untraced_degradations"])
+        elif r.get("message_warnings_missing"):
+            anomaly = f"message_warnings 漏传播 {len(r['message_warnings_missing'])} 条"
+        elif r.get("message_warnings_extra"):
+            anomaly = f"message_warnings 多出 {len(r['message_warnings_extra'])} 条非真警告"
         rows.append([
             r["file"], _cell(r["source_format"]), _cell(r.get("scheme")),
             _cell(r["transactions"]),
@@ -225,6 +237,32 @@ def render_markdown(results):
     return "\n".join(lines)
 
 
+def message_warning_correspondence(exchange, payload):
+    """2.5.8-J2：message_warnings 必须与报文层 warnings **一一对应**。
+
+    返回 (missing, extra)：
+      missing = 报文层有、报告里没有（漏传播）
+      extra   = 报告里有、报文层没有（把 note 当 warning，会让"非空"判据假绿）
+    """
+    actual = []
+    for index, txn in enumerate(getattr(exchange, "transactions", []) or []):
+        for where, message in (("request", txn.request), ("response", txn.response)):
+            if message is None:
+                continue
+            for warning in (getattr(message, "warnings", None) or []):
+                actual.append((where, index, warning))
+    reported = []
+    for item in (payload.get("message_warnings") or []):
+        if isinstance(item, dict):
+            reported.append((item.get("where"), item.get("transaction"),
+                             item.get("warning")))
+        else:
+            reported.append(tuple(item))
+    missing = [entry for entry in actual if entry not in reported]
+    extra = [entry for entry in reported if entry not in actual]
+    return missing, extra
+
+
 def summarize_body_paths(result):
     """把一份样本的正文本定界压成短标签：resp=truncated、req=content-length 等。"""
     parts = []
@@ -267,6 +305,13 @@ def summarize(results):
         "notes_total": sum(len(r["notes"]) for r in results),
         "body_kind_counts": _body_kind_counts(results),
         "untraced_degradations": sum(len(r.get("untraced_degradations") or []) for r in results),
+        "message_warnings_total": sum(len(r.get("message_warnings") or []) for r in results),
+        "message_warnings_key_ok": all(r.get("message_warnings_has_key") in (True, None)
+                                       for r in results),
+        "message_warnings_missing": sum(len(r.get("message_warnings_missing") or [])
+                                        for r in results),
+        "message_warnings_extra": sum(len(r.get("message_warnings_extra") or [])
+                                      for r in results),
     }
 
 
@@ -305,7 +350,11 @@ def main(argv=None):
                          ensure_ascii=False, indent=2))
     else:
         color = not args.no_color and sys.stdout.isatty()
-        print(f"CyberMate 真实样本回归  |  目录 {os.path.relpath(args.dir, ROOT)}"
+        try:
+            shown_dir = os.path.relpath(args.dir, ROOT)
+        except ValueError:          # --dir 在另一个盘符上（跨盘 relpath 会抛）
+            shown_dir = os.path.abspath(args.dir)
+        print(f"CyberMate 真实样本回归  |  目录 {shown_dir}"
               f"  |  样本 {summary['files']} 份\n")
         print(render_table(results, color=color))
         print()
@@ -321,7 +370,11 @@ def main(argv=None):
         bk = summary["body_kind_counts"]
         if bk:
             print("正文定界分布：" + "、".join(f"{k} {v}" for k, v in sorted(bk.items())))
-        print(f"降级未留痕：{summary['untraced_degradations']} 处")
+        print(f"降级未留痕：{summary['untraced_degradations']} 处"
+              f"    message_warnings 合计 {summary['message_warnings_total']} 条"
+              f"（键存在：{summary['message_warnings_key_ok']}）")
+        print(f"message_warnings 传播对应：漏 {summary['message_warnings_missing']} 条"
+              f" / 多 {summary['message_warnings_extra']} 条（2.5.8-J2）")
         print(f"适配 notes 合计：{summary['notes_total']} 条"
               f"    evidence 子串违规：{summary['evidence_violations']} 条")
         if summary["failed"]:
