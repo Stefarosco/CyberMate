@@ -1,0 +1,14 @@
+========== REQUEST ==========
+GET /graphql HTTP/1.1
+Host: app.example.com
+Content-Type: application/json
+Content-Length: 17
+
+{"query":"{a}"}   
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer

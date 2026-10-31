@@ -1,0 +1,14 @@
+========== REQUEST ==========
+GET /login HTTP/1.1
+Host: shop.example.com
+Cookie: PHPSESSID=abc123
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: PHPSESSID=abc123; Path=/; Domain=localhost
+Set-Cookie: pref=dark; Secure; HttpOnly; SameSite=Lax
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Cache-Control: no-store

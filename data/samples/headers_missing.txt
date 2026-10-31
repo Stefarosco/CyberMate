@@ -1,0 +1,9 @@
+========== REQUEST ==========
+GET / HTTP/1.1
+Host: legacy.example.com
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Server: nginx/1.18.0
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'

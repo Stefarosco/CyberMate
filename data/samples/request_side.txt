@@ -1,0 +1,12 @@
+========== REQUEST ==========
+GET /search?session_id=abc&q=1&q=2&page=1 HTTP/1.1
+Host: app.example.com
+Cookie: sid=xyz
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Cache-Control: no-store
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer

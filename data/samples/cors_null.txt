@@ -1,0 +1,13 @@
+========== REQUEST ==========
+GET /api/file HTTP/1.1
+Host: api.example.com
+Origin: null
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: application/json
+Access-Control-Allow-Origin: null
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Cache-Control: no-store

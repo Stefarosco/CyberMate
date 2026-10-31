@@ -1,0 +1,10 @@
+========== REQUEST ==========
+GET /embed HTTP/1.1
+Host: legacy.example.com
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+X-Frame-Options:
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer

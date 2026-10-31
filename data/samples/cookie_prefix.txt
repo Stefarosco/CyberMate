@@ -1,0 +1,9 @@
+========== REQUEST ==========
+GET / HTTP/1.1
+Host: shop.example.com
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: __Host-sid=1; Path=/; Domain=example.com
+Set-Cookie: __Secure-token=2; SameSite=None

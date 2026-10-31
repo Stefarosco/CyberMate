@@ -1,0 +1,15 @@
+========== REQUEST ==========
+GET /account HTTP/1.1
+Host: shop.example.com
+Cookie: sessionid=abc
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Strict-Transport-Security: max-age=63072000; includeSubDomains
+Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Cache-Control: no-store
+Set-Cookie: sessionid=abc; Secure; HttpOnly; SameSite=Strict; Path=/

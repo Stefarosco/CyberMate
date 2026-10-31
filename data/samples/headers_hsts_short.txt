@@ -1,0 +1,12 @@
+========== REQUEST ==========
+GET / HTTP/1.1
+Host: secure.example.com
+
+========== RESPONSE ==========
+HTTP/1.1 200 OK
+Content-Type: text/html
+Strict-Transport-Security: max-age=300
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: no-referrer
+Cache-Control: no-store
