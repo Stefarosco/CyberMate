@@ -345,7 +345,7 @@ def aggregate(findings, *, files_by_rule=None):
         key = (finding.rule_id, target)
         row = buckets.get(key)
         if row is None:
-            action = ACTIONS.get(finding.rule_id)
+            action = effective_action(finding)   # 2.4.4-P0：聚合必须与明细同一口径
             buckets[key] = {
                 "rule_id": finding.rule_id,
                 "target": target,
@@ -382,6 +382,15 @@ _IGNORE_ANALYTICS = Action(
 )
 
 
+_CSRF_OTHER_RULES = Action(
+    verdict="optional", who="后端",
+    how=("这枚 Cookie 可以加 Secure（不影响前端 JS 读取），但**不要**加 HttpOnly："
+         "CSRF token 必须能被 JS 读取才能回显到请求头"),
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'csrf|xsrf'",
+    impact="加了 HttpOnly 会让前端拿不到 token，表单提交/接口调用直接失败（功能中断）",
+)
+
+
 def effective_action(finding) -> Action | None:
     """某条 finding 实际适用的处置建议（target-aware override 都在这里）。
 
@@ -392,8 +401,10 @@ def effective_action(finding) -> Action | None:
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
-    if finding.rule_id == "cookie.missing-httponly" and csrf_cookie_name(finding):
-        return _CSRF_HTTPONLY_OVERRIDE
+    if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):
+        if finding.rule_id == "cookie.missing-httponly":
+            return _CSRF_HTTPONLY_OVERRIDE
+        return _CSRF_OTHER_RULES      # 其余 cookie 规则 → optional，不进「现在就要动手」
     if finding.rule_id == "cookie.expires-too-long":
         evidence = (finding.evidence or "").lower()
         if any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS):
