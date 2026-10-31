@@ -370,7 +370,7 @@ class TestDeterminism(TempDirMixin):
         output = self.report_for(doc)
         pairs = []
         for line in output.splitlines():
-            if line.startswith("#### "):
+            if line.startswith("#### ") and "（" in line:
                 rule_id = line[5:].split("（")[0].strip("`")
                 severity = line.rsplit("（", 1)[1].rstrip("）")
                 pairs.append((severity, rule_id))
