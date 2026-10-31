@@ -594,7 +594,8 @@ def render_markdown(results, *, meta) -> str:
             lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
             for row in rows:
                 lines.append(
-                    f"| {markdown_code(row['rule_id'])} | {markdown_cell(row['target'])}"
+                    f"| {markdown_code(row['rule_id'])} | "
+                    f"{markdown_cell(row['target'] + ('（共 %d 条，逐条见 --json）' % row['count'] if row['count'] > 1 else ''))}"
                     f" | {row['count']} | {row['files']} | {row['severity']}"
                     f" | {ac.VERDICT_DISPLAY[row['verdict']]} | {row['who']}"
                     f" | {markdown_cell(row['how'])} |"

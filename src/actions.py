@@ -315,6 +315,18 @@ def aggregate_target(finding) -> str:
     rule_id = finding.rule_id
     evidence = finding.evidence or ""
     if rule_id.startswith("cookie."):
+        if rule_id == "cookie.expires-too-long":
+            # 2.4.7-X1：合并键是「规则 + 目标类别」，不是 cookie 名
+            _, _, rest0 = evidence.partition(":")
+            name0 = rest0.strip().split("=", 1)[0].lower()
+            if any(marker in name0 for marker in
+                   ("_ga", "_gid", "_fbp", "cfz_", "kndctr_", "_zap", "nid", "aec",
+                    "wmf-uniq", "gvc")):
+                return "统计分析类 cookie"
+            if any(marker in name0 for marker in
+                   ("logged_in", "_octo", "session", "sid", "host-ss", "secure-")):
+                return "会话身份类 cookie"
+            return "其它 cookie"
         # 证据行形如 `Set-Cookie: sid=abc; Path=/` 或 `Cookie: sid=1`
         head, _, rest = evidence.partition(":")
         if head.strip().lower() in ("set-cookie", "cookie"):
