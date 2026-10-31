@@ -466,6 +466,9 @@ def render_markdown(results, *, meta) -> str:
     if not blocks["top"]:
         lines.append("（没有必须立刻处理的项）")
     else:
+        lines.append("> 排序口径：按**实际后果**排（must-fix 先于 should-fix，同级按责任方），"
+                     "不按 severity 字母序，也不按命中数。")
+        lines.append("")
         lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
         for index, entry in enumerate(blocks["top"], start=1):
@@ -560,6 +563,14 @@ def render_markdown(results, *, meta) -> str:
             header_text = finding.header if finding.header is not None else "—"
             lines.append(f"- header：{markdown_code(header_text)}")
             lines.append(f"- 证据：{markdown_code(finding.evidence)}")
+            action = ac.effective_action(finding)
+            if action is not None:
+                lines.append(f"- 处置：{action.verdict}"
+                             f"（{ac.VERDICT_DISPLAY[action.verdict]}）")
+                lines.append(f"- 谁改：{action.who}")
+                lines.append(f"- 改什么：{markdown_text(action.how)}")
+                lines.append(f"- 怎么验证：{markdown_code(action.verify)}")
+                lines.append(f"- 不改会怎样：{markdown_text(action.impact)}")
             lines.append(f"- 依据：{markdown_text(finding.rationale)}")
             if finding.refs:
                 lines.append(f"- 参考：{', '.join(markdown_code(ref) for ref in finding.refs)}")
@@ -698,6 +709,10 @@ def render_html(results, *, meta) -> str:
     if not blocks["top"]:
         body.append("<p>（没有必须立刻处理的项）</p>")
     else:
+        body.append(
+            "<p>排序口径：按实际后果排（must-fix 先于 should-fix，同级按责任方），"
+            "不按 severity 字母序，也不按命中数。</p>"
+        )
         body.append(_html_table(
             ("#", "问题", "谁改", "改什么", "怎么验证", "不改会怎样", "命中"),
             [
@@ -790,6 +805,7 @@ def render_html(results, *, meta) -> str:
                 f"<span class=\"{severity_class}\">{escape_html(finding.severity)}</span></h4>"
             )
             header_text = finding.header if finding.header is not None else "—"
+            action = ac.effective_action(finding)
             # 证据：先转义，再用 <mark> 高亮；绝不进 href/src/事件属性
             evidence = f"<mark>{escape_html(finding.evidence)}</mark>"
             body.append(_html_table(
@@ -799,6 +815,14 @@ def render_html(results, *, meta) -> str:
                     ("transaction", str(finding.transaction)),
                     ("header", f"<code>{escape_html(header_text)}</code>"),
                     ("证据", evidence),
+                    ("处置", escape_html(
+                        f"{action.verdict}（{ac.VERDICT_DISPLAY[action.verdict]}）"
+                    ) if action is not None else "—"),
+                    ("谁改", escape_html(action.who) if action is not None else "—"),
+                    ("改什么", escape_html(action.how) if action is not None else "—"),
+                    ("怎么验证", f"<code>{escape_html(action.verify)}</code>"
+                                if action is not None else "—"),
+                    ("不改会怎样", escape_html(action.impact) if action is not None else "—"),
                     ("依据", escape_html(finding.rationale)),
                     ("参考", escape_html(", ".join(finding.refs)) if finding.refs else "—"),
                 ],
