@@ -1492,6 +1492,45 @@ class TestExpiresAggregation(ReportCase):
 # ---------------------------------------------------------------------------
 # 19. 2.4.3-N7：JSON 契约自带三条不变量
 # ---------------------------------------------------------------------------
+    def test_x1_merge_happens_only_in_render_and_aggregates(self):
+        """2.4.7-X1：findings 永不合并；合并只发生在展示表与 aggregates。
+
+        ① aggregates 里该规则（分析类类别）合成 1 行，count == 明细条数
+        ② findings 里仍是 3 条，evidence 各自完整（不得被合并吞掉）
+        ③ 展示表里出现 1 行，并注明「共 3 条」
+        """
+        cookies = ["_ga=1; Max-Age=99999999; Path=/",
+                   "_gid=2; Max-Age=99999999; Path=/",
+                   "_fbp=3; Max-Age=99999999; Path=/"]
+        path = self.write("x1.raw", raw_document(
+            response_headers=[("Content-Type", "text/html")]
+            + [("Set-Cookie", item) for item in cookies]))
+        payload = json_report(self, path)
+        findings = [f for f in payload.get("findings") or []
+                    if f["rule_id"] == "cookie.expires-too-long"]
+        # ① findings 层不得合并，且证据各自完整
+        self.assertEqual(len(findings), 3, f"X1-②：findings 必须仍是 3 条，实际 {len(findings)}")
+        evidences = [f["evidence"] for f in findings]
+        self.assertEqual(len(set(evidences)), 3, f"X1-②：三条 evidence 必须各自独立，实际 {evidences}")
+        for evidence in evidences:
+            self.assertIn("Set-Cookie:", evidence, f"X1-②：证据必须完整可复核，实际 {evidence!r}")
+        # ② aggregates 里该规则合成 1 行，count == 明细条数
+        rows = [a for a in payload.get("aggregates") or []
+                if a["rule_id"] == "cookie.expires-too-long"]
+        self.assertEqual(len(rows), 1,
+                         f"X1-①：aggregates 里该规则应合成 1 行，实际 {len(rows)} 行：{rows}")
+        self.assertEqual(rows[0]["count"], len(findings),
+                         f"X1-①：聚合 count 必须等于明细条数 {len(findings)}，实际 {rows[0]['count']}")
+        # ③ 展示表 1 行 + 注明条数
+        markdown = self.build(path)
+        detail = chr(10).join(section_lines(markdown, "输入明细"))
+        table_rows = [line for line in detail.splitlines()
+                      if line.strip().startswith("|") and "cookie.expires-too-long" in line]
+        self.assertEqual(len(table_rows), 1,
+                         f"X1-③：展示表应只有 1 行该规则，实际 {len(table_rows)}")
+        self.assertIn("共 3 条", table_rows[0],
+                      f"X1-③：合并行必须注明条数，实际 {table_rows[0]!r}")
+
     def test_no_aggregate_restores_per_item_detail(self):
         """`--no-aggregate` 必须让明细回到逐条：合并是聚合的渲染产物，不能不可逆。
 
@@ -2080,6 +2119,41 @@ class TestIgnoreSectionSplit(ReportCase):
             self.assertNotIn(banned, ignore_region,
                              f"E8：理由不得断言某类目标不存在（{banned}），实际节={ignore_region!r}")
 
+
+
+class TestExceptionListReverseAnchors(ReportCase):
+    """通用规则（主管认可）：例外清单里的每个目标，必须仍有一条非 ignore 的建议。
+
+    针对「整枚豁免」这类退化——它是"少报了几条"，正常断言抓不到；
+    但只要某个目标上的建议**全部**变成 ignore，这条就会红。
+    """
+
+    CSRF_NAMES = ("_xsrf", "__Host-js_csrf", "csrftoken", "XSRF-TOKEN", "_csrf")
+
+    def _sample(self, name):
+        return self.write(f"anchor_{name.replace(chr(45), chr(95))}.raw", raw_document(
+            response_headers=[("Content-Type", "text/html"),
+                              ("Set-Cookie", f"{name}=abc; Path=/")]))
+
+    def test_each_exception_target_keeps_a_non_ignore_suggestion(self):
+        for name in self.CSRF_NAMES:
+            with self.subTest(cookie=name):
+                payload = json_report(self, self._sample(name))
+                findings = [f for f in payload.get("findings") or []
+                            if name in f["evidence"]]
+                self.assertTrue(findings, f"前置：{name} 应产生 finding")
+                non_ignore = [f["rule_id"] for f in findings if f["verdict"] != "ignore"]
+                self.assertTrue(non_ignore,
+                                f"反向锚：{name} 的建议不得全部被豁免，实际 "
+                                f"{[(f['rule_id'], f['verdict']) for f in findings]}")
+
+    def test_ignore_only_for_the_rule_that_would_be_harmful(self):
+        """豁免只给"照做会变糟"的那一条（HttpOnly），不得扩散到同目标其它规则。"""
+        payload = json_report(self, self._sample("_xsrf"))
+        ignored = {f["rule_id"] for f in payload.get("findings") or []
+                   if "_xsrf" in f["evidence"] and f["verdict"] == "ignore"}
+        self.assertEqual(ignored, {"cookie.missing-httponly"},
+                         f"豁免范围必须是{{cookie.missing-httponly}}，实际 {ignored}")
 
 if __name__ == "__main__":
     unittest.main()
