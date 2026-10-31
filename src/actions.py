@@ -1,0 +1,301 @@
+"""行动建议层（阶段 2.4.1-M2）：把每条规则翻译成「谁改什么、怎么验证、不改会怎样」。
+
+设计原则：
+
+* **不改分析层**：本模块只读 `analyzer.RULE_SPECS` 的 rule_id 做对账，23 条规则一条不许缺
+  （缺了就由测试拦下）。verdict / who / how / verify / impact 全部在这里维护。
+* `how` 必须具体到**头名或属性名 + 目标值**，不许写"建议加固"这类空话；
+* `verify` 必须**可直接照抄执行**（curl / grep 之类），不是"检查一下"；
+* `impact` 说**会怎样**，不写"存在风险"这种可以塞进任何一条的句子。
+* `verdict` 四态：`must-fix`（现在就要动手）/ `should-fix`（尽快）/ `optional`（有空再说）/
+  `ignore`（多数场景可忽略）。M1 的"现在就要动手"= must-fix + should-fix。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+try:                                          # 包内 / 脚本直跑双模式
+    from . import analyzer as az
+except ImportError:                           # pragma: no cover
+    import analyzer as az                     # type: ignore[no-redef]
+
+VERDICTS = ("must-fix", "should-fix", "optional", "ignore")
+VERDICT_DISPLAY = {
+    "must-fix": "现在就要动手",
+    "should-fix": "尽快修",
+    "optional": "有空再修",
+    "ignore": "多数场景可忽略",
+}
+# 影响排序权重（M1 要求"按影响排序，不是按 rule_id 字母序"）
+VERDICT_WEIGHT = {"must-fix": 3, "should-fix": 2, "optional": 1, "ignore": 0}
+WHO_ORDER = ("安全", "后端", "运维", "前端", "产品或运营")
+
+
+@dataclass(frozen=True)
+class Action:
+    """一条规则的处置建议。字段含义见模块 docstring。"""
+
+    verdict: str
+    who: str
+    how: str
+    verify: str
+    impact: str
+
+    def __post_init__(self):
+        if self.verdict not in VERDICTS:
+            raise ValueError(f"未知 verdict {self.verdict!r}")
+        if not self.how.strip() or not self.verify.strip() or not self.impact.strip():
+            raise ValueError("how / verify / impact 都不能为空")
+
+
+ACTIONS = {
+    # ---------------- cookie（8 条） ----------------
+    "cookie.missing-httponly": Action(
+        verdict="should-fix", who="后端",
+        how="在 Set-Cookie 里补 HttpOnly 属性，例如 "
+            "`Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax`",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i httponly",
+        impact="脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。",
+    ),
+    "cookie.missing-secure": Action(
+        verdict="must-fix", who="后端",
+        how="在 Set-Cookie 里补 Secure 属性：`Set-Cookie: sid=...; Secure`，"
+            "并确认站点只走 HTTPS",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i secure",
+        impact="同一枚 Cookie 会在明文 HTTP 请求里明文发送，公共 Wi-Fi 上可被直接抓走。",
+    ),
+    "cookie.missing-samesite": Action(
+        verdict="should-fix", who="后端",
+        how="在 Set-Cookie 里补 `SameSite=Lax`（需要跨站携带时用 `SameSite=None; Secure`）",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i samesite",
+        impact="别的站点发起请求时浏览器会自动带上这枚 Cookie，可被用于跨站请求伪造。",
+    ),
+    "cookie.samesite-none-without-secure": Action(
+        verdict="must-fix", who="后端",
+        how="把同一处 Set-Cookie 改成 `SameSite=None; Secure` 两属性并存",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i 'samesite=none'",
+        impact="Chrome 等浏览器会直接丢弃这枚 Cookie，登录态时有时无。",
+    ),
+    "cookie.domain-too-wide": Action(
+        verdict="should-fix", who="后端",
+        how="把 Domain 收窄到具体主机或去掉 Domain 属性（默认只作用于当前主机）",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i domain",
+        impact="同一主域下的任意子域（包括别人托管的一个子域）都能收到这枚 Cookie。",
+    ),
+    "cookie.expires-too-long": Action(
+        verdict="optional", who="后端",
+        how="把 Max-Age 缩到 30 天以内，或在 Set-Cookie 里改用会话 Cookie（不写 Max-Age/Expires）",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
+        impact="一枚被盗的 Cookie 能用很久，事后很难靠过期止损。",
+    ),
+    "cookie.prefix-violation": Action(
+        verdict="must-fix", who="后端",
+        how="名字以 `__Secure-` 开头就必须带 Secure、以 `__Host-` 开头必须带 Secure 且无 Domain，"
+            "或在两端都改名去掉前缀",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -E '__Secure-|__Host-'",
+        impact="浏览器会拒收这枚 Cookie，功能直接失效（不会静默降级）。",
+    ),
+    "cookie.session-cookie-on-auth": Action(
+        verdict="optional", who="后端",
+        how="按需补 `Max-Age=86400`（要持久登录）或明确保持会话 Cookie；"
+            "关键操作要求二次验证",
+        verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
+        impact="关掉浏览器就要重新登录；若被他人拿到这枚 Cookie，在有效期内可直接冒用。",
+    ),
+    # ---------------- response header（11 条） ----------------
+    "header.missing-hsts": Action(
+        verdict="should-fix", who="运维",
+        how="HTTPS 响应加 `Strict-Transport-Security: max-age=31536000`"
+            "（确认全站 HTTPS 后再加 `; includeSubDomains`）",
+        verify="curl -sI https://<域名>/ | grep -i strict-transport-security",
+        impact="首次访问仍可能被降到明文 HTTP，之后每次请求都可能被中间人劫持。",
+    ),
+    "header.hsts-short-max-age": Action(
+        verdict="optional", who="运维",
+        how="把 `Strict-Transport-Security` 的 max-age 提到 31536000（一年）以上",
+        verify="curl -sI https://<域名>/ | grep -i strict-transport-security",
+        impact="HSTS 保护窗口太短，频繁回落到不强制 HTTPS 的状态。",
+    ),
+    "header.missing-nosniff": Action(
+        verdict="should-fix", who="后端",
+        how="响应加 `X-Content-Type-Options: nosniff`",
+        verify="curl -sI https://<域名>/ | grep -i x-content-type-options",
+        impact="浏览器可能把上传的文本文件当脚本执行，上传功能等于半个 XSS 入口。",
+    ),
+    "header.missing-frame-options": Action(
+        verdict="should-fix", who="后端",
+        how="响应加 `X-Frame-Options: DENY`（或 CSP `frame-ancestors 'none'`）",
+        verify="curl -sI https://<域名>/ | grep -iE 'x-frame-options|frame-ancestors'",
+        impact="任何站点都能把这页嵌进 iframe，诱导已登录用户点击（点击劫持）。",
+    ),
+    "header.weak-csp": Action(
+        verdict="should-fix", who="后端",
+        how="把 CSP 里的 `'unsafe-inline'` 换成 nonce/hash（如 `script-src 'nonce-<随机串>'`），"
+            "把 `'unsafe-eval'` 去掉，把单独的 `*` 收窄成明确来源",
+        verify="curl -sI https://<域名>/ | grep -i content-security-policy",
+        impact="CSP 对注入脚本基本不起拦截作用，XSS 一旦出现就等于没有防线。",
+    ),
+    "header.cors-wildcard-with-credentials": Action(
+        verdict="should-fix", who="后端",
+        how="把 `Access-Control-Allow-Origin: *` 改成明确的允许来源，"
+            "或去掉 `Access-Control-Allow-Credentials: true`",
+        verify="curl -sI -H 'Origin: https://example.com' https://<域名>/ | grep -i access-control-allow",
+        impact="浏览器会直接拒绝该响应，跨域接口在他们的站点上不可用（功能失效，不是数据泄露）。",
+    ),
+    "header.cors-reflect-origin": Action(
+        verdict="must-fix", who="后端",
+        how="不要原样回显 `Origin`：改成固定白名单比对，命中才回写具体来源，"
+            "并去掉无关来源的 `Access-Control-Allow-Credentials: true`",
+        verify="curl -sI -H 'Origin: https://evil.example' https://<域名>/ | grep -i access-control-allow-origin",
+        impact="任意站点都能带着用户的 Cookie 读走接口数据，等于把登录态借给别人。",
+    ),
+    "header.cors-null-origin": Action(
+        verdict="should-fix", who="后端",
+        how="在 CORS 白名单里删掉 `null`（`Access-Control-Allow-Origin: null` 一律不放行）",
+        verify="curl -sI -H 'Origin: null' https://<域名>/ | grep -i access-control-allow-origin",
+        impact="沙箱 iframe 与本地文件页都能借 `null` 来源取得跨域读取权限。",
+    ),
+    "header.server-version-leak": Action(
+        verdict="optional", who="运维",
+        how="把 `Server` / `X-Powered-By` 换成不带版本的字符串（如 `Server: web`），"
+            "或在反向代理里 `server_tokens off`",
+        verify="curl -sI https://<域名>/ | grep -iE '^(server|x-powered-by)'",
+        impact="攻击者能直接对号入座已知版本漏洞，省掉一轮探测。",
+    ),
+    "header.missing-referrer-policy": Action(
+        verdict="optional", who="后端",
+        how="HTML 响应加 `Referrer-Policy: strict-origin-when-cross-origin`",
+        verify="curl -sI https://<域名>/ | grep -i referrer-policy",
+        impact="跳转到第三方时可能把带查询参数的完整 URL 一起送出去（可能含 token）。",
+    ),
+    "header.cache-on-sensitive": Action(
+        verdict="should-fix", who="后端",
+        how="对含会话或敏感字段的响应加 `Cache-Control: no-store`（可配 `Pragma: no-cache`）",
+        verify="curl -sI https://<域名>/ | grep -i cache-control",
+        impact="中间的共享缓存或下一个用户可能拿到这份内容，造成越权读取。",
+    ),
+    # ---------------- request（4 条） ----------------
+    "request.sensitive-param-in-url": Action(
+        verdict="must-fix", who="前端",
+        how="把会话类参数从查询串移到请求头或 POST 表单"
+            "（Cookie / `Authorization: Bearer <token>`），URL 只保留业务参数",
+        verify="grep -oE '(sid|token|session|access_token)=[^&]*' <抓包文件>",
+        impact="token 会进浏览器历史、Referer 头和代理日志，等于长期公开散发凭据。",
+    ),
+    "request.get-with-body": Action(
+        verdict="must-fix", who="前端",
+        how="把带正文的请求改成 `POST`（或 `PUT`），GET 只用于无副作用的读取",
+        verify="grep -nE '^GET .*\\\\r?$' <抓包文件>  # 再对照是否有 Content-Length/Transfer-Encoding",
+        impact="中间缓存、代理与部分客户端会丢弃或重放这个正文，请求结果不可预期。",
+    ),
+    "request.cookie-over-http": Action(
+        verdict="must-fix", who="运维",
+        how="把该 URL 全量改走 HTTPS 并加 301 跳转，Cookie 补 `Secure` 属性",
+        verify="curl -sI http://<域名>/ | head -3   # 应返回 301 到 https://",
+        impact="Cookie 在明文链路上传输，同网段任何人都能直接读走登录态。",
+    ),
+    "request.duplicate-param": Action(
+        verdict="should-fix", who="后端",
+        how="服务端只取第一个同名参数，出现重复直接返回 400 Bad Request 并在响应里写明参数名；"
+            "客户端侧（表单 / 请求构造）也不要重复拼同一参数",
+        verify="grep -oE '[?&]([a-z_]+)=[^&]*' <抓包文件> | sort | uniq -d",
+        impact="不同环节（WAF、框架、业务代码）取到的值可能不同，容易造成越权或参数污染。",
+    ),
+}
+
+
+def action_for(rule_id: str) -> Action | None:
+    """取某条规则的处置建议；未知规则返回 ``None``（meta id 如 cookie.parse-error 就是这种）。"""
+    return ACTIONS.get(rule_id)
+
+
+def missing_rule_ids() -> list:
+    """对账：`analyzer.RULE_SPECS` 里有、这里没写建议的 rule_id（应为空）。"""
+    return [rule_id for rule_id in az.RULE_IDS if rule_id not in ACTIONS]
+
+
+def extra_rule_ids() -> list:
+    """对账：这里有、分析层已经没有的 rule_id（规则删了要同步清）。"""
+    return [rule_id for rule_id in ACTIONS if rule_id not in az.RULE_SPECS]
+
+
+def sort_key(rule_id: str):
+    """M1 排序：按影响（verdict 权重）降序，再按 who，再按 rule_id。"""
+    action = ACTIONS.get(rule_id)
+    if action is None:
+        return (-1, 9, rule_id)
+    who_rank = WHO_ORDER.index(action.who) if action.who in WHO_ORDER else 9
+    return (-VERDICT_WEIGHT[action.verdict], who_rank, rule_id)
+
+
+def actionable(rule_id: str) -> bool:
+    """是否属于 M1「现在就要动手」——must-fix 与 should-fix。"""
+    action = ACTIONS.get(rule_id)
+    return action is not None and action.verdict in ("must-fix", "should-fix")
+
+
+def group_findings(findings):
+    """把 findings 按处置分级，返回 ``{verdict: [finding, ...]}``，组内按 :func:`sort_key` 排序。"""
+    groups = {verdict: [] for verdict in VERDICTS}
+    for finding in findings:
+        action = ACTIONS.get(finding.rule_id)
+        verdict = action.verdict if action is not None else "optional"
+        groups[verdict].append(finding)
+    for verdict in VERDICTS:
+        groups[verdict].sort(key=lambda item: sort_key(item.rule_id))
+    return groups
+
+
+def summary_line(findings, *, inputs: int) -> str:
+    """M1 第一块：一句话结论（人话，带数字，不出现规则 id）。"""
+    total = len(findings)
+    if total == 0:
+        return f"{inputs} 份报文没有发现信号。"
+    groups = group_findings(findings)
+    parts = []
+    must = len(groups["must-fix"])
+    should = len(groups["should-fix"])
+    if must:
+        parts.append(f"{must} 条要立刻处理")
+    if should:
+        parts.append(f"{should} 条尽快修")
+    optional = len(groups["optional"]) + len(groups["ignore"])
+    if optional:
+        parts.append(f"{optional} 条加固建议")
+    return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
+            + "。下面按影响排序列出该动手的部分。")
+
+
+def top_actions(findings, *, limit: int = 10):
+    """M1 第二块：只取 must-fix / should-fix，按影响排序，最多 ``limit`` 条。
+
+    返回 ``[{"rule_id","verdict","who","how","verify","impact","count","evidence"}, ...]``；
+    同一规则的多条命中合并成一条并给出命中数（避免同一句话重复十遍）。
+    """
+    grouped = {}
+    for finding in findings:
+        if not actionable(finding.rule_id):
+            continue
+        entry = grouped.get(finding.rule_id)
+        if entry is None:
+            action = ACTIONS[finding.rule_id]
+            grouped[finding.rule_id] = {
+                "rule_id": finding.rule_id,
+                "verdict": action.verdict,
+                "who": action.who,
+                "how": action.how,
+                "verify": action.verify,
+                "impact": action.impact,
+                "count": 1,
+                "evidence": finding.evidence,
+            }
+        else:
+            entry["count"] += 1
+    items = sorted(grouped.values(), key=lambda item: sort_key(item["rule_id"]))
+    return items[:limit]
+
+
+def ignorable(findings):
+    """M1 第三块：可忽略的信号（optional / ignore 且不属于要动手的）。"""
+    return [f for f in findings if not actionable(f.rule_id)]
