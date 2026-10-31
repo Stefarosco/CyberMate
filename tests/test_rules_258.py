@@ -186,5 +186,43 @@ class TestRealSamplesPropagation(unittest.TestCase):
                 self.assertEqual(actual, expected)
 
 
+@unittest.skipUnless(REAL_DIR.is_dir(), "data/real 不存在")
+class TestHstsCoverageNotFinding(unittest.TestCase):
+    """2.5.7：判断规则有没有跑看 coverage，不看 finding（三行对照表）。"""
+
+    def analyze(self, name):
+        loaded = ld.load_exchange(REAL_DIR / name)
+        hint = True if loaded.scheme == "https" else (
+            False if loaded.scheme == "http" else None)
+        report = az.analyze(loaded.exchange, https_hint=hint)
+        return loaded, report
+
+    def test_https_without_hsts_is_hit_and_reports(self):
+        loaded, report = self.analyze("curl_baidu.curl")
+        self.assertEqual(loaded.scheme, "https")
+        self.assertEqual(report.coverage["header.missing-hsts"], "hit")
+        txns = [f.transaction for f in report.findings
+                if f.rule_id == "header.missing-hsts"]
+        self.assertEqual(txns, [0])
+
+    def test_https_with_hsts_is_clean_and_silent(self):
+        loaded, report = self.analyze("curl_github.curl")
+        self.assertEqual(loaded.scheme, "https")
+        self.assertTrue(loaded.exchange.response.headers.get_all(
+            "Strict-Transport-Security"))
+        self.assertEqual(report.coverage["header.missing-hsts"], "clean")
+        self.assertNotIn("header.missing-hsts",
+                         [f.rule_id for f in report.findings])
+
+    def test_multi_transaction_second_one_missing(self):
+        loaded, report = self.analyze("har_multi_2entries.har")
+        self.assertEqual(loaded.scheme, "https")
+        self.assertEqual(len(loaded.exchange.transactions), 2)
+        self.assertEqual(report.coverage["header.missing-hsts"], "hit")
+        txns = [f.transaction for f in report.findings
+                if f.rule_id == "header.missing-hsts"]
+        self.assertEqual(txns, [1])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
