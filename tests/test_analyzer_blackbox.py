@@ -1,14 +1,21 @@
 """CyberMate 阶段 2.3 黑盒测试（2 BOT 独立编写）。
 
-信息源：``docs/2.3-规格.md``（唯一）。写本文件时**没有**读 ``src/analyzer.py``。
+信息源：
+1. 第一轮：``docs/2.3-规格.md``（唯一）；写用例时**没有**读 ``src/analyzer.py``。
+2. 第二轮：``docs/2.3-裁决.md`` §A（19 条歧义裁决）+ §B（F1–F8 整改），同样**没有**读实现。
 
 不越界声明：
-* 只 import 规格 §2 的公开接口 ``analyze`` / ``Finding`` / ``AnalysisReport``；
-  不 import 分析器内部任何符号（规则表、私有函数、常量一律不碰）。
+* 只 import 规格 §2 的公开接口 ``analyze`` / ``Finding`` / ``AnalysisReport``
+  （第二轮另加裁决书明文要求的模块级常量 ``DEFAULT_AS_OF``）；
+  不 import 分析器内部任何符号（规则表、私有函数一律不碰）。
 * 输入全部经 ``http_parser.parse_http_bytes`` 构造——这本身是规格 §2 规定的入参形状。
-* 断言只写规格明文（rule_id / severity / evidence / skipped / 排序 / 幂等 / 过滤），
-  规格没写的字段不猜。规格中"两种读法都成立"的条目，处理方式记在
-  ``docs/2.3-审查报告.md`` 的歧义清单里，本文件对未定条目不做断言。
+* 断言只写规格/裁决明文（rule_id / severity / evidence / skipped / 排序 / 幂等 / 过滤 /
+  transaction / coverage），没写的字段不猜。两种读法都成立的条目不写断言，记在
+  ``docs/2.3-审查报告.md`` 的歧义清单里。
+
+第二轮与第一轮冲突处以裁决书为准（F1 会话名两级、F4 Domain 降 medium、
+F5 按 Content-Type 分流、F6 CSP 按指令分级、F7 CORS 要求跨站、F8 收窄、
+#6 Expires 固定基准 as_of=2026-01-01），旧断言已同步改判。
 
 运行：``python -m unittest discover -s tests -q``
 """
@@ -17,6 +24,7 @@ import dataclasses
 import json
 import sys
 import unittest
+from datetime import date, datetime
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -42,6 +50,36 @@ SEVERITIES = ("info", "low", "medium", "high")
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 CATEGORIES = ("cookie", "response-header", "request")
 
+# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。用规格 §3 的 23 条独立列一遍，
+# 不从实现里反射取，避免"实现漏了哪条"被自己的取值方式掩盖。
+ALL_RULE_IDS = frozenset({
+    "cookie.missing-httponly",
+    "cookie.missing-secure",
+    "cookie.missing-samesite",
+    "cookie.samesite-none-without-secure",
+    "cookie.domain-too-wide",
+    "cookie.expires-too-long",
+    "cookie.prefix-violation",
+    "cookie.session-cookie-on-auth",
+    "header.missing-hsts",
+    "header.hsts-short-max-age",
+    "header.missing-nosniff",
+    "header.missing-frame-options",
+    "header.weak-csp",
+    "header.cors-wildcard-with-credentials",
+    "header.cors-reflect-origin",
+    "header.cors-null-origin",
+    "header.server-version-leak",
+    "header.missing-referrer-policy",
+    "header.cache-on-sensitive",
+    "request.sensitive-param-in-url",
+    "request.get-with-body",
+    "request.cookie-over-http",
+    "request.duplicate-param",
+})
+
+COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable"})
+
 
 def make_document(*, request_line="GET / HTTP/1.1", request_headers=(),
                   request_body=None, status_line="HTTP/1.1 200 OK",
@@ -61,6 +99,19 @@ def make_document(*, request_line="GET / HTTP/1.1", request_headers=(),
     lines.append("")
     if response_body is not None:
         lines.extend(response_body.split("\n"))
+    return "\r\n".join(lines) + "\r\n"
+
+
+def make_multi_transaction(*response_header_groups, request_headers=("Host: example.com",)):
+    """拼 N 个事务（每个事务 = 一个请求 + 一个响应），用于裁决书 F2 逐事务分析。"""
+    lines = []
+    for index, response_headers in enumerate(response_header_groups):
+        lines += [REQUEST_MARKER, "", f"GET /p{index} HTTP/1.1"]
+        lines += list(request_headers)
+        lines += [""]
+        lines += [RESPONSE_MARKER, "", "HTTP/1.1 200 OK"]
+        lines += list(response_headers)
+        lines += [""]
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -291,14 +342,15 @@ class TestCookieSecure(BlackboxCase):
     """cookie.missing-secure：会话名 medium / 非会话名 low。"""
 
     def test_session_name_is_medium(self):
+        """F1：命中显式名单（access_token）→ medium。"""
         document = make_document(
             response_headers=[
-                "Set-Cookie: auth_token=t0k; Path=/; HttpOnly; SameSite=Lax",
+                "Set-Cookie: access_token=t0k; Path=/; HttpOnly; SameSite=Lax",
             ],
         )
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "cookie.missing-secure", "medium",
-                           evidence_contains="auth_token=t0k")
+                           evidence_contains="access_token=t0k")
 
     def test_non_session_name_is_low(self):
         document = make_document(
@@ -364,14 +416,15 @@ class TestCookieSameSite(BlackboxCase):
 
 
 class TestCookieDomainBoundary(BlackboxCase):
-    """§3.1 注：Domain 判据的三个边界（主管点名要的三条）。"""
+    """§3.1 注 + 裁决书 F4：Domain 判据边界（单标签降为 medium / localhost 进 skipped）。"""
 
-    def test_single_label_domain_is_high(self):
+    def test_single_label_domain_is_medium(self):
+        """F4：`Domain=com` 由 high 降为 medium。"""
         document = make_document(
             response_headers=["Set-Cookie: a=1; Domain=com; Path=/"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_single(report, "cookie.domain-too-wide", "high",
+        self.assert_single(report, "cookie.domain-too-wide", "medium",
                            evidence_contains="Domain=com")
 
     def test_leading_dot_two_labels_is_silent(self):
@@ -381,14 +434,25 @@ class TestCookieDomainBoundary(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "cookie.domain-too-wide")
 
-    def test_leading_dot_single_label_is_high(self):
-        """去掉前导 . 后只剩一段 -> 仍算过宽。"""
+    def test_leading_dot_single_label_is_medium(self):
+        """去掉前导 . 后只剩一段 -> 仍算过宽，同为 medium。"""
         document = make_document(
             response_headers=["Set-Cookie: a=1; Domain=.com; Path=/"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_single(report, "cookie.domain-too-wide", "high",
+        self.assert_single(report, "cookie.domain-too-wide", "medium",
                            evidence_contains="Domain=.com")
+
+    def test_intranet_single_label_is_medium_with_rationale(self):
+        """F4：`Domain=corp` 内网单标签 → medium，且 rationale 说明公共后缀表缺失。"""
+        document = make_document(
+            response_headers=["Set-Cookie: a=1; Domain=corp; Path=/"],
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "cookie.domain-too-wide", "medium",
+                                     evidence_contains="Domain=corp")
+        self.assertIn("公共后缀", finding.rationale,
+                      f"F4 要求 rationale 写明无公共后缀表，实际：{finding.rationale!r}")
 
     def test_localhost_is_skipped_not_reported(self):
         document = make_document(
@@ -786,19 +850,31 @@ class TestReferrerPolicy(BlackboxCase):
 
 
 class TestCacheOnSensitive(BlackboxCase):
-    """header.cache-on-sensitive：响应含 Set-Cookie 或带 cookie 的 GET，且缺 no-store。"""
+    """header.cache-on-sensitive（裁决书 F8 收窄后的判据）。
 
-    def test_set_cookie_without_no_store_is_low(self):
+    F8：仅当「响应 Set-Cookie 名命中 F1 显式名单」或「响应体含 password/token/secret
+    字面量」且缺 `Cache-Control: no-store` → low；普通 cookie（theme=dark）不报。
+    """
+
+    def test_sensitive_cookie_without_no_store_is_low(self):
         document = make_document(
-            response_headers=["Set-Cookie: lang=zh; Path=/; Secure; HttpOnly; SameSite=Lax"],
+            response_headers=["Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax"],
         )
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "header.cache-on-sensitive", "low",
-                           evidence_contains="Set-Cookie: lang=zh")
+                           evidence_contains="Set-Cookie: sessionid=abc")
+
+    def test_ordinary_cookie_without_no_store_is_silent(self):
+        """F8 点名：`theme=dark` 无 no-store 不报。"""
+        document = make_document(
+            response_headers=["Set-Cookie: theme=dark; Path=/; Secure; HttpOnly; SameSite=Lax"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "header.cache-on-sensitive")
 
     def test_no_store_is_silent(self):
         document = make_document(
-            response_headers=["Set-Cookie: lang=zh; Path=/; Secure; HttpOnly; SameSite=Lax",
+            response_headers=["Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax",
                               "Cache-Control: no-store"],
         )
         report = self.analyze(document, https_hint=True)
@@ -806,29 +882,35 @@ class TestCacheOnSensitive(BlackboxCase):
 
     def test_no_store_among_other_directives_is_silent(self):
         document = make_document(
-            response_headers=["Set-Cookie: lang=zh; Path=/; Secure; HttpOnly; SameSite=Lax",
+            response_headers=["Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax",
                               "Cache-Control: private, no-store"],
         )
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "header.cache-on-sensitive")
 
-    def test_get_with_cookie_and_no_store_present_is_silent(self):
+    def test_response_body_with_secret_literal_is_low(self):
+        """F8 第二条触发：响应体含 `secret` 字面量且缺 no-store → low。"""
         document = make_document(
-            request_line="GET /profile HTTP/1.1",
-            request_headers=["Host: example.com", "Cookie: sid=1"],
-            response_headers=["Cache-Control: no-store"],
+            response_headers=["Content-Type: application/json",
+                              "Content-Length: 8"],
+            response_body="secret=1",
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_absent(report, "header.cache-on-sensitive")
+        self.assert_single(report, "header.cache-on-sensitive", "low")
 
-    def test_get_with_cookie_without_no_store_is_low(self):
+    def test_get_with_cookie_only_is_silent(self):
+        """F8 的「仅当」是排他的：只带 Cookie 的 GET、响应无 Set-Cookie 也不报。
+
+        注：这条把 F8 字面读法固定下来（旧规格 §3.2 有「带 cookie 的 GET」触发，
+        F8 未复述）。若实现保留旧触发，本用例会红——审查报告里单列为待确认项。
+        """
         document = make_document(
             request_line="GET /profile HTTP/1.1",
             request_headers=["Host: example.com", "Cookie: sid=1"],
             response_headers=["Content-Type: text/html"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_single(report, "header.cache-on-sensitive", "low")
+        self.assert_absent(report, "header.cache-on-sensitive")
 
     def test_plain_response_without_secrets_is_silent(self):
         document = make_document(
@@ -1061,7 +1143,7 @@ class TestOrderingAndIdempotency(BlackboxCase):
 # §4 解析细节（多值 / 重复头 / 畸形 Cookie）
 # ===========================================================================
 class TestParseDetail(BlackboxCase):
-    """§4.1 重复头只判第一条 + skipped；§4.4 畸形 Set-Cookie 进 skipped。"""
+    """§4.1 重复头只判第一条 + §4.4 畸形 Set-Cookie（裁决 #8/#9 已改 skip 归属）。"""
 
     def test_duplicate_hsts_judges_first_only(self):
         document = make_document(
@@ -1075,13 +1157,27 @@ class TestParseDetail(BlackboxCase):
                                      evidence_contains="max-age=3600")
         self.assertIn("max-age=3600", finding.evidence,
                       "应判第一条（短的那个），不能取第二条")
-        self.assertIn("重复头只判第一条", self.any_skipped_reason(report),
+        reason = self.skipped_reason(report, "header.hsts-short-max-age")
+        self.assertIn("重复头只判第一条", reason,
                       f"skipped 必须记「重复头只判第一条」，实际：{report.skipped!r}")
+        duplicates = [(rid, why) for rid, why in report.skipped if "重复头只判第一条" in why]
+        self.assertEqual(len(duplicates), 1,
+                         f"同一件事只该记一条 skip，实际：{duplicates!r}")
+        self.assertEqual(duplicates[0][0], "header.hsts-short-max-age",
+                         "裁决 #9：skip 必须挂在被跳过的判定规则名下")
+        self.assertNotIn(
+            "header.missing-hsts", self.skipped_ids(report),
+            "裁决 #9：不得再把 HSTS 重复记到 header.missing-hsts 名下",
+        )
 
     def test_malformed_set_cookie_is_skipped_not_guessed(self):
+        """裁决 #8：畸形 Set-Cookie 只记一条 `cookie.parse-error`。"""
         document = make_document(response_headers=["Set-Cookie: novalue"])
         report = self.analyze(document, https_hint=True)
-        self.assertTrue(report.skipped, "畸形的 name=value 必须进 skipped，不猜")
+        self.assertEqual(
+            self.skipped_ids(report).count("cookie.parse-error"), 1,
+            f"必须恰好一条 cookie.parse-error，实际 skipped={report.skipped!r}",
+        )
         self.assertEqual([f for f in report.findings if f.rule_id.startswith("cookie.")],
                          [], f"畸形 cookie 不该产生 cookie.* finding：{self.ids(report)}")
 
@@ -1092,7 +1188,7 @@ class TestParseDetail(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "cookie.missing-httponly", "low",
                            evidence_contains="lang=zh")
-        self.assertTrue(report.skipped)
+        self.assertEqual(self.skipped_ids(report).count("cookie.parse-error"), 1)
 
 
 # ===========================================================================
@@ -1128,6 +1224,16 @@ class TestRequestSide(BlackboxCase):
         )
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "request.sensitive-param-in-url")
+
+    def test_segment_only_key_is_low(self):
+        """F8：`?token_type=bearer` 只是段名命中（token+type），降为 low。"""
+        document = make_document(
+            request_line="GET /login?token_type=bearer HTTP/1.1",
+            request_headers=["Host: example.com"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, "request.sensitive-param-in-url", "low",
+                           evidence_contains="token_type=bearer")
 
     def test_non_sensitive_param_is_silent(self):
         document = make_document(
@@ -1233,6 +1339,530 @@ class TestDirectionSeparation(BlackboxCase):
         for finding in request_findings:
             self.assertEqual(finding.where, "request",
                              f"{finding.rule_id} 的 where 必须是 request")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F1 会话名两级判据
+# ===========================================================================
+def cookie_document(name, attributes="; Secure; SameSite=Lax; Max-Age=60"):
+    """单个 Set-Cookie 的最小文档；属性默认全合规，只留 HttpOnly 这一个变量。"""
+    return make_document(response_headers=[f"Set-Cookie: {name}=1{attributes}"])
+
+
+class TestF1SessionNameTwoLevels(BlackboxCase):
+    """F1：显式名单精确匹配 → medium；段名命中 / 其余 → low。
+
+    正例＝该 cookie 的缺失项确实被报出来；反例＝severity 不是 medium。
+    每条都用 assert_single 指定 severeness，等价于同时断言了"报了"和"档位对"。
+    """
+
+    # ---- 段名命中 / 其余：必须是 low，不得 medium ----
+    def test_sidebar_is_low(self):
+        """F1 点名：sidebar 曾稳定误报 medium。"""
+        report = self.analyze(cookie_document("sidebar"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "low",
+                           evidence_contains="sidebar=1")
+
+    def test_author_is_low(self):
+        report = self.analyze(cookie_document("author"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "low",
+                           evidence_contains="author=1")
+
+    def test_jwt_helper_is_low(self):
+        """段名命中（jwt + helper），不是显式名单 → low。"""
+        report = self.analyze(cookie_document("jwt_helper"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "low",
+                           evidence_contains="jwt_helper=1")
+
+    def test_session_preference_is_low(self):
+        report = self.analyze(cookie_document("session_preference"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "low",
+                           evidence_contains="session_preference=1")
+
+    def test_machine_id_is_low(self):
+        report = self.analyze(cookie_document("machine_id"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "low",
+                           evidence_contains="machine_id=1")
+
+    # ---- 显式名单精确匹配：必须 medium ----
+    def test_sessionid_is_medium(self):
+        report = self.analyze(cookie_document("sessionid"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="sessionid=1")
+
+    def test_phpsessid_is_medium(self):
+        report = self.analyze(cookie_document("PHPSESSID"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="PHPSESSID=1")
+
+    def test_connect_sid_is_medium(self):
+        report = self.analyze(cookie_document("connect.sid"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="connect.sid=1")
+
+    def test_access_token_is_medium(self):
+        report = self.analyze(cookie_document("access_token"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="access_token=1")
+
+    def test_two_level_rule_also_drives_missing_secure(self):
+        """F1 是会话名判据本身，`cookie.missing-secure` 必须同步生效。"""
+        low_doc = cookie_document("sidebar", "; HttpOnly; SameSite=Lax; Max-Age=60")
+        medium_doc = cookie_document("sessionid", "; HttpOnly; SameSite=Lax; Max-Age=60")
+        self.assert_single(self.analyze(low_doc, https_hint=True),
+                           "cookie.missing-secure", "low", evidence_contains="sidebar=1")
+        self.assert_single(self.analyze(medium_doc, https_hint=True),
+                           "cookie.missing-secure", "medium", evidence_contains="sessionid=1")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F2 逐事务分析
+# ===========================================================================
+class TestF2PerTransactionAnalysis(BlackboxCase):
+    """F2：analyze 遍历全部事务，Finding.transaction 标注来源事务。"""
+
+    def test_finding_has_transaction_field_default_zero(self):
+        fields = {field.name: field for field in dataclasses.fields(Finding)}
+        self.assertIn("transaction", fields, "F2：Finding 必须新增 transaction 字段")
+        self.assertEqual(fields["transaction"].default, 0,
+                         "F2：transaction 默认值必须是 0（向后兼容）")
+
+    def test_second_transaction_response_is_analyzed(self):
+        document = make_multi_transaction(
+            ["Content-Type: text/html"],
+            ["Set-Cookie: token=xyz"],
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "cookie.missing-httponly", "medium",
+                                     evidence_contains="token=xyz")
+        self.assertEqual(finding.transaction, 1,
+                         f"F2：第二个事务的 finding 必须 transaction==1，实际 {finding.transaction}")
+
+    def test_single_transaction_document_stays_zero(self):
+        report = self.analyze(
+            make_document(response_headers=["Set-Cookie: sessionid=abc"]),
+            https_hint=True,
+        )
+        self.assertTrue(report.findings)
+        for finding in report.findings:
+            self.assertEqual(finding.transaction, 0,
+                             f"单事务文档的 finding 应全为 0，{finding.rule_id} 是 {finding.transaction}")
+
+    def test_to_dict_carries_transaction(self):
+        document = make_multi_transaction(
+            ["Content-Type: text/html"],
+            ["Set-Cookie: token=xyz"],
+        )
+        payload = self.analyze(document, https_hint=True).to_dict()
+        for item in payload["findings"]:
+            self.assertIn("transaction", item, "F2：to_dict() 必须带 transaction 字段")
+        self.assertIn(1, {item["transaction"] for item in payload["findings"]},
+                      "第二个事务的 finding 在 to_dict 里必须带 transaction=1")
+
+    def test_both_transactions_contribute_findings(self):
+        document = make_multi_transaction(
+            ["Set-Cookie: sessionid=aaa"],
+            ["Set-Cookie: sessionid=bbb"],
+        )
+        report = self.analyze(document, https_hint=True)
+        matched = self.for_rule(report, "cookie.missing-httponly")
+        self.assertEqual(len(matched), 2,
+                         f"两个事务各有一个违规 cookie，应出 2 条，实际 {len(matched)}")
+        self.assertEqual(sorted(f.transaction for f in matched), [0, 1],
+                         "两条 finding 必须分别标注 transaction 0 与 1")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F3 skipped 净化 + coverage
+# ===========================================================================
+class TestF3SkippedAndCoverage(BlackboxCase):
+    """F3：skipped 只放"证据不足"，规则不适用走 coverage 的 not-applicable。"""
+
+    def _clean_document(self):
+        return make_document(
+            request_line="GET / HTTP/1.1",
+            request_headers=["Host: example.com"],
+            response_headers=["Content-Type: text/html",
+                              "X-Content-Type-Options: nosniff",
+                              "X-Frame-Options: DENY",
+                              "Referrer-Policy: no-referrer"],
+        )
+
+    def test_clean_response_yields_no_findings(self):
+        report = self.analyze(self._clean_document(), https_hint=None)
+        self.assertEqual(self.ids(report), [],
+                         f"干净响应不该有任何 finding，实际：{self.ids(report)}")
+
+    def test_clean_response_skips_are_few_and_relevant(self):
+        report = self.analyze(self._clean_document(), https_hint=None)
+        self.assertLessEqual(len(report.skipped), 5,
+                             f"F3：clean 响应 skipped 必须 ≤5，实际 {len(report.skipped)}："
+                             f"{report.skipped!r}")
+        for rule_id, reason in report.skipped:
+            self.assertNotIn("没有 Set-Cookie", reason,
+                             f"F3：规则不适用（{rule_id}）不得进 skipped：{reason!r}")
+            self.assertNotIn("没有 Access-Control-Allow-Origin", reason,
+                             f"F3：规则不适用（{rule_id}）不得进 skipped：{reason!r}")
+            self.assertNotIn("没有 Content-Security-Policy", reason,
+                             f"F3：规则不适用（{rule_id}）不得进 skipped：{reason!r}")
+
+    def test_coverage_covers_all_rules_with_legal_states(self):
+        report = self.analyze(self._clean_document(), https_hint=None)
+        self.assertTrue(hasattr(report, "coverage"), "F3：AnalysisReport 必须新增 coverage")
+        self.assertIsInstance(report.coverage, dict)
+        missing = ALL_RULE_IDS - set(report.coverage)
+        self.assertEqual(missing, set(),
+                         f"F3：coverage 必须覆盖全部 23 条规则，缺：{sorted(missing)}")
+        for rule_id, state in report.coverage.items():
+            self.assertIn(state, COVERAGE_STATES,
+                          f"F3：coverage[{rule_id!r}] 非法状态 {state!r}")
+
+    def test_coverage_marks_hit_rules_as_hit(self):
+        report = self.analyze(cookie_document("sessionid"), https_hint=True)
+        self.assertEqual(report.coverage.get("cookie.missing-httponly"), "hit",
+                         "命中的规则在 coverage 里必须是 hit")
+        for finding in report.findings:
+            self.assertNotEqual(report.coverage.get(finding.rule_id), "not-applicable",
+                                f"{finding.rule_id} 有 finding，coverage 不能标 not-applicable")
+
+    def test_to_dict_carries_coverage(self):
+        payload = self.analyze(self._clean_document(), https_hint=None).to_dict()
+        self.assertIn("coverage", payload, "F3：to_dict() 必须带 coverage（--json 要用）")
+        self.assertIn("skipped", payload)
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F5 missing-frame-options 按 Content-Type 分流
+# ===========================================================================
+class TestF5FrameOptionsByContentType(BlackboxCase):
+    """F5：HTML / 无 Content-Type → medium；其他类型 → info；CSP 兜底则静默。"""
+
+    def _report(self, headers):
+        return self.analyze(make_document(response_headers=list(headers)), https_hint=True)
+
+    def test_html_is_medium(self):
+        report = self._report(["Content-Type: text/html"])
+        self.assert_single(report, "header.missing-frame-options", "medium")
+
+    def test_xhtml_is_medium(self):
+        report = self._report(["Content-Type: application/xhtml+xml"])
+        self.assert_single(report, "header.missing-frame-options", "medium")
+
+    def test_missing_content_type_is_medium(self):
+        report = self._report(["X-Content-Type-Options: nosniff"])
+        self.assert_single(report, "header.missing-frame-options", "medium")
+
+    def test_json_is_info(self):
+        report = self._report(["Content-Type: application/json"])
+        finding = self.assert_single(report, "header.missing-frame-options", "info")
+        self.assertIn("HTML", finding.rationale,
+                      f"F5 要求 rationale 说明非 HTML，实际：{finding.rationale!r}")
+
+    def test_plain_text_is_info(self):
+        report = self._report(["Content-Type: text/plain"])
+        self.assert_single(report, "header.missing-frame-options", "info")
+
+    def test_image_is_info(self):
+        report = self._report(["Content-Type: image/png"])
+        self.assert_single(report, "header.missing-frame-options", "info")
+
+    def test_csp_frame_ancestors_silences_empty_xfo(self):
+        """裁决 #17 + F5：空值 XFO 但有 CSP frame-ancestors → 不报，进 skipped 写明原因。"""
+        report = self._report(["Content-Type: text/html",
+                               "X-Frame-Options:",
+                               "Content-Security-Policy: default-src 'self'; frame-ancestors 'self'"])
+        self.assert_absent(report, "header.missing-frame-options")
+        reason = self.skipped_reason(report, "header.missing-frame-options")
+        self.assertIn("frame-ancestors", reason,
+                      f"skipped 必须写明 CSP frame-ancestors 已兜底，实际：{reason!r}")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F6 weak-csp 按指令分级
+# ===========================================================================
+class TestF6WeakCspByDirective(BlackboxCase):
+    """F6：script/default/object/base-uri → medium；其他指令 → info；大写不报。"""
+
+    def _report(self, csp):
+        document = make_document(
+            response_headers=["Content-Type: text/html",
+                              "X-Content-Type-Options: nosniff",
+                              "X-Frame-Options: DENY",
+                              f"Content-Security-Policy: {csp}"],
+        )
+        return self.analyze(document, https_hint=True)
+
+    def test_script_src_unsafe_inline_is_medium(self):
+        report = self._report("script-src 'self' 'unsafe-inline'")
+        self.assert_single(report, "header.weak-csp", "medium",
+                           evidence_contains="unsafe-inline")
+
+    def test_default_src_unsafe_eval_is_medium(self):
+        report = self._report("default-src 'self' 'unsafe-eval'")
+        self.assert_single(report, "header.weak-csp", "medium",
+                           evidence_contains="unsafe-eval")
+
+    def test_object_src_star_is_medium(self):
+        report = self._report("default-src 'self'; object-src *")
+        self.assert_single(report, "header.weak-csp", "medium")
+
+    def test_bare_unsafe_inline_is_medium(self):
+        """带引号与裸写都要认（F6 明文）。"""
+        report = self._report("script-src 'self' unsafe-inline")
+        self.assert_single(report, "header.weak-csp", "medium",
+                           evidence_contains="unsafe-inline")
+
+    def test_img_src_star_is_info(self):
+        report = self._report("default-src 'self'; img-src *")
+        finding = self.assert_single(report, "header.weak-csp", "info")
+        self.assertIn("img-src", finding.rationale,
+                      f"F6 要求 rationale 注明指令名，实际：{finding.rationale!r}")
+
+    def test_style_src_unsafe_inline_is_info(self):
+        report = self._report("default-src 'self'; style-src 'self' 'unsafe-inline'")
+        finding = self.assert_single(report, "header.weak-csp", "info")
+        self.assertIn("style-src", finding.rationale,
+                      f"F6 要求 rationale 注明指令名，实际：{finding.rationale!r}")
+
+    def test_uppercase_keyword_is_not_reported(self):
+        """裁决 #19：CSP 关键字大小写敏感，`'UNSAFE-INLINE'` 不报。"""
+        report = self._report("default-src 'self' 'UNSAFE-INLINE'")
+        self.assert_absent(report, "header.weak-csp")
+
+    def test_wildcard_subdomain_source_is_not_reported(self):
+        report = self._report("default-src 'self'; img-src *.example.com")
+        self.assert_absent(report, "header.weak-csp")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §B-F7 CORS 反射要求跨站
+# ===========================================================================
+class TestF7CorsCrossSite(BlackboxCase):
+    """F7：Origin host != Host → high；同源反射 → info；缺 Origin/Host → skipped。"""
+
+    def _report(self, *, origin="https://evil.example", host="example.com",
+                acao="https://evil.example", acac="true"):
+        request_headers = []
+        if host:
+            request_headers.append(f"Host: {host}")
+        if origin:
+            request_headers.append(f"Origin: {origin}")
+        response_headers = []
+        if acao is not None:
+            response_headers.append(f"Access-Control-Allow-Origin: {acao}")
+        if acac is not None:
+            response_headers.append(f"Access-Control-Allow-Credentials: {acac}")
+        return self.analyze(
+            make_document(request_headers=request_headers,
+                          response_headers=response_headers),
+            https_hint=True,
+        )
+
+    def test_cross_site_reflection_is_high(self):
+        report = self._report()
+        self.assert_single(report, "header.cors-reflect-origin", "high",
+                           evidence_contains="Access-Control-Allow-Origin: https://evil.example")
+
+    def test_same_origin_reflection_is_info(self):
+        report = self._report(origin="https://example.com",
+                              acao="https://example.com")
+        self.assert_single(report, "header.cors-reflect-origin", "info")
+
+    def test_missing_host_goes_to_skipped(self):
+        report = self._report(host="")
+        self.assert_absent(report, "header.cors-reflect-origin")
+        self.skipped_reason(report, "header.cors-reflect-origin")
+
+    def test_missing_origin_goes_to_skipped(self):
+        report = self._report(origin="", acao="https://evil.example")
+        self.assert_absent(report, "header.cors-reflect-origin")
+        self.skipped_reason(report, "header.cors-reflect-origin")
+
+    def test_cross_site_without_credentials_is_silent(self):
+        report = self._report(acac=None)
+        self.assert_absent(report, "header.cors-reflect-origin")
+
+
+# ===========================================================================
+# 第二轮：裁决 #13 缺失类规则的 header 字段
+# ===========================================================================
+class TestRulingMissingHeaderField(BlackboxCase):
+    """裁决 #13：缺失类规则的 `header` 必须填缺失的那个头名，不是 None。"""
+
+    def test_missing_rules_fill_header_name(self):
+        report = self.analyze(
+            make_document(response_headers=["Content-Type: text/html"]),
+            https_hint=True,
+        )
+        expected = {
+            "header.missing-hsts": "Strict-Transport-Security",
+            "header.missing-nosniff": "X-Content-Type-Options",
+            "header.missing-referrer-policy": "Referrer-Policy",
+            "header.missing-frame-options": "X-Frame-Options",
+        }
+        for rule_id, header_name in expected.items():
+            finding = self.assert_single(report, rule_id)
+            self.assertEqual(finding.header, header_name,
+                             f"裁决 #13：{rule_id} 的 header 应为 {header_name!r}，"
+                             f"实际 {finding.header!r}")
+
+
+# ===========================================================================
+# 第二轮：裁决 #6 Expires 固定基准 as_of（禁止用分析时刻）
+# ===========================================================================
+class TestExpiresAsOf(BlackboxCase):
+    """裁决 #6：`as_of` 默认常量 2026-01-01，同一输入任何日期跑结论不变。
+
+    边界日期按 2026-01-01 起算（2026 非闰年）：
+    +400 天 = 2027-02-05（规格写"晚于 400 天"，边界不报）
+    +401 天 = 2027-02-06（报）
+    +405 天 = 2027-02-10（报；而按"今天"算只有 102 天——只有固定基准才会命中）
+    """
+
+    def _as_of_constant(self):
+        module = sys.modules[analyze.__module__]
+        self.assertTrue(hasattr(module, "DEFAULT_AS_OF"),
+                        "裁决 #6：必须提供模块级常量 DEFAULT_AS_OF")
+        return getattr(module, "DEFAULT_AS_OF")
+
+    def _document(self, expires):
+        return make_document(
+            response_headers=[
+                f"Set-Cookie: theme=dark; Expires={expires}; "
+                "Path=/; Secure; HttpOnly; SameSite=Lax",
+            ],
+        )
+
+    def test_default_as_of_is_2026_01_01(self):
+        """裁决 #6 只规定日期。datetime 实现（午夜 UTC）也算符合，不锁类型。"""
+        constant = self._as_of_constant()
+        as_date = constant.date() if isinstance(constant, datetime) else constant
+        self.assertEqual(as_date, date(2026, 1, 1),
+                         f"裁决 #6：DEFAULT_AS_OF 的日期必须是 2026-01-01，实际 {constant!r}")
+        if isinstance(constant, datetime):
+            self.assertEqual(constant.timetz().replace(tzinfo=None),
+                             datetime(2026, 1, 1).time(),
+                             f"DEFAULT_AS_OF 应指向 2026-01-01 零点，实际 {constant!r}")
+
+    def test_far_beyond_400_days_is_low(self):
+        report = self.analyze(
+            self._document("Wed, 10 Feb 2027 00:00:00 GMT"), https_hint=True)
+        self.assert_single(report, "cookie.expires-too-long", "low",
+                           evidence_contains="10 Feb 2027")
+
+    def test_exact_400_day_boundary_is_silent(self):
+        report = self.analyze(
+            self._document("Fri, 05 Feb 2027 00:00:00 GMT"), https_hint=True)
+        self.assert_absent(report, "cookie.expires-too-long")
+
+    def test_401_days_is_low(self):
+        report = self.analyze(
+            self._document("Sat, 06 Feb 2027 00:00:00 GMT"), https_hint=True)
+        self.assert_single(report, "cookie.expires-too-long", "low",
+                           evidence_contains="06 Feb 2027")
+
+    def test_result_is_date_independent(self):
+        """同一输入连续两次分析结论必须相同（不得受运行时刻影响）。"""
+        document = self._document("Wed, 10 Feb 2027 00:00:00 GMT")
+        first = self.analyze(document, https_hint=True).to_dict()
+        second = self.analyze(document, https_hint=True).to_dict()
+        self.assertEqual(first, second, "裁决 #6：同一输入两次结论必须完全相同")
+
+    def test_as_of_parameter_shifts_the_window(self):
+        """裁决 #6 的 `as_of` 参数必须真的生效：把基准推到 2028 年，2027-02 的过期时间就不再"过长"。"""
+        as_of_default = self._as_of_constant()
+        # 用与常量同类型的值，避免把"参数类型"这个未定项当成缺陷
+        shifted = as_of_default.replace(year=2028)
+        report = self.analyze(self._document("Wed, 10 Feb 2027 00:00:00 GMT"),
+                              https_hint=True, as_of=shifted)
+        self.assert_absent(report, "cookie.expires-too-long")
+
+
+# ===========================================================================
+# 第二轮：裁决书 §A 其余"改判/定案"条目
+# ===========================================================================
+class TestRulingAmendedItems(BlackboxCase):
+    """#2 evidence 取起始行 + rationale 说明整行缺失；#10 明文下仍报 Secure；
+    #11 空白名单零 finding；#12 未知 id 报错；#14 nosniff 值不对照样报；
+    #15 属性名大小写不敏感；#16 `__Host-` 的 Path 必须恰为 `/`。"""
+
+    def test_missing_rule_evidence_is_start_line(self):
+        """裁决 #2：缺失类规则的 evidence = 报文起始行（永远可复核）。"""
+        report = self.analyze(
+            make_document(response_headers=["Content-Type: text/html"]),
+            https_hint=True,
+        )
+        for rule_id in ("header.missing-hsts", "header.missing-nosniff",
+                        "header.missing-referrer-policy", "header.missing-frame-options"):
+            finding = self.assert_single(report, rule_id)
+            self.assertEqual(finding.evidence, "HTTP/1.1 200 OK",
+                             f"裁决 #2：{rule_id} 的 evidence 应为响应起始行")
+
+    def test_missing_rule_rationale_says_header_absent(self):
+        """裁决 #2：rationale 必须说明"该头整行不存在"。"""
+        report = self.analyze(
+            make_document(response_headers=["Content-Type: text/html"]),
+            https_hint=True,
+        )
+        finding = self.assert_single(report, "header.missing-nosniff")
+        self.assertIn("整行", finding.rationale,
+                      f"裁决 #2：rationale 应写明该头整行不存在，实际：{finding.rationale!r}")
+
+    def test_missing_secure_still_reported_over_plain_http(self):
+        """裁决 #10：https_hint=False 时 cookie.missing-secure 照报，rationale 注明明文。"""
+        document = make_document(
+            response_headers=["Set-Cookie: lang=zh; Path=/; HttpOnly; SameSite=Lax"],
+        )
+        report = self.analyze(document, https_hint=False)
+        finding = self.assert_single(report, "cookie.missing-secure", "low",
+                                     evidence_contains="lang=zh")
+        self.assertIn("明文", finding.rationale,
+                      f"裁决 #10：rationale 应注明明文传输，实际：{finding.rationale!r}")
+
+    def test_empty_whitelist_yields_no_findings(self):
+        """裁决 #11：rules=[] 是空白名单 → 零 finding（全开请传 None）。"""
+        document = make_document(response_headers=["Set-Cookie: sessionid=abc"])
+        report = self.analyze(document, https_hint=True, rules=[])
+        self.assertEqual(report.findings, [],
+                         f"裁决 #11：rules=[] 应零 finding，实际：{self.ids(report)}")
+        self.assertEqual(sum(report.counters.values()), 0)
+        reference = self.analyze(document, https_hint=True)
+        self.assertTrue(reference.findings, "对照组：rules=None 时必须全开")
+
+    def test_unknown_rule_id_raises_value_error(self):
+        """裁决 #12：未知 rule_id 必须 ValueError，不得静默忽略。"""
+        exchange = self.parse(make_document())
+        with self.assertRaises(ValueError):
+            analyze(exchange, https_hint=True, rules=["nope.fake"])
+
+    def test_nosniff_with_wrong_value_still_reported(self):
+        """裁决 #14：`X-Content-Type-Options: none` 不算 nosniff → low。"""
+        report = self.analyze(
+            make_document(response_headers=["X-Content-Type-Options: none"]),
+            https_hint=True,
+        )
+        self.assert_single(report, "header.missing-nosniff", "low",
+                           evidence_contains="X-Content-Type-Options: none")
+
+    def test_cookie_attribute_names_are_case_insensitive(self):
+        """裁决 #15：属性名大小写不敏感（RFC 6265）。"""
+        document = make_document(
+            response_headers=["Set-Cookie: a=1; HTTPONLY; SECURE; SameSite=Lax"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "cookie.missing-httponly")
+        self.assert_absent(report, "cookie.missing-secure")
+
+    def test_host_prefix_requires_exact_path_root(self):
+        """裁决 #16：`__Host-` 的 Path 必须恰为 `/`，`Path=/app` 违规。"""
+        document = make_document(
+            response_headers=[
+                "Set-Cookie: __Host-id=1; Secure; Path=/app; HttpOnly; SameSite=Lax",
+            ],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, "cookie.prefix-violation", "medium",
+                           evidence_contains="Path=/app")
 
 
 if __name__ == "__main__":
