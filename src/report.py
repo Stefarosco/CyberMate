@@ -607,28 +607,6 @@ def render_markdown(results, *, meta) -> str:
             )
         lines.append("")
 
-    expires = [f for f in all_findings(results) if f.rule_id == "cookie.expires-too-long"]
-    if expires:
-        lines.append("## 过期时间（按类别合并）")
-        lines.append("")
-        groups = {}
-        for finding in expires:
-            groups.setdefault(ac.aggregate_target(finding), []).append(finding)
-        for category in sorted(groups):
-            items = groups[category]
-            sample = items[0]
-            action = ac.effective_action(sample)
-            lines.append(
-                f"#### {markdown_code(sample.rule_id)} · {category}"
-                f"（{sample.severity}）（共 {len(items)} 条，逐条见 --json）"
-            )
-            lines.append("")
-            lines.append(f"- 处置（verdict）：{action.verdict}（{ac.VERDICT_DISPLAY[action.verdict]}）")
-            lines.append(f"- 谁改（who）：{action.who}")
-            lines.append(f"- 改什么（how）：{markdown_text(action.how)}")
-            lines.append(f"- 怎么验证（verify）：{markdown_text(action.verify)}")
-            lines.append(f"- 不改会怎样：{markdown_text(action.impact)}")
-            lines.append("")
     lines.append("## 输入明细")
     lines.append("")
     for index, item in enumerate(results, start=1):
@@ -670,7 +648,6 @@ def render_markdown(results, *, meta) -> str:
         detail_groups = []
         for finding in shown:
             if finding.rule_id == "cookie.expires-too-long":
-                continue      # 全局按类别合并，见「过期时间（按类别合并）」
                 category = ac.aggregate_target(finding)
                 for group in detail_groups:
                     if group["category"] == category:
