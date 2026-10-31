@@ -430,7 +430,10 @@ class TestVersionNormalization(TempDirMixin):
 class TestRealSamplesSmoke(unittest.TestCase):
 
     def test_every_real_sample_loads_and_analyzes(self):
-        files = sorted(path for path in REAL_DIR.iterdir() if path.is_file())
+        files = sorted(
+            path for path in REAL_DIR.iterdir()
+            if path.is_file() and not path.name.startswith(".")
+        )
         self.assertTrue(files, "data/real 是空目录")
         for path in files:
             with self.subTest(sample=path.name):

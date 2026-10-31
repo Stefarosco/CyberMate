@@ -78,7 +78,8 @@ class TestLoadedExchangeContract(unittest.TestCase):
         loaded = load("sample.har")
         self.assertEqual(
             list(loaded.__dataclass_fields__),
-            ["exchange", "canonical_text", "source_format", "encoding", "notes"],
+            ["exchange", "canonical_text", "source_format", "encoding", "notes",
+             "scheme"],
         )
 
     def test_exchange_type(self):

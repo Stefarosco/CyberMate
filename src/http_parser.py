@@ -899,12 +899,16 @@ def resolve_body(headers, raw_body_bytes, *, encoding, base_line, kind,
             f"te-cl-conflict: Transfer-Encoding={transfer_tokens!r} 与 "
             f"Content-Length={content_lengths!r} 并存",
         )
-        return BodyEvidence(
-            kind=BODY_CONFLICT,
-            warnings=warnings,
-            raw_bytes=raw_body_bytes,
-            chunk_extensions=transfer_tokens,
-        )
+        if not lenient:
+            return BodyEvidence(
+                kind=BODY_CONFLICT,
+                warnings=warnings,
+                raw_bytes=raw_body_bytes,
+                chunk_extensions=transfer_tokens,
+            )
+        # 裁决 2.5.3-E2：宽松模式按 RFC 9112 §6.3 —— TE 存在就只按 TE 语义走，
+        # CL 一律忽略，只保留上面那条 te-cl-conflict 警告。宽松只放宽"不符就崩"，
+        # 不放宽"谁优先"。
 
     if transfer_tokens:
         last_token = _token_without_parameters(transfer_tokens[-1])
@@ -1431,6 +1435,21 @@ def _document_warnings(request, response, preamble_records):
     return warnings
 
 
+def _suppress_head_body_warnings(transactions):
+    """HEAD 响应的 ``body-truncated`` 警告不是异常：撤掉它，保留正文归类与声明值。"""
+    for transaction in transactions:
+        request = transaction.request
+        response = transaction.response
+        if request is None or response is None:
+            continue
+        if request.method != "HEAD" or response.body_kind != BODY_TRUNCATED:
+            continue
+        response.warnings[:] = [
+            warning for warning in response.warnings
+            if not warning.startswith("body-truncated")
+        ]
+
+
 def _parse_document(data, *, encoding, strict_markers, lenient_body=False):
     """把一份文档的字节解析成 :class:`HttpExchange`（内部实现）。"""
     text, has_bom, bom_bytes = _decode_payload(data, encoding)
@@ -1481,6 +1500,11 @@ def _parse_document(data, *, encoding, strict_markers, lenient_body=False):
         ),
         None,
     )
+
+    # D13（2.5.2）：HEAD 请求的响应恒无正文（RFC 9110 §9.3.2），
+    # Content-Length 表示"同一 URL 用 GET 会取回多少字节"，不是"必须有正文"。
+    # 这一条在解析层判定（拿到请求方法之后），四种格式一律适用。
+    _suppress_head_body_warnings(transactions)
 
     return HttpExchange(
         request=first_request,

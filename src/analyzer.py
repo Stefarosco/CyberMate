@@ -148,6 +148,10 @@ class AnalysisReport:
     skipped: list[tuple[str, str]] = field(default_factory=list)
     counters: dict[str, int] = field(default_factory=dict)
     coverage: dict[str, str] = field(default_factory=dict)
+    # 裁决 2.5.3-E3：正文降级/编码类警告必须传到报告层——截断的正文与完整的正文在
+    # 报告里长得一样，必须能区分。
+    # [{"where": "request"|"response", "transaction": int, "warning": str}, ...]
+    message_warnings: list[dict] = field(default_factory=list)
 
     # -- 导出 ---------------------------------------------------------------
     def to_dict(self) -> dict:
@@ -175,6 +179,7 @@ class AnalysisReport:
             "skipped": [[rule_id, reason] for rule_id, reason in self.skipped],
             "counters": dict(self.counters),
             "coverage": dict(self.coverage),
+            "message_warnings": [dict(item) for item in self.message_warnings],
         }
 
     def to_json(self, *, indent: int = 2) -> str:
@@ -184,6 +189,21 @@ class AnalysisReport:
         body = json.dumps(payload, ensure_ascii=False, indent=indent)
         compact = json.dumps(coverage, ensure_ascii=False)
         return body[:-1].rstrip() + f',\n{" " * indent}"coverage": {compact}\n}}\n'
+
+    def _integrity_section(self) -> list:
+        """证据完整性（E3）：正文降级/编码警告列成人读一节，无警告也要有该节。"""
+        lines = ["## 证据完整性", ""]
+        if not self.message_warnings:
+            lines.append("（本次分析没有正文降级或编码类警告，证据链完整）")
+            lines.append("")
+            return lines
+        for item in self.message_warnings:
+            lines.append(
+                f"- 事务 {item.get('transaction', 0)} · {item.get('where', '?')}："
+                f"{item.get('warning', '')}"
+            )
+        lines.append("")
+        return lines
 
     def to_markdown(self) -> str:
         """人读摘要：计数 + 覆盖率概览 + 按严重度分组的信号 + 跳过清单。"""
@@ -234,6 +254,7 @@ class AnalysisReport:
             for rule_id, reason in self.skipped:
                 lines.append(f"- `{rule_id}`：{reason}")
             lines.append("")
+        lines.extend(self._integrity_section())
         return "\n".join(lines).rstrip() + "\n"
 
 
@@ -291,7 +312,7 @@ _RULE_SPECS = (
     _RuleSpec("header.weak-csp", "medium", "response-header",
               "CSP 含弱指令（unsafe-inline / unsafe-eval / 单独 *）",
               ("CSP Level 3 §6.1", "CWE-79")),
-    _RuleSpec("header.cors-wildcard-with-credentials", "high", "response-header",
+    _RuleSpec("header.cors-wildcard-with-credentials", "medium", "response-header",
               "CORS 通配来源与凭据同时出现",
               ("Fetch Standard §3.2", "CWE-942")),
     _RuleSpec("header.cors-reflect-origin", "high", "response-header",
@@ -1074,7 +1095,9 @@ def _rule_cors(ctx):
             rationale=(
                 "Access-Control-Allow-Origin: * 与 "
                 "Access-Control-Allow-Credentials: true 同时出现，"
-                "浏览器会拒绝该组合，说明跨域凭据策略配置存在矛盾（信号）。"
+                "浏览器会直接拒绝该组合的响应：按 Fetch 规范，真实后果是 CORS 功能"
+                "失效而非数据泄露，因此判 medium；真正高危的「反射任意 Origin + 允许"
+                "凭据」由 header.cors-reflect-origin 单独覆盖（保持 high）。"
             ),
         )
 
@@ -1141,8 +1164,15 @@ def _rule_server_version(ctx):
 
 
 def _rule_referrer_policy(ctx):
-    """header.missing-referrer-policy：缺 Referrer-Policy。"""
+    """header.missing-referrer-policy：缺 Referrer-Policy（裁决 2.5.2-D11）。
+
+    非 HTML 响应（JSON / 纯文本 / 图片等）不判此条：与 F5（X-Frame-Options 按
+    Content-Type 分流）同理，JSON API 不需要 Referrer-Policy。既不进 finding，也不进
+    skipped，只体现在 ``coverage`` 的 ``not-applicable``。
+    """
     response = ctx.response
+    if not _response_is_html(response.headers):
+        return
     if ctx.first_value(response.headers, "Referrer-Policy",
                        "header.missing-referrer-policy") is not None:
         ctx.checked("header.missing-referrer-policy")
@@ -1222,12 +1252,15 @@ def _rule_cache_on_sensitive(ctx):
             ),
         )
     elif body_line is not None:
+        # 裁决 2.5.2-D12：证据优先级 Set-Cookie 行 → 响应起始行 → 请求 Cookie 行，
+        # 禁止取正文行——复核者只看到正文那一行时看不到 Cache-Control 上下文。
         ctx.emit(
-            "header.cache-on-sensitive", evidence=body_line,
+            "header.cache-on-sensitive", evidence=response.start_line,
             where="response", header=None, severity="low",
             rationale=(
                 "响应正文含敏感字面量（password / token / secret），"
-                "但 Cache-Control 里没有 no-store，可能被共享缓存留存。"
+                "但 Cache-Control 里没有 no-store，可能被共享缓存留存；"
+                "证据取本响应起始行（正文行不作证据）。"
             ),
         )
 
@@ -1390,6 +1423,32 @@ _GROUP_ORDER = (_rule_cookies, _rule_response_headers, _rule_request_side)
 # ---------------------------------------------------------------------------
 # 入口
 # ---------------------------------------------------------------------------
+def _collect_message_warnings(exchange) -> list:
+    """遍历全部事务的 request/response，把 warnings 收成报告层字段（E3）。"""
+    collected = []
+    for transaction in getattr(exchange, "transactions", ()) or ():
+        for where, message in (("request", transaction.request),
+                               ("response", transaction.response)):
+            if message is None:
+                continue
+            warnings = list(getattr(message, "warnings", ()))
+            if (where == "response" and not warnings
+                    and getattr(message, "body_kind", "") == "truncated"
+                    and transaction.request is not None
+                    and transaction.request.method == "HEAD"):
+                # 裁决 2.5.1-D2 不许出现 body-truncated 警告（HEAD 本来没有正文），
+                # 但 2.5.3-E3 要求报告层看得见"这份正文不全"，这里合成一条说明。
+                warnings = ["HEAD 响应无正文（RFC 9110 §9.3.2），"
+                            "Content-Length 是同一 URL 用 GET 会取回的长度"]
+            for warning in warnings:
+                collected.append({
+                    "where": where,
+                    "transaction": transaction.index,
+                    "warning": warning,
+                })
+    return collected
+
+
 def analyze(exchange, *, rules=None, https_hint=None, as_of=_UNSET, now=_UNSET):
     """逐事务分析一份报文交换，返回 :class:`AnalysisReport`。
 
@@ -1453,6 +1512,7 @@ def analyze(exchange, *, rules=None, https_hint=None, as_of=_UNSET, now=_UNSET):
         skipped=skipped,
         counters=_counters(findings),
         coverage=_coverage(status, enabled),
+        message_warnings=_collect_message_warnings(exchange),
     )
 
 
@@ -1566,12 +1626,25 @@ def main(argv=None) -> int:
         help="目标是否已知为 HTTPS（默认 unknown，HSTS 将进 skipped）",
     )
     parser.add_argument(
+        "--https-hint", default="auto", choices=("auto", "yes", "no"),
+        help="auto（默认）：按适配层识别出的 scheme 自动透传；yes/no：强制指定",
+    )
+    parser.add_argument(
         "--format", default=None,
         help="强制指定输入格式：har / legacy / burp / curl / raw（默认自动识别）",
     )
     args = parser.parse_args(argv)
 
     https_hint = {"yes": True, "no": False, "unknown": None}[args.https]
+    if args.https_hint != "auto":
+        https_hint = {"yes": True, "no": False}[args.https_hint]
+        # 裁决 2.5.4-F1：--https 与 --https-hint 矛盾时以后者为准，只提示不报错
+        if args.https != "unknown" and {"yes": True, "no": False}[args.https] != https_hint:
+            print(
+                f"提示：--https={args.https} 与 --https-hint={args.https_hint} 矛盾，"
+                f"以 --https-hint 为准",
+                file=sys.stderr,
+            )
     rules = None
     if args.rules is not None:
         rules = [item.strip() for item in args.rules.split(",") if item.strip()]
@@ -1587,13 +1660,21 @@ def main(argv=None) -> int:
         return 3
 
     try:
-        exchange = input_loader.load_exchange(args.path, fmt=args.format).exchange
+        loaded = input_loader.load_exchange(args.path, fmt=args.format)
+        exchange = loaded.exchange
     except FileNotFoundError:
         print(f"错误：文件不存在 {args.path}", file=sys.stderr)
         return 2
     except input_loader.LoaderError as exc:
         print(f"错误：报文无法解析：{exc}", file=sys.stderr)
         return 2
+
+    # D9：auto 时按适配层识别出的 scheme 透传；判不出（None）就保持 None → HSTS 进 skipped
+    if args.https_hint == "auto" and args.https == "unknown" and loaded is not None:
+        if loaded.scheme == "https":
+            https_hint = True
+        elif loaded.scheme == "http":
+            https_hint = False
 
     try:
         report = analyze(exchange, rules=rules, https_hint=https_hint)
@@ -1612,6 +1693,7 @@ def main(argv=None) -> int:
             skipped=list(report.skipped),
             counters=_counters(kept),
             coverage=dict(report.coverage),
+            message_warnings=list(report.message_warnings),
         )
 
     if args.json:

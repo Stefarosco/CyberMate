@@ -100,6 +100,9 @@ class LoadedExchange:
     source_format: str
     encoding: str
     notes: list[str] = field(default_factory=list)
+    # 2.5.2 D9：这份报文来自 HTTP 还是 HTTPS（"http" / "https" / None=未知）。
+    # 适配层判得出来就填，判不出来填 None——绝不猜。
+    scheme: str | None = None
 
 
 # 适配器内部用的轻量结构
@@ -513,6 +516,10 @@ def adapt_har(data: bytes, path: Path, notes: list):
 # ---------------------------------------------------------------------------
 # 适配器：curl -v
 # ---------------------------------------------------------------------------
+# 裁决 2.5.5-G1：curl 的进度/省略行不是正文（`{ [2443 bytes data]`、`} [data not shown]`）
+CURL_METADATA_RE = re.compile(r"^[{}](?:\s|$)")
+
+
 def _split_line_records(text: str):
     """拆成 ``[(行内容, 行终止符), ...]``，正文能逐字节拼回。"""
     parts = re.split(r"(\r\n|\n|\r)", text)
@@ -536,6 +543,7 @@ def _curl_blocks(text: str, notes: list):
     current = None
     in_body = False
     star_lines = 0
+    curl_meta = 0
     for content, terminator in _split_line_records(text):
         if content in (">", "<") or content.startswith(("> ", "< ")):
             kind = "request" if content[0] == ">" else "response"
@@ -568,9 +576,16 @@ def _curl_blocks(text: str, notes: list):
             continue
 
         if in_body and current is not None:
+            if CURL_METADATA_RE.match(content):
+                curl_meta += 1
+                continue
             current[2].append(content + terminator)
         # 其余无前缀行（进度条、TLS 日志等）出现在任何头块之前，直接丢弃
 
+    if curl_meta:
+        notes.append(
+            f"curl 的 {curl_meta} 行花括号元信息（如 '{{ [N bytes data] }}'）不是正文，已剔除"
+        )
     if star_lines:
         notes.append(
             f"curl 的 {star_lines} 行 '* ' 连接信息已忽略（curl 自身日志，不是报文内容）"
@@ -731,6 +746,119 @@ def adapt_burp(data: bytes, path: Path, notes: list):
 # ---------------------------------------------------------------------------
 # 适配器：裸报文
 # ---------------------------------------------------------------------------
+def _head_end(text: str):
+    """请求头块的结束位置（空行之后），找不到返回 ``None``。"""
+    for separator in ("\r\n\r\n", "\n\n", "\r\r"):
+        index = text.find(separator)
+        if index != -1:
+            return index + len(separator)
+    return None
+
+
+def _consume_chunked_text(text: str, start: int):
+    """按 chunked 结构消费正文，返回结束位置；结构不合法返回 ``None``。"""
+    position = start
+    hex_digits = set("0123456789abcdefABCDEF")
+    while True:
+        end = text.find("\r\n", position)
+        if end < 0:
+            return None
+        token = text[position:end].split(";", 1)[0].strip()
+        if not token or any(character not in hex_digits for character in token):
+            return None
+        size = int(token, 16)
+        position = end + 2
+        if size == 0:
+            while True:
+                trailer_end = text.find("\r\n", position)
+                if trailer_end < 0:
+                    return None
+                line = text[position:trailer_end]
+                position = trailer_end + 2
+                if line == "":
+                    return position
+        position += size
+        if text[position:position + 2] != "\r\n":
+            return None
+        position += 2
+
+
+def _header_value(pairs, name):
+    lowered = name.lower()
+    for header_name, header_value in pairs:
+        if header_name.lower() == lowered:
+            return header_value.strip()
+    return None
+
+
+def find_response_offset(text: str, *, notes: list):
+    """找响应起点（D8）。
+
+    分界**不再只靠"行首匹配 HTTP/"**：真实抓包里请求正文末尾常常没有 CRLF，响应
+    状态行会贴在同一行末尾。判据改成"先按声明消费正文，再看后面是不是状态行"：
+
+    1. 解析请求头块，取 ``Content-Length`` / ``Transfer-Encoding``；
+    2. 从正文起点**精确消费** CL 字节（或按 chunked 结构消费完）；
+    3. 跳过紧随的 ``\r\n`` / ``\n``，剩余内容的第一个"行"以 ``HTTP/`` 开头即响应起点；
+       正文末尾没换行、状态行贴在同一行时也认，并记一条 note；
+    4. 无 CL 也无 TE 时才退回"行首匹配 ``^HTTP/``"兜底。
+
+    返回 ``(offset 或 None, 剩余字节数)``；``offset is None`` 且剩余字节 > 0 时由调用方
+    抛错——绝不把响应侧当正文静默吞掉。
+    """
+    head_end = _head_end(text)
+    if head_end is None:
+        return None, 0
+
+    head_text = text[:head_end]
+    try:
+        _, pairs = _parse_start_line_and_headers(
+            head_text, label="请求", notes=notes
+        )
+    except AdapterError:
+        pairs = []
+
+    content_length = _header_value(pairs, "Content-Length")
+    transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
+
+    body_end = None
+    if content_length and content_length.isdigit():
+        body_end = head_end + int(content_length)
+        if body_end > len(text):
+            body_end = None
+    elif transfer_encoding.split(",")[-1].strip().lower() == "chunked":
+        body_end = _consume_chunked_text(text, head_end)
+
+    if body_end is not None:
+        position = body_end
+        glued = True
+        while text[position:position + 1] in ("\r", "\n"):
+            glued = False
+            position += 1
+        if _HTTP_STATUS_LINE_RE.match(text[position:position + 16].split("\n")[0].strip()):
+            if glued:
+                notes.append(
+                    "请求正文末尾无 CRLF，响应起点贴在同一行（已按声明长度切开）"
+                )
+            return position, len(text) - position
+        # 声明已精确消费完、后面没有状态行：正文完整，只是没有响应侧
+        return None, max(0, len(text) - body_end)
+
+    # 兜底：行首匹配（无 CL / 无 TE，或声明与实际不符）
+    position = 0
+    first_line_end = None
+    for line in _split_lines(text):
+        end = position + len(line)
+        if first_line_end is None:
+            first_line_end = end
+        elif _HTTP_STATUS_LINE_RE.match(line.strip()):
+            return position, len(text) - position
+        position = end
+        while text[position:position + 1] in ("\r", "\n"):
+            position += 1
+    return None, len(text) - head_end
+
+
 def _find_response_offset(text: str):
     """找第一处「以 HTTP/ 开头的行」的偏移（跳过第 0 行本身）。"""
     position = 0
@@ -773,8 +901,14 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         response = _raw_message(text, kind="response", notes=notes, label=path.name)
         return _build_canonical([_Transaction(response=response)], notes)
 
-    offset = _find_response_offset(text)
+    offset, remaining = find_response_offset(text, notes=notes)
     if offset is None:
+        if remaining > 0:
+            # D8 禁止静默吞掉响应侧：既没按声明切开、也没找到状态行，就报错
+            raise AdapterError(
+                f"{path.name}: 疑似响应未解析：剩余 {remaining} 字节"
+                f"（既未按 Content-Length/chunked 切开，也没有以 HTTP/ 开头的行）"
+            )
         notes.append("只识别到请求（未找到以 HTTP/ 开头的状态行），无响应侧")
         request = _raw_message(text, kind="request", notes=notes, label=path.name)
         return _build_canonical([_Transaction(request=request)], notes)
@@ -832,6 +966,113 @@ def explain_degraded_bodies(exchange, notes: list, source_format: str) -> None:
             )
 
 
+SCHEME_PORT_HINTS = {"443": "https", "80": "http", "8443": "https", "8080": "http"}
+
+
+def _scheme_from_url(url) -> str | None:
+    text = str(url or "").strip().lower()
+    if text.startswith("https://"):
+        return "https"
+    if text.startswith("http://"):
+        return "http"
+    return None
+
+
+def _scheme_from_host_header(headers) -> str | None:
+    values = headers.get_all("Host")
+    if not values:
+        return None
+    host = values[0].strip()
+    if ":" in host:
+        return SCHEME_PORT_HINTS.get(host.rsplit(":", 1)[1].strip())
+    return None
+
+
+def detect_scheme(source_format: str, data: bytes, exchange) -> str | None:
+    """判断这份报文来自 HTTP 还是 HTTPS（裁决 2.5.2-D9）。
+
+    来源逐格式固定，**判不出来就返回 None**（下游据此让 HSTS 进 skipped，既不当通过
+    也不当失败）：
+
+    * ``har``：``entries[0].request.url`` 的协议前缀；
+    * ``burp``：``<item><url>`` 的协议前缀；
+    * ``curl``：``* `` 行里的 URL，或 ``* Connected to … (…:443)`` 的端口线索；
+    * ``raw``：absolute-form 请求目标里的协议，或 ``Host`` 带端口；
+    * ``legacy``：None（2.1.1 的标记文本不带协议信息）。
+    """
+    if source_format == "legacy":
+        return None
+
+    if source_format == "har":
+        try:
+            payload = json.loads(_decode_source(data, []))
+        except (ValueError, TypeError):
+            return None
+        entries = payload.get("entries") if isinstance(payload, dict) else payload
+        if not isinstance(entries, list) and isinstance(payload, dict):
+            entries = (payload.get("log") or {}).get("entries")
+        if isinstance(entries, list) and entries and isinstance(entries[0], dict):
+            request = entries[0].get("request")
+            if isinstance(request, dict):
+                return _scheme_from_url(request.get("url"))
+        return None
+
+    if source_format == "burp":
+        try:
+            root_element = ET.fromstring(data)
+        except ET.ParseError:
+            return None
+        for element in root_element.iter():
+            if str(element.tag).split("}")[-1] != "item":
+                continue
+            url = (element.findtext("url") or "").strip()
+            if url:
+                return _scheme_from_url(url)
+        return None
+
+    if source_format == "curl":
+        source_text = _decode_source(data, [])
+        for line in _split_lines(source_text):
+            if not line.startswith("* "):
+                continue
+            url_match = re.search(r"https?://[^\s'\"]+", line)
+            if url_match:
+                return _scheme_from_url(url_match.group(0))
+            # 端口线索：`(1.2.3.4:443)`、`port 443`、`Connected to host:8080`
+            for port in re.findall(r":([0-9]{2,5})\)?|port ([0-9]{2,5})", line):
+                candidate = port[0] or port[1]
+                hint = SCHEME_PORT_HINTS.get(candidate)
+                if hint:
+                    return hint
+            # TLS 握手行：curl 在 HTTPS 上一定打印
+            if "SSL connection using" in line or "TLS 1." in line:
+                return "https"
+        return None
+
+    if source_format == "raw":
+        request = exchange.request
+        if request is None:
+            return None
+        if request.target is not None:
+            hint = _scheme_from_url(request.target.raw)
+            if hint:
+                return hint
+            if request.target.scheme:
+                hint = _scheme_from_url(str(request.target.scheme) + "://x")
+                if hint:
+                    return hint
+        hint = _scheme_from_host_header(request.headers)
+        if hint:
+            return hint
+        # 请求头里出现 X-Forwarded-Proto 也算线索（与报文一致的协议声明）
+        forwarded = request.headers.get_all("X-Forwarded-Proto")
+        if forwarded:
+            return _scheme_from_url(str(forwarded[0]).strip() + "://x")
+        return None
+
+    return None
+
+
 def load_exchange(path, *, fmt=None) -> LoadedExchange:
     """读取并适配一个输入文件，返回 :class:`LoadedExchange`。
 
@@ -880,6 +1121,7 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         source_format=source_format,
         encoding=encoding,
         notes=list(notes),
+        scheme=detect_scheme(source_format, data, exchange),
     )
 
 

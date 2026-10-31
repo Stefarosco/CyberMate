@@ -133,12 +133,14 @@ class TestFindingModel(unittest.TestCase):
     def test_report_dataclass_fields(self):
         self.assertEqual(
             list(az.AnalysisReport.__dataclass_fields__),
-            ["findings", "skipped", "counters", "coverage"],
+            ["findings", "skipped", "counters", "coverage", "message_warnings"],
         )
 
     def test_report_to_dict_keys(self):
         payload = analyze_sample("cookie_session.txt").to_dict()
-        self.assertEqual(set(payload), {"findings", "skipped", "counters", "coverage"})
+        self.assertEqual(set(payload),
+                         {"findings", "skipped", "counters", "coverage",
+                          "message_warnings"})
 
     def test_report_to_dict_finding_keys(self):
         payload = analyze_sample("cookie_session.txt").to_dict()
@@ -1348,7 +1350,9 @@ class TestRendering(unittest.TestCase):
 
     def test_json_is_parseable(self):
         payload = json.loads(analyze_sample("clean.txt").to_json())
-        self.assertEqual(set(payload), {"findings", "skipped", "counters", "coverage"})
+        self.assertEqual(set(payload),
+                         {"findings", "skipped", "counters", "coverage",
+                          "message_warnings"})
 
     def test_json_coverage_is_object(self):
         payload = json.loads(analyze_sample("clean.txt").to_json())
@@ -1387,7 +1391,9 @@ class TestCli(unittest.TestCase):
         code, output = self.run_cli([str(SAMPLE_FILE), "--json"])
         self.assertEqual(code, 0)
         payload = json.loads(output)
-        self.assertEqual(set(payload), {"findings", "skipped", "counters", "coverage"})
+        self.assertEqual(set(payload),
+                         {"findings", "skipped", "counters", "coverage",
+                          "message_warnings"})
 
     def test_cli_json_findings_and_counters_consistent(self):
         payload = json.loads(self.run_cli([str(SAMPLE_FILE), "--json"])[1])
