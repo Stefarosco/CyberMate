@@ -57,6 +57,13 @@ SEVERITY_MEANING = {
 }
 # 2.4.1-M4a：分析类 cookie 的过期时间长是统计需要，不是会话风险
 ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
+# 2.4.1-M9：配置自相矛盾导致功能失效的规则（与"数据泄露"区分开，决策层必须点明）
+CONFIG_CONFLICT_RULES = {
+    "header.cors-wildcard-with-credentials": "CORS 通配来源 + 允许凭据并存（浏览器会拒绝，接口不可用）",
+    "header.cors-null-origin": "CORS 放行 null 来源（沙箱/本地页可借道）",
+    "cookie.samesite-none-without-secure": "SameSite=None 却缺 Secure（浏览器会丢弃该 Cookie）",
+    "cookie.prefix-violation": "Cookie 前缀约束被违反（浏览器会拒收）",
+}
 CATEGORY_DISPLAY = ("cookie", "response-header", "request")
 COVERAGE_STATES = ("hit", "clean", "not-applicable", "skipped")
 FORMATS = ("har", "curl", "burp", "raw", "legacy")
@@ -467,7 +474,8 @@ def render_markdown(results, *, meta) -> str:
         lines.append("（没有必须立刻处理的项）")
     else:
         lines.append("> 排序口径：按**实际后果**排（must-fix 先于 should-fix，同级按责任方），"
-                     "不按 severity 字母序，也不按命中数。")
+                     "不按 severity 字母序，也不按命中数。"
+                     "标记「配置矛盾（功能问题）」的条目属于配置自相矛盾、后果是功能失效。")
         lines.append("")
         lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
@@ -510,6 +518,16 @@ def render_markdown(results, *, meta) -> str:
     lines.append("")
     lines.append("severity 口径：" + "；".join(
         f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY))
+    conflicts = [f for f in all_findings(results)
+                 if f.rule_id in CONFIG_CONFLICT_RULES]
+    if conflicts:
+        kinds = sorted({CONFIG_CONFLICT_RULES[f.rule_id] for f in conflicts})
+        lines.append("")
+        lines.append(
+            f"配置矛盾（功能问题）：{len(conflicts)} 条——"
+            + "；".join(kinds)
+            + "。这类是「配置自相矛盾导致功能失效」，不是数据泄露。"
+        )
     lines.append("")
 
     if meta.get("aggregate", True):
@@ -711,7 +729,8 @@ def render_html(results, *, meta) -> str:
     else:
         body.append(
             "<p>排序口径：按实际后果排（must-fix 先于 should-fix，同级按责任方），"
-            "不按 severity 字母序，也不按命中数。</p>"
+            "不按 severity 字母序，也不按命中数。"
+            "标记「配置矛盾（功能问题）」的条目属于配置自相矛盾、后果是功能失效。</p>"
         )
         body.append(_html_table(
             ("#", "问题", "谁改", "改什么", "怎么验证", "不改会怎样", "命中"),
@@ -748,6 +767,12 @@ def render_html(results, *, meta) -> str:
         rows.append((f"格式：{name}", str(summary["formats"][name])))
     rows.append(("severity 口径", "；".join(
         f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY)))
+    conflicts = [f for f in all_findings(results)
+                 if f.rule_id in CONFIG_CONFLICT_RULES]
+    if conflicts:
+        kinds = sorted({CONFIG_CONFLICT_RULES[f.rule_id] for f in conflicts})
+        rows.append(("配置矛盾（功能问题）",
+                     f"{len(conflicts)} 条：" + "；".join(kinds)))
     body.append(_html_table(
         ("指标", "值"),
         [(escape_html(name), escape_html(value)) for name, value in rows],
