@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import sys
 import traceback
@@ -79,6 +80,8 @@ def run_one(path, analyzer, loader, https_mode="auto"):
         "https_hint": None,
         "message_warnings": [],
         "message_warnings_has_key": None,
+        "curl_meta_in_body": [],
+        "curl_cl_leftover": [],
     }
     try:
         loaded = loader.load_exchange(path)
@@ -137,6 +140,7 @@ def run_one(path, analyzer, loader, https_mode="auto"):
     payload = report.to_dict()
     result["message_warnings_has_key"] = "message_warnings" in payload
     result["message_warnings"] = payload.get("message_warnings") or []
+    result["curl_meta_in_body"], result["curl_cl_leftover"] = curl_pollution_check(name, exchange)
     missing, extra = message_warning_correspondence(exchange, payload)
     result["message_warnings_missing"] = [f"{w} t{t}: {x[:60]}" for w, t, x in missing]
     result["message_warnings_extra"] = [f"{w} t{t}: {x[:60]}" for w, t, x in extra]
@@ -178,6 +182,10 @@ def render_table(results, color=True):
             anomaly = f"{len(r['evidence_violations'])} 条 evidence 不在 canonical_text 里"
         elif r.get("untraced_degradations"):
             anomaly = "降级未留痕：" + "；".join(r["untraced_degradations"])
+        elif r.get("curl_meta_in_body"):
+            anomaly = "正文混入 curl 元信息：" + "；".join(r["curl_meta_in_body"][:2])
+        elif r.get("curl_cl_leftover"):
+            anomaly = "curl 样本出现 cl-leftover：" + r["curl_cl_leftover"][0]
         elif r.get("message_warnings_missing"):
             anomaly = f"message_warnings 漏传播 {len(r['message_warnings_missing'])} 条"
         elif r.get("message_warnings_extra"):
@@ -206,7 +214,8 @@ def render_table(results, color=True):
     for row, res in zip(rows, results):
         cells = [pad(row[i], widths[i]) for i in range(len(head))]
         text = "  ".join(cells).rstrip()
-        if color and not res["ok"]:
+        polluted = bool(res.get("curl_meta_in_body") or res.get("curl_cl_leftover"))
+        if color and (not res["ok"] or polluted):
             text = f"\033[31m{text}\033[0m"          # 跑不通的整行标红
         elif color and res["evidence_violations"]:
             text = f"\033[33m{text}\033[0m"          # 证据子串不满足：黄
@@ -235,6 +244,40 @@ def render_markdown(results):
             f"| {summarize_body_paths(r)} | {anomaly} |"
         )
     return "\n".join(lines)
+
+
+CURL_META_TOKENS = ("bytes data", "data not shown", "Dload", "Xferd", "% Total")
+# 字符进度条（非 TTY 形态）：一连串 # 后跟百分比，例如 "###...  49.4%"
+CURL_BAR_RE = re.compile(r"#{3,}[^%\r\n]{0,40}\d+(?:\.\d+)?%")
+# 被 CR 粘住的 curl 日志行（不在行首，所以 ^ 锚定的过滤抓不到）
+CURL_GLUED_STAR_RE = re.compile(r"[^\r\n]\* (?:Connection|Connected|Closing)")
+
+
+def curl_pollution_check(name, exchange):
+    """2.5.10-K4：curl 样本里出现 cl-leftover 或正文含 curl 元信息 → 标红。
+
+    覆盖两套进度表形态：TTY 下两行表（`% Total` / `Dload Upload`）与非 TTY
+    下的字符条（`#=#=#`）；以及 `{ [N bytes data]`、`} [data not shown]`。
+    """
+    meta, leftover = [], []
+    if not name.endswith(".curl"):
+        return meta, leftover
+    for index, txn in enumerate(getattr(exchange, "transactions", []) or []):
+        for where, message in (("request", txn.request), ("response", txn.response)):
+            if message is None:
+                continue
+            body = getattr(message, "body", "") or ""
+            for token in CURL_META_TOKENS:
+                if token in body:
+                    meta.append(f"t{index}.{where} 正文含 {token!r}")
+            if CURL_BAR_RE.search(body):
+                meta.append(f"t{index}.{where} 正文含字符进度条（#…N%）")
+            if CURL_GLUED_STAR_RE.search(body):
+                meta.append(f"t{index}.{where} 正文含被 \r 粘住的 '* ' 行")
+            for warning in (getattr(message, "warnings", None) or []):
+                if warning.startswith("cl-leftover"):
+                    leftover.append(f"t{index}.{where} {warning[:60]}")
+    return meta, leftover
 
 
 def message_warning_correspondence(exchange, payload):
@@ -312,6 +355,8 @@ def summarize(results):
                                         for r in results),
         "message_warnings_extra": sum(len(r.get("message_warnings_extra") or [])
                                       for r in results),
+        "curl_polluted": sum(1 for r in results
+                             if r.get("curl_meta_in_body") or r.get("curl_cl_leftover")),
     }
 
 
@@ -373,6 +418,8 @@ def main(argv=None):
         print(f"降级未留痕：{summary['untraced_degradations']} 处"
               f"    message_warnings 合计 {summary['message_warnings_total']} 条"
               f"（键存在：{summary['message_warnings_key_ok']}）")
+        print(f"curl 样本污染（元信息进正文 / cl-leftover）：{summary['curl_polluted']} 份"
+              f"（2.5.10-K4）")
         print(f"message_warnings 传播对应：漏 {summary['message_warnings_missing']} 条"
               f" / 多 {summary['message_warnings_extra']} 条（2.5.8-J2）")
         print(f"适配 notes 合计：{summary['notes_total']} 条"
