@@ -1,0 +1,33 @@
+GET /get?token=NOT_A_REAL_TOKEN&user_id=42&redirect=https%3A%2F%2Fexample.org HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-3BOT-sample/1.0
+Accept: application/json
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 427
+content-type: application/json
+x-content-type-options: nosniff
+date: Sat, 31 Oct 2026 13:58:53 GMT
+connection: close
+
+{
+  "args": {
+    "redirect": "https://example.org",
+    "token": "NOT_A_REAL_TOKEN",
+    "user_id": "42"
+  },
+  "headers": {
+    "Accept": "application/json",
+    "Accept-Encoding": "identity",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-3BOT-sample/1.0"
+  },
+  "method": "GET",
+  "origin": "18.177.149.61",
+  "url": "https://httpbin.org/get?token=NOT_A_REAL_TOKEN&user_id=42&redirect=https%3A%2F%2Fexample.org"
+}

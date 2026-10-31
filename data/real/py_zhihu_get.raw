@@ -1,0 +1,35 @@
+GET / HTTP/1.1
+Host: www.zhihu.com
+Accept-Encoding: identity
+User-Agent: CyberMate-3BOT-sample/1.0
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+server: BLB/25.12.0.2
+content-type: text/html; charset=utf-8
+zhi-request-id: 8600330999018389838
+set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 13:58:45 GMT; domain=.zhihu.com
+set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com
+content-security-policy: default-src * blob:;img-src * data: blob: resource: t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;connect-src * wss: blob: resource:;frame-src 'self' *.zhihu.com mailto: tel: weixin: *.vzuu.com mo.m.taobao.com getpocket.com note.youdao.com safari-extension://com.evernote.safari.clipper-Q79WDW8YH9 blob: mtt: zhihujs: captcha.guard.qcloud.com pos.baidu.com dup.baidustatic.com openapi.baidu.com wappass.baidu.com passport.baidu.com *.cme.qcloud.com vs-cdn.tencent-cloud.com *.gdtimg.com game.weixin.qq.com *.aiworks.site t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard.qcloud.com pagead2.googlesyndication.com cpro.baidustatic.com pos.baidu.com dup.baidustatic.com *.gdtimg.com *.gdt.qq.com beacon.cdn.qq.com game.weixin.qq.com res.wx.qq.com *.e.qq.com i.hao61.net jsapi.qq.com 'nonce-b87b196f-a58e-465a-8efb-6c9123740c7c' hm.baidu.com zz.bdstatic.com b.bdstatic.com imgcache.qq.com vs-cdn.tencent-cloud.com www.mangren.com www.yunmd.net zhihu.govwza.cn p.cnwza.cn ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;style-src 'self' 'unsafe-inline' *.zhihu.com unpkg.zhimg.com unicom.zhimg.com resource: captcha.gtimg.com www.mangren.com ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;font-src * data:;frame-ancestors *.zhihu.com *.realsee.com *.realsee.cn
+x-frame-options: SAMEORIGIN
+strict-transport-security: max-age=15552000; includeSubDomains
+surrogate-control: no-store
+pragma: no-cache
+expires: 0
+x-content-type-options: nosniff
+x-xss-protection: 0
+location: //www.zhihu.com/signin?next=%2F
+x-dayu-backend-response: 0.001
+vary: Accept-Encoding
+referrer-policy: no-referrer-when-downgrade
+x-secng-response: 0.0089998245239258
+set-cookie: BEC=REDACTED;Path=/;Max-Age=3600
+Cache-Control: private, must-revalidate, no-cache, no-store, max-age=0
+Content-Length: 47
+Connection: close
+Date: Sat, 31 Oct 2026 13:58:45 GMT
+alt-svc: h3=":443"; ma=2592000,h3-29=":443"; ma=2592000,h3-Q050=":443"; ma=2592000,quic=":443"; ma=2592000; v="46,43"
+EO-LOG-UUID: 8600330999018389838
+EO-Cache-Status: MISS
+

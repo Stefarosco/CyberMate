@@ -1,0 +1,40 @@
+POST /post HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+Content-Length: 52
+User-Agent: CyberMate-3BOT-sample/1.0
+Accept: application/json
+Connection: close
+Content-Type: application/json
+
+{"user":"cybermate-probe","note":"3BOT real sample"}HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 515
+content-type: application/json
+x-content-type-options: nosniff
+date: Sat, 31 Oct 2026 13:58:53 GMT
+connection: close
+
+{
+  "args": {},
+  "headers": {
+    "Accept": "application/json",
+    "Accept-Encoding": "identity",
+    "Content-Length": "52",
+    "Content-Type": "application/json",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-3BOT-sample/1.0"
+  },
+  "method": "POST",
+  "origin": "18.177.149.61",
+  "url": "https://httpbin.org/post",
+  "data": "{\"user\":\"cybermate-probe\",\"note\":\"3BOT real sample\"}",
+  "files": {},
+  "form": {},
+  "json": {
+    "note": "3BOT real sample",
+    "user": "cybermate-probe"
+  }
+}

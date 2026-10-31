@@ -1,0 +1,36 @@
+HEAD / HTTP/1.1
+Host: curl.se
+Accept-Encoding: identity
+User-Agent: CyberMate-3BOT-sample/1.0
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Connection: close
+Content-Length: 13864
+Server: nginx/1.31.3
+Content-Type: text/html
+Last-Modified: Sat, 31 Oct 2026 11:07:38 GMT
+ETag: "3628-65f20ebb2529c"
+Cache-Control: max-age=60
+Expires: Sat, 31 Oct 2026 11:08:42 GMT
+Content-Security-Policy: upgrade-insecure-requests; default-src 'none'; base-uri 'none'; img-src 'self'; style-src 'unsafe-inline' 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script';
+Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Permissions-Policy: accelerometer=(), ambient-light-sensor=(), aria-notify=(), autoplay=(), bluetooth=(), camera=(), captured-surface-control=(), ch-ua-high-entropy-values=(), compute-pressure=(), cross-origin-isolated=(), deferred-fetch=(), deferred-fetch-minimal=(), display-capture=(), encrypted-media=(), fullscreen=(), gamepad=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), idle-detection=(), language-detector=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), on-device-speech-recognition=(), otp-credentials=(), payment=(), picture-in-picture=(), private-state-token-issuance=(), private-state-token-redemption=(), publickey-credentials-create=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), speaker-selection=(), storage-access=(), summarizer=(), translator=(), usb=(), web-share=(), window-management=(), xr-spatial-tracking=()
+Referrer-Policy: strict-origin
+X-Content-Type-Options: nosniff
+X-Frame-Options: deny
+Strict-Transport-Security: max-age=31536000
+Via: 1.1 varnish, 1.1 varnish
+Accept-Ranges: bytes
+Age: 111
+Date: Sat, 31 Oct 2026 13:58:55 GMT
+X-Served-By: cache-bma-essb1270064-BMA, cache-nrt-rjtf7700030-NRT
+X-Cache: HIT, HIT
+X-Cache-Hits: 388, 0
+X-Timer: S1793455135.323311,VS0,VE1
+Vary: Accept-Encoding
+alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400
+
