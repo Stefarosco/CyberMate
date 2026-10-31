@@ -586,6 +586,10 @@ def _curl_blocks(text: str, notes: list):
         notes.append(
             f"curl 的 {curl_meta} 行花括号元信息（如 '{{ [N bytes data] }}'）不是正文，已剔除"
         )
+    for block in blocks:
+        # G1：正文起点之前的空行不算正文（curl 在头块后常多打一个空行）
+        while block[2] and not block[2][0].strip():
+            block[2].pop(0)
     if star_lines:
         notes.append(
             f"curl 的 {star_lines} 行 '* ' 连接信息已忽略（curl 自身日志，不是报文内容）"
@@ -949,6 +953,45 @@ def explain_degraded_bodies(exchange, notes: list, source_format: str) -> None:
         response = transaction.response
         if response is None:
             continue
+        # G3：压缩正文不解压（证据不动），但必须交代清楚
+        encoding_header = ""
+        for name, value in response.headers.pairs:
+            if name.lower() == "content-encoding":
+                encoding_header = value.strip().lower()
+        if encoding_header and any(
+            token in encoding_header for token in ("gzip", "deflate", "br", "zstd")
+        ):
+            notes.append(
+                f"事务 {transaction.index}：正文为 {encoding_header} 压缩，未解压"
+                f"（证据保持原样，正文类判据不适用）"
+            )
+        # G1 收口：curl 元信息剔除后没有正文 → 按无正文处理，不产降级警告
+        if (source_format == "curl"
+                and response.body_kind in (hp.BODY_TRUNCATED, hp.BODY_OPAQUE)
+                and not response.raw_body_bytes.strip()
+                and (transaction.request is None
+                     or transaction.request.method != "HEAD")):
+            response.body_kind = hp.BODY_NONE
+            response.warnings[:] = [
+                warning for warning in response.warnings
+                if not warning.startswith(("body-truncated", "chunked-unparsable"))
+            ]
+            notes.append(
+                f"事务 {transaction.index}：剔除 curl 元信息后没有正文，按无正文处理"
+                f"（不产生降级警告）"
+            )
+        # G2：解析层为让标记独立成行补的换行不算"未覆盖字节"
+        if response.leftover_bytes in (b"\r\n", b"\n", b"\r"):
+            response.warnings[:] = [
+                warning for warning in response.warnings
+                if not warning.startswith("cl-leftover")
+            ]
+        if transaction.request is not None and transaction.request.leftover_bytes in (
+                b"\r\n", b"\n", b"\r"):
+            transaction.request.warnings[:] = [
+                warning for warning in transaction.request.warnings
+                if not warning.startswith("cl-leftover")
+            ]
         method = None if transaction.request is None else transaction.request.method
         if response.body_kind == hp.BODY_TRUNCATED and method == "HEAD":
             response.warnings[:] = [

@@ -1227,6 +1227,11 @@ def _rule_cache_on_sensitive(ctx):
        1/2 与 3 互不影响，可同时出现。
     """
     response = ctx.response
+    # 裁决 2.5.5-G3：正文是压缩块时不判「正文含敏感字面量」——不解压就看不见原文，
+    # 静默判 clean 比报错更危险，所以整条规则按 not-applicable 处理。
+    encodings = " ".join(response.headers.get_all("Content-Encoding")).lower()
+    if any(token in encodings for token in ("gzip", "deflate", "br", "zstd")):
+        return
     ctx.checked("header.cache-on-sensitive")
     if _has_no_store(response.headers):
         return
