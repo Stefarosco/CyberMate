@@ -517,7 +517,7 @@ def adapt_har(data: bytes, path: Path, notes: list):
 # 适配器：curl -v
 # ---------------------------------------------------------------------------
 # 裁决 2.5.5-G1：curl 的进度/省略行不是正文（`{ [2443 bytes data]`、`} [data not shown]`）
-CURL_METADATA_RE = re.compile(r"^(?:[{}](?:\s|$)|% )")
+CURL_METADATA_RE = re.compile(r"^(?:[{}](?:\s|$)|%(?:\s|$))")
 
 
 def _split_line_records(text: str):
