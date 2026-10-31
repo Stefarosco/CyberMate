@@ -1,6 +1,6 @@
-# 2.4 基线输出（锚 0c0372c / HEAD 2a78bad）
+# 2.4 基线输出（代码锚 0c0372c / 文档 bac8415）
 
-生成时间：2026-11-01 00:04:57
+生成时间：2026-11-01 00:08:15
 
 === python tools/check_review.py scratch_out/base.md ===
 cookie.missing-secure                      12/12    100.0%
