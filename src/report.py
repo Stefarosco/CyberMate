@@ -597,11 +597,11 @@ def render_markdown(results, *, meta) -> str:
             lines.append(f"- 证据：{markdown_code(finding.evidence)}")
             action = ac.effective_action(finding)
             if action is not None:
-                lines.append(f"- 处置：{action.verdict}"
+                lines.append(f"- 处置（verdict）：{action.verdict}"
                              f"（{ac.VERDICT_DISPLAY[action.verdict]}）")
-                lines.append(f"- 谁改：{action.who}")
-                lines.append(f"- 改什么：{markdown_text(action.how)}")
-                lines.append(f"- 怎么验证：{markdown_text(action.verify)}")
+                lines.append(f"- 谁改（who）：{action.who}")
+                lines.append(f"- 改什么（how）：{markdown_text(action.how)}")
+                lines.append(f"- 怎么验证（verify）：{markdown_text(action.verify)}")
                 lines.append(f"- 不改会怎样：{markdown_text(action.impact)}")
             lines.append(f"- 依据：{markdown_text(finding.rationale)}")
             if finding.refs:
