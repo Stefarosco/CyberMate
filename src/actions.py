@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 try:                                          # 包内 / 脚本直跑双模式
@@ -29,6 +30,7 @@ VERDICT_DISPLAY = {
 }
 # 影响排序权重（M1 要求"按影响排序，不是按 rule_id 字母序"）
 VERDICT_WEIGHT = {"must-fix": 3, "should-fix": 2, "optional": 1, "ignore": 0}
+SEVERITY_RANK = {"high": 3, "medium": 2, "low": 1, "info": 0}
 WHO_ORDER = ("安全", "后端", "运维", "前端", "产品或运营")
 
 
@@ -299,3 +301,69 @@ def top_actions(findings, *, limit: int = 10):
 def ignorable(findings):
     """M1 第三块：可忽略的信号（optional / ignore 且不属于要动手的）。"""
     return [f for f in findings if not actionable(f.rule_id)]
+
+
+# ---------------------------------------------------------------------------
+# M8 聚合视图：按 (rule_id, 目标) 聚成一行，**不删任何明细**
+# ---------------------------------------------------------------------------
+_SET_COOKIE_NAME_RE = re.compile(r"(?:^|[;,\s])\s*([^=;,\s]+)=")
+_QUERY_PARAM_RE = re.compile(r"[?&]([A-Za-z0-9_.\[\]-]+)=")
+
+
+def aggregate_target(finding) -> str:
+    """取聚合用的"目标"：cookie 名 / 头名 / 参数名（解析不出来就用占位符）。"""
+    rule_id = finding.rule_id
+    evidence = finding.evidence or ""
+    if rule_id.startswith("cookie."):
+        # 证据行形如 `Set-Cookie: sid=abc; Path=/` 或 `Cookie: sid=1`
+        head, _, rest = evidence.partition(":")
+        if head.strip().lower() in ("set-cookie", "cookie"):
+            match = _SET_COOKIE_NAME_RE.search(rest)
+            if match:
+                return match.group(1).strip()
+        return "（未解析出 cookie 名）"
+    if rule_id.startswith("header."):
+        return finding.header or "（未解析出头名）"
+    if rule_id.startswith("request."):
+        match = _QUERY_PARAM_RE.search(evidence)
+        if match:
+            return match.group(1)
+        return finding.header or finding.where or "（未解析出参数名）"
+    return finding.header or "—"
+
+
+def aggregate(findings, *, files_by_rule=None):
+    """按 ``(rule_id, 目标)`` 聚合，返回按影响排序的行列表。
+
+    每行：``rule_id`` / ``target`` / ``count`` / ``files`` / ``severity`` / ``verdict``
+    / ``who`` / ``how``。**只做聚合展示，不消费 findings**——调用方仍要渲染明细。
+    """
+    files_by_rule = files_by_rule or {}
+    buckets = {}
+    for finding in findings:
+        target = aggregate_target(finding)
+        key = (finding.rule_id, target)
+        row = buckets.get(key)
+        if row is None:
+            action = ACTIONS.get(finding.rule_id)
+            buckets[key] = {
+                "rule_id": finding.rule_id,
+                "target": target,
+                "count": 1,
+                "severity": finding.severity,
+                "verdict": action.verdict if action else "optional",
+                "who": action.who if action else "—",
+                "how": action.how if action else "—",
+            }
+        else:
+            row["count"] += 1
+            if SEVERITY_RANK[finding.severity] > SEVERITY_RANK[row["severity"]]:
+                row["severity"] = finding.severity
+
+    rows = list(buckets.values())
+    for row in rows:
+        row["files"] = files_by_rule.get(row["rule_id"], 1)
+    rows.sort(key=lambda item: (sort_key(item["rule_id"]),
+                                -SEVERITY_RANK[item["severity"]],
+                                -item["count"], item["target"]))
+    return rows

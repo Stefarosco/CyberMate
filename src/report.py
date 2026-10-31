@@ -318,6 +318,18 @@ def decision_blocks(results, meta) -> dict:
     }
 
 
+def aggregate_rows(results):
+    """M8：跨文件按 (rule_id, 目标) 聚合；文件数按该规则出现过几个输入来算。"""
+    findings = all_findings(results)
+    files_by_rule = {}
+    for item in results:
+        if not item.ok:
+            continue
+        for rule_id in {finding.rule_id for finding in item.findings}:
+            files_by_rule[rule_id] = files_by_rule.get(rule_id, 0) + 1
+    return ac.aggregate(findings, files_by_rule=files_by_rule)
+
+
 def _visible_findings(item: InputResult, min_severity):
     if min_severity is None:
         return list(item.findings)
@@ -420,6 +432,29 @@ def render_markdown(results, *, meta) -> str:
     lines.append("severity 口径：" + "；".join(
         f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY))
     lines.append("")
+
+    if meta.get("aggregate", True):
+        lines.append("## 聚合视图")
+        lines.append("")
+        rows = aggregate_rows(results)
+        if not rows:
+            lines.append("（没有可聚合的信号）")
+        else:
+            lines.append("| 规则 | 目标 | 命中 | 涉及文件 | 最高 severity | 处置 | 谁改 | 改什么 |")
+            lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
+            for row in rows:
+                lines.append(
+                    f"| {markdown_code(row['rule_id'])} | {markdown_cell(row['target'])}"
+                    f" | {row['count']} | {row['files']} | {row['severity']}"
+                    f" | {ac.VERDICT_DISPLAY[row['verdict']]} | {row['who']}"
+                    f" | {markdown_cell(row['how'])} |"
+                )
+            lines.append("")
+            lines.append(
+                f"> 聚合只是索引：下面「输入明细」保留全部 "
+                f"{len(all_findings(results))} 条 finding 与逐条证据，未删除任何一条。"
+            )
+        lines.append("")
 
     lines.append("## 输入明细")
     lines.append("")
@@ -617,6 +652,28 @@ def render_html(results, *, meta) -> str:
         [(escape_html(name), escape_html(value)) for name, value in rows],
     ))
 
+    if meta.get("aggregate", True):
+        body.append("<h2>聚合视图</h2>")
+        rows = aggregate_rows(results)
+        if not rows:
+            body.append("<p>（没有可聚合的信号）</p>")
+        else:
+            body.append(_html_table(
+                ("规则", "目标", "命中", "涉及文件", "最高 severity", "处置", "谁改", "改什么"),
+                [
+                    (f"<code>{escape_html(row['rule_id'])}</code>",
+                     escape_html(row["target"]), str(row["count"]), str(row["files"]),
+                     escape_html(row["severity"]),
+                     escape_html(ac.VERDICT_DISPLAY[row["verdict"]]),
+                     escape_html(row["who"]), escape_html(row["how"]))
+                    for row in rows
+                ],
+            ))
+            body.append(
+                f"<p>聚合只是索引：下面「输入明细」保留全部 "
+                f"{len(all_findings(results))} 条 finding 与逐条证据，未删除任何一条。</p>"
+            )
+
     body.append("<h2>输入明细</h2>")
     for index, item in enumerate(results, start=1):
         body.append(f"<h3>{index}. <code>{escape_html(item.label)}</code></h3>")
@@ -734,7 +791,8 @@ def collect_results(inputs, *, https_hint="auto"):
 
 
 def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown",
-                 title=None, include_coverage=True, timestamp=None) -> str:
+                 title=None, include_coverage=True, timestamp=None,
+                 aggregate=True) -> str:
     """渲染一份报告（Markdown 或 HTML），返回文本；不做任何 I/O 之外的副作用。"""
     if fmt not in ("markdown", "html"):
         raise ValueError(f"未知输出格式 {fmt!r}；支持 markdown / html")
@@ -750,11 +808,48 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "https_hint": https_hint,
         "min_severity": min_severity,
         "include_coverage": include_coverage,
+        "aggregate": aggregate,
         "summary": summarize(results),
     }
     if fmt == "html":
         return render_html(results, meta=meta)
     return render_markdown(results, meta=meta)
+
+
+def build_json_text(results, meta) -> str:
+    """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。"""
+    findings = []
+    for item in results:
+        if not item.ok:
+            continue
+        for finding in item.findings:
+            action = ac.ACTIONS.get(finding.rule_id)
+            findings.append({
+                "input": item.label,
+                "rule_id": finding.rule_id,
+                "severity": finding.severity,
+                "category": finding.category,
+                "where": finding.where,
+                "transaction": finding.transaction,
+                "header": finding.header,
+                "evidence": finding.evidence,
+                "rationale": finding.rationale,
+                "refs": list(finding.refs),
+                "verdict": action.verdict if action else "optional",
+                "who": action.who if action else "—",
+                "how": action.how if action else "—",
+                "verify": action.verify if action else "—",
+                "impact": action.impact if action else "—",
+            })
+    payload = {
+        "meta": {key: meta[key] for key in
+                 ("title", "time", "version", "https_hint", "min_severity")},
+        "summary": meta["summary"],
+        "decision": decision_blocks(results, meta),
+        "aggregates": aggregate_rows(results),
+        "findings": findings,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
 def write_report(text: str, path) -> None:
@@ -800,7 +895,8 @@ def main(argv=None) -> int:
         description="CyberMate 报告层：批量分析并输出 Markdown / 单文件 HTML",
     )
     parser.add_argument("inputs", nargs="+", help="文件或目录（目录递归取报文类文件）")
-    parser.add_argument("--format", default="markdown", choices=("markdown", "html"),
+    parser.add_argument("--format", default="markdown",
+                        choices=("markdown", "html", "json"),
                         help="输出格式（默认 markdown）")
     parser.add_argument("-o", "--output", default=None, help="输出文件路径（缺省写 stdout）")
     parser.add_argument("--min-severity", default=None,
@@ -815,9 +911,12 @@ def main(argv=None) -> int:
     parser.add_argument("--no-timestamp", action="store_true",
                         help="不写生成时间（报告可字节级 diff）")
     parser.add_argument("--no-coverage", action="store_true", help="不输出规则覆盖一节")
+    parser.add_argument("--no-aggregate", action="store_true",
+                        help="关闭聚合视图（明细始终保留）")
     args = parser.parse_args(argv)
 
     results, _roots = collect_results(args.inputs, https_hint=args.https_hint)
+    aggregate = not args.no_aggregate
     meta = {
         "title": args.title or "CyberMate 分析报告",
         "time": _now_text(NO_TIMESTAMP if args.no_timestamp else None),
@@ -825,9 +924,12 @@ def main(argv=None) -> int:
         "https_hint": args.https_hint,
         "min_severity": args.min_severity,
         "include_coverage": not args.no_coverage,
+        "aggregate": aggregate,
         "summary": summarize(results),
     }
-    if args.format == "html":
+    if args.format == "json":
+        text = build_json_text(results, meta)
+    elif args.format == "html":
         text = render_html(results, meta=meta)
     else:
         text = render_markdown(results, meta=meta)
