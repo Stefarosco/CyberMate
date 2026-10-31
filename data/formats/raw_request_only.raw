@@ -1,0 +1,4 @@
+GET /only-request HTTP/1.1
+Host: shop.example
+Accept: */*
+

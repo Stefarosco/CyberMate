@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<items burpVersion="2024.1">
+  <item>
+    <time>Thu Jan 01 00:00:00 UTC 2026</time>
+    <url><![CDATA[https://api.example/api/me]]></url>
+    <host ip="203.0.113.10"><![CDATA[shop.example]]></host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <request base64="false"><![CDATA[GET /api/me HTTP/1.1
+Host: api.example
+Origin: https://evil.example
+Cookie: theme=dark
+
+]]></request>
+    <response base64="false"><![CDATA[HTTP/1.1 200 OK
+Content-Type: application/json
+Access-Control-Allow-Origin: https://evil.example
+Access-Control-Allow-Credentials: true
+Content-Security-Policy: default-src *
+
+]]></response>
+  </item>
+</items>

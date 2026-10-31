@@ -1,0 +1,9 @@
+POST /login HTTP/1.1
+Host: shop.example
+Content-Type: application/x-www-form-urlencoded
+
+HTTP/1.1 302 Found
+Content-Type: text/plain
+Strict-Transport-Security: max-age=300
+Set-Cookie: PHPSESSID=xyz; Path=/
+Set-Cookie: pref=dark; Secure

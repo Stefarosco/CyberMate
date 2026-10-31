@@ -1,0 +1,15 @@
+*   Trying 203.0.113.10:80...
+* Connected to shop.example (203.0.113.10) port 80 (#0)
+> GET /api/me HTTP/1.1
+> Host: api.example
+> Origin: https://evil.example
+> Cookie: theme=dark
+>
+>
+< HTTP/1.1 200 OK
+< Content-Type: application/json
+< Access-Control-Allow-Origin: https://evil.example
+< Access-Control-Allow-Credentials: true
+< Content-Security-Policy: default-src *
+<
+* Connection #0 to host shop.example left intact

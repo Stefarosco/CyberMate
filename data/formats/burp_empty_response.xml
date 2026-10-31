@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<items burpVersion="2024.1">
+  <item>
+    <url><![CDATA[https://shop.example/x]]></url>
+    <host ip="203.0.113.10"><![CDATA[shop.example]]></host>
+    <request base64="false"><![CDATA[GET /x HTTP/1.1
+Host: shop.example
+
+]]></request>
+    <response base64="true"><![CDATA[]]></response>
+  </item>
+</items>

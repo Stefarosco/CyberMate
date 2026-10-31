@@ -1,0 +1,7 @@
+> GET /h2 HTTP/2
+> Host: shop.example
+> User-Agent: curl/8.4.0
+>
+< HTTP/2 200
+< Content-Type: text/html
+<

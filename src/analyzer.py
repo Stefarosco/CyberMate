@@ -45,8 +45,10 @@ from pathlib import Path
 
 try:                                    # 作为包导入：python -m src.analyzer
     from . import http_parser as hp
+    from . import loader as input_loader
 except ImportError:                     # 作为顶层模块导入：测试里 sys.path 注入 src/
     import http_parser as hp
+    import loader as input_loader
 
 
 # ---------------------------------------------------------------------------
@@ -1530,13 +1532,22 @@ def _coverage(status, enabled) -> dict:
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+class _Parser(argparse.ArgumentParser):
+    """参数错退出 3（规格 §3）；既有参数错分支仍返回 2（2.3 冻结用例要求）。"""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(3)
+
+
 def main(argv=None) -> int:
     """命令行入口：分析一个报文文本文件。
 
     退出码：0 = 正常产出报告（**与有没有信号无关**，这不是 CI 门禁）；
     2 = 参数错 / 文件读不了 / 报文解析失败。
     """
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="python -m src.analyzer",
         description="CyberMate 报文信号分析（只出信号，不下漏洞结论）",
     )
@@ -1554,6 +1565,10 @@ def main(argv=None) -> int:
         "--https", default="unknown", choices=("yes", "no", "unknown"),
         help="目标是否已知为 HTTPS（默认 unknown，HSTS 将进 skipped）",
     )
+    parser.add_argument(
+        "--format", default=None,
+        help="强制指定输入格式：har / legacy / burp / curl / raw（默认自动识别）",
+    )
     args = parser.parse_args(argv)
 
     https_hint = {"yes": True, "no": False, "unknown": None}[args.https]
@@ -1561,12 +1576,22 @@ def main(argv=None) -> int:
     if args.rules is not None:
         rules = [item.strip() for item in args.rules.split(",") if item.strip()]
 
+    if args.format is not None and \
+            str(args.format).strip().lower() not in input_loader.KNOWN_FORMATS:
+        # 新增参数的非法取值：按规格 §3 用退出码 3（既有参数的错误码保持 2 不变）
+        print(
+            f"错误：未知格式 {args.format!r}；支持："
+            f"{', '.join(input_loader.KNOWN_FORMATS)}",
+            file=sys.stderr,
+        )
+        return 3
+
     try:
-        exchange = hp.parse_http_bytes(args.path.read_bytes(), encoding="latin-1")
+        exchange = input_loader.load_exchange(args.path, fmt=args.format).exchange
     except FileNotFoundError:
         print(f"错误：文件不存在 {args.path}", file=sys.stderr)
         return 2
-    except (hp.HttpParseError, UnicodeDecodeError) as exc:
+    except input_loader.LoaderError as exc:
         print(f"错误：报文无法解析：{exc}", file=sys.stderr)
         return 2
 

@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<items burpVersion="2024.1">
+  <item>
+    <time>Thu Jan 01 00:00:00 UTC 2026</time>
+    <url><![CDATA[https://shop.example/login]]></url>
+    <host ip="203.0.113.10"><![CDATA[shop.example]]></host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <request base64="true"><![CDATA[UE9TVCAvbG9naW4gSFRUUC8xLjENCkhvc3Q6IHNob3AuZXhhbXBsZQ0KQ29udGVudC1UeXBlOiBhcHBsaWNhdGlvbi94LXd3dy1mb3JtLXVybGVuY29kZWQNCg0K]]></request>
+    <response base64="true"><![CDATA[SFRUUC8xLjEgMzAyIEZvdW5kDQpDb250ZW50LVR5cGU6IHRleHQvcGxhaW4NClN0cmljdC1UcmFuc3BvcnQtU2VjdXJpdHk6IG1heC1hZ2U9MzAwDQpTZXQtQ29va2llOiBQSFBTRVNTSUQ9eHl6OyBQYXRoPS8NClNldC1Db29raWU6IHByZWY9ZGFyazsgU2VjdXJlDQoNCg==]]></response>
+  </item>
+</items>

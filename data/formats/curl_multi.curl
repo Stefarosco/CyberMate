@@ -1,0 +1,15 @@
+*   Trying 203.0.113.10:80...
+> GET /a HTTP/1.1
+> Host: shop.example
+>
+< HTTP/1.1 200 OK
+< Content-Type: text/html
+<
+} [data not shown]
+* Re-using existing connection
+> GET /b HTTP/1.1
+> Host: shop.example
+>
+< HTTP/1.1 404 Not Found
+< Content-Type: text/plain
+<
