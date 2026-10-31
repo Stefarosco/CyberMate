@@ -645,8 +645,27 @@ def render_markdown(results, *, meta) -> str:
             lines.append("（无可展示信号）")
             lines.append("")
             continue
+        detail_groups = []
         for finding in shown:
-            lines.append(f"#### {markdown_code(finding.rule_id)}（{finding.severity}）")
+            if finding.rule_id == "cookie.expires-too-long":
+                category = ac.aggregate_target(finding)
+                for group in detail_groups:
+                    if group["category"] == category:
+                        group["items"].append(finding)
+                        break
+                else:
+                    detail_groups.append({"category": category, "items": [finding]})
+            else:
+                detail_groups.append({"category": None, "items": [finding]})
+        for group in detail_groups:
+            finding = group["items"][0]
+            category_note = f" · {group['category']}" if group["category"] else ""
+            count_note = (f"（共 {len(group['items'])} 条，逐条见 --json）"
+                          if len(group["items"]) > 1 else "")
+            lines.append(
+                f"#### {markdown_code(finding.rule_id)}{category_note}"
+                f"（{finding.severity}）{count_note}"
+            )
             lines.append("")
             lines.append(f"- where：{finding.where}")
             lines.append(f"- transaction：{finding.transaction}")
