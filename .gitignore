@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 data/reports/
+# 临时/脚手架脚本不许落在仓库根：走 scratch 目录
+/_*.py
+/tmp/
