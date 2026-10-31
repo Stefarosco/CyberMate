@@ -215,5 +215,81 @@ class TestCurlDashHashProgress(TempDirMixin):
         self.assertIn("2", progress_notes[0])
 
 
+# ---------------------------------------------------------------------------
+# 2.5.11-L1/L2：非 TTY 的字符进度条 + `\r` 原地覆盖
+# ---------------------------------------------------------------------------
+class TestCurlBarProgress(TempDirMixin):
+
+    BAR = "#" * 20
+
+    def bar_document(self, tail=""):
+        text = (
+            "> GET /x HTTP/1.1\n> Host: curl.se\n>\n"
+            "< HTTP/1.1 200 OK\n< Content-Length: 13864\n<\n"
+            f"{self.BAR}  49.4%\r{self.BAR}  100.0%* Connection #0 to host curl.se:443 "
+            f"left intact\r\n{tail}"
+        )
+        return text
+
+    def test_bar_and_cr_merged_connection_line_stripped(self):
+        loaded = ld.load_exchange(self.write("bar.curl", self.bar_document()))
+        response = loaded.exchange.response
+        self.assertEqual(response.body, "")
+        self.assertEqual(response.body_kind, hp.BODY_NONE)
+        self.assertEqual(response.warnings, [])
+
+    def test_no_body_truncated_warning(self):
+        loaded = ld.load_exchange(self.write("bar2.curl", self.bar_document()))
+        self.assertFalse(any(w.startswith("body-truncated")
+                             for w in loaded.exchange.response.warnings))
+
+    def test_bar_notes_recorded(self):
+        loaded = ld.load_exchange(self.write("bar3.curl", self.bar_document()))
+        self.assertTrue(any("字符进度条" in note for note in loaded.notes), loaded.notes)
+        self.assertTrue(any("孤立" in note and "\\r" in note for note in loaded.notes))
+
+    def test_real_body_after_bars_survives(self):
+        loaded = ld.load_exchange(
+            self.write("bar4.curl", self.bar_document("<html>real body</html>\n")))
+        self.assertEqual(loaded.exchange.response.body, "<html>real body</html>\n")
+
+    def test_hash_tag_body_line_preserved(self):
+        """反向用例：`#tag` 这类正文不得被当成进度条（判定层）。"""
+        self.assertFalse(ld.is_curl_progress_bar("#tag line here"))
+        self.assertFalse(ld.strip_curl_progress_bar("#tag line here")[1])
+
+    def test_progress_with_colon_preserved(self):
+        """反向用例：含冒号的 `Progress: 80%` 不是进度条（判定层）。"""
+        self.assertFalse(ld.is_curl_progress_bar("Progress: 80%"))
+        self.assertFalse(ld.strip_curl_progress_bar("Progress: 80%")[1])
+
+    def test_is_curl_progress_bar_helper(self):
+        self.assertTrue(ld.is_curl_progress_bar(self.BAR + "  49.4%"))
+        self.assertTrue(ld.is_curl_progress_bar("=" * 12 + " 100.0%"))
+        self.assertFalse(ld.is_curl_progress_bar("#tag line here"))
+        self.assertFalse(ld.is_curl_progress_bar("Progress: 80%"))
+        self.assertFalse(ld.is_curl_progress_bar("#"))          # 太短
+        self.assertFalse(ld.is_curl_progress_bar("#### 49.4"))  # 不以 % 结尾
+
+
+@unittest.skipUnless(REAL_DIR.is_dir(), "data/real 不存在")
+class TestRealCurlBodiesCleanL5(unittest.TestCase):
+    """L5 门槛：真实 curl 样本的响应正文不得含 `#` / `% ` / `bytes data`。"""
+
+    def test_no_progress_leftovers_in_real_curl_bodies(self):
+        for path in sorted(REAL_DIR.glob("*.curl")):
+            if path.name.startswith("."):
+                continue
+            loaded = ld.load_exchange(path)
+            for transaction in loaded.exchange.transactions:
+                message = transaction.response
+                if message is None:
+                    continue
+                with self.subTest(sample=path.name):
+                    self.assertNotIn("#", message.body)
+                    self.assertNotIn("% ", message.body)
+                    self.assertNotIn("bytes data", message.body)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

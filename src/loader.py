@@ -526,6 +526,43 @@ CURL_METADATA_RE = re.compile(r"^(?:[{}](?:\s|$)|%(?:\s|$))")
 CURL_PROGRESS_HEAD_RE = re.compile(r"^\s*\*?\s*%\s*(?:Total|Recv)")
 CURL_PROGRESS_TOKENS = ("Dload", "Upload", "Total", "Spent")
 
+# 裁决 2.5.11-L2：非 TTY 下 curl 用字符进度条 + `\r` 原地覆盖：
+#   `####################  49.4%\r####################  100.0%* Connection #0 …`
+# 两条判据同时成立才算进度条，防误杀（`#tag`、`Progress: 80%` 必须保留）：
+#   1) 整行只由 `#` `=` `.` 空格 数字 `%` 组成，含 `#` 或 `=`，长度 >= 10
+#   2) 行以 `\d+(\.\d+)?%` 结尾且行内没有冒号
+CURL_BAR_CHARS_RE = re.compile(r"^[#=.\d%\s]+$")
+CURL_BAR_TAIL_RE = re.compile(r"\d+(?:\.\d+)?%$")
+CURL_BAR_PREFIX_RE = re.compile(r"^[#=.\d%\s]+")
+
+
+def is_curl_progress_bar(line: str) -> bool:
+    """整行是否是 curl 的字符进度条（两条判据缺一不可）。"""
+    if len(line) < 10 or ":" in line:
+        return False
+    if "#" not in line and "=" not in line:
+        return False
+    if not CURL_BAR_CHARS_RE.match(line):
+        return False
+    return bool(CURL_BAR_TAIL_RE.search(line.rstrip()))
+
+
+def strip_curl_progress_bar(line: str):
+    """剥掉行首的字符进度条，返回 ``(剩余文本, 是否剥到条子)``。
+
+    `\r` 原地覆盖会把 `####…   100.0%* Connection #0 …` 粘成一行：条子在前、
+    curl 自己的 `* ` 行在后。剥掉条子后剩余部分继续走既有判定，`* ` 才能被认出来。
+    """
+    if not line:
+        return line, False
+    match = CURL_BAR_PREFIX_RE.match(line)
+    if not match:
+        return line, False
+    prefix = match.group(0)
+    if not prefix.strip() or not CURL_BAR_TAIL_RE.search(prefix.rstrip()):
+        return line, False
+    return line[match.end():], True
+
 
 def _split_line_records(text: str):
     """拆成 ``[(行内容, 行终止符), ...]``，正文能逐字节拼回。"""
@@ -553,6 +590,10 @@ def _curl_blocks(text: str, notes: list):
     curl_meta = 0
     percent_lines = 0
     in_progress_table = False
+    bar_lines = 0
+    # L1：`_split_line_records` 已把 `\r\n` / `\n` / `\r` 都当行终止符切分，
+    # `\r` 原地覆盖出来的多段天然是独立行；这里只统计次数留痕。
+    carriage_returns = text.count("\r") - text.count("\r\n")
     for content, terminator in _split_line_records(text):
         if content in (">", "<") or content.startswith(("> ", "< ")):
             kind = "request" if content[0] == ">" else "response"
@@ -585,6 +626,22 @@ def _curl_blocks(text: str, notes: list):
                 notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
             continue
 
+        # L2：正文区里的字符进度条——整行命中则丢，贴在正文行首则剥掉再判
+        if in_body:
+            remainder, matched = strip_curl_progress_bar(content)
+            if matched:
+                bar_lines += 1
+                if not remainder.strip():
+                    continue
+                if CURL_PROGRESS_HEAD_RE.match(remainder):
+                    percent_lines += 1
+                    in_progress_table = True
+                    continue
+                if remainder.startswith("* ") or remainder.startswith("} "):
+                    star_lines += 1
+                    continue
+                content = remainder
+
         if content.startswith("} ") or "[data not shown]" in content:
             notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
             continue
@@ -616,6 +673,16 @@ def _curl_blocks(text: str, notes: list):
         notes.append(
             f"curl 的 {curl_meta} 行花括号元信息（如 '{{ [N bytes data] }}' / '}}'）"
             f"不是正文，已剔除"
+        )
+    if bar_lines:
+        notes.append(
+            f"curl 的 {bar_lines} 段字符进度条（'#'/'=' 组成、以百分比结尾）"
+            f"不是正文，已剔除"
+        )
+    if carriage_returns > 0:
+        notes.append(
+            f"curl 输出里有 {carriage_returns} 处孤立的 \\r（原地覆盖进度条），"
+            f"已按行终止符切分后逐段判定"
         )
     if percent_lines:
         notes.append(
