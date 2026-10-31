@@ -36,7 +36,7 @@ import json
 import re
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -64,6 +64,9 @@ EXPLICIT_SESSION_NAMES = frozenset({
     "session", "sess", "sid", "connect.sid", "laravel_session", "ci_session",
     "token", "access_token", "refresh_token", "auth", "jwt", "csrf",
     "csrftoken", "login",
+    # 裁决 §E-R4 补充：都是会话凭据，靠段名计数进不了 medium 的补进显式名单
+    "auth_token", "session_token", "id_token", "bearer_token", "xsrf-token",
+    "session_id2", "sid_token",
 })
 
 # §B-F1 二级：段名命中（某段等于名单词或以名单词结尾）→ low
@@ -78,6 +81,9 @@ EXPIRES_LIMIT_DAYS = 400
 
 # 裁决 §A-6：Expires 的**固定**基准时刻（不许用"分析时刻"，否则隔天结论会变）
 DEFAULT_AS_OF = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+# 哨兵：用来区分「没传 as_of」和「显式传了 None」（裁决 §E-R1 把 None 列为非法类型）
+_UNSET = object()
 
 # 版本号模式（Server / X-Powered-By 泄露）
 _VERSION_RE = re.compile(r"\d+\.\d+")
@@ -394,24 +400,48 @@ def split_name_segments(name: str) -> tuple[str, ...]:
     return tuple(segment for segment in segments if segment)
 
 
+def matched_session_words(name: str) -> tuple[str, ...]:
+    """名字里命中的名单词（去重、按段序）。
+
+    ``auth_token`` → ``("auth", "token")``；``jwt_helper`` → ``("jwt",)``；
+    ``session_preference`` → ``()``（``session`` 既不等价也不以 ``sess`` 结尾）。
+    """
+    hits = []
+    for segment in split_name_segments(name):
+        for word in SESSION_NAME_WORDS:
+            if word in hits:
+                continue
+            if segment == word or segment.endswith(word):
+                hits.append(word)
+    return tuple(hits)
+
+
 def session_name_tier(name: str) -> str:
-    """会话名判据分两级（裁决 §B-F1）。
+    """会话名判据三档（裁决 §B-F1 + §E-R4）。
 
-    * ``"explicit"``：**精确**命中 :data:`EXPLICIT_SESSION_NAMES` → 报 medium；
-    * ``"segment"``：分段后某段等于名单词或以名单词结尾 → 报 low；
-    * ``"plain"``：都不命中 → 按普通 Cookie 的 low 档。
+    * ``"explicit"``：**精确**命中 :data:`EXPLICIT_SESSION_NAMES` → medium；
+    * ``"multi"``：分段后命中 **≥2 个**名单词 → medium
+      （``auth_token`` 命中 ``auth`` + ``token``，与 ``access_token`` 同档）；
+    * ``"segment"``：只命中 1 个名单词 → low；
+    * ``"plain"``：都不命中 → low。
 
-    这样做是为了掐掉 ``sidebar`` / ``author`` 这类子串误报：它们的整体名字既不在
-    显式名单里，拆段后也没有一段是 ``sid`` / ``auth``（``author`` 不以 ``auth`` 结尾）。
+    这样既掐掉 ``sidebar`` / ``author`` 这类子串误报，又不会让 ``auth_token``
+    因为"没被手工塞进名单"就掉到 low。
     """
     lowered = str(name).strip().lower()
     if lowered in EXPLICIT_SESSION_NAMES:
         return "explicit"
-    for segment in split_name_segments(name):
-        for word in SESSION_NAME_WORDS:
-            if segment == word or segment.endswith(word):
-                return "segment"
+    hits = matched_session_words(name)
+    if len(hits) >= 2:
+        return "multi"
+    if len(hits) == 1:
+        return "segment"
     return "plain"
+
+
+def session_name_severity(tier: str) -> str:
+    """档位 → 严重度：显式 / 多词 → medium，其余 → low。"""
+    return "medium" if tier in ("explicit", "multi") else "low"
 
 
 def is_explicit_session_name(name: str) -> bool:
@@ -602,9 +632,10 @@ def _rule_cookies(ctx):
 def _judge_cookie(ctx, cookie: Cookie):
     """对一条 Set-Cookie 跑完全部 8 条判据（先统一标 checked，出信号再覆盖）。"""
     tier = session_name_tier(cookie.name)
-    severity = "medium" if tier == "explicit" else "low"
+    severity = session_name_severity(tier)
     who = {
         "explicit": "会话类 Cookie（显式名单）",
+        "multi": "会话类 Cookie（命中多个名单词）",
         "segment": "会话类 Cookie（段名命中）",
         "plain": "普通 Cookie",
     }[tier]
@@ -619,8 +650,8 @@ def _judge_cookie(ctx, cookie: Cookie):
             header="Set-Cookie", severity=severity,
             rationale=(
                 f"{who}「{cookie.name}」没有 HttpOnly 属性，脚本可读"
-                + ("；名字属显式会话名单，一旦被脚本读取影响更大。" if tier == "explicit"
-                   else "；名字未进显式会话名单，影响相对较低。")
+                + ("；名字属会话凭据，一旦被脚本读取影响更大。"
+                   if severity == "medium" else "；名字不像会话凭据，影响相对较低。")
             ),
         )
 
@@ -1139,11 +1170,26 @@ def _sensitive_body_line(response):
     return None
 
 
-def _rule_cache_on_sensitive(ctx):
-    """header.cache-on-sensitive（裁决 §B-F8 收窄）。
+def _response_has_body(response) -> bool:
+    """响应有没有正文内容（两种口径任一非空即算）。
 
-    只在两种情况下报：响应里 Set-Cookie 的名字命中**一级**会话名单，或响应正文
-    出现 ``password`` / ``token`` / ``secret`` 字面量；且缺 ``Cache-Control: no-store``。
+    2.2 里 ``body_bytes`` 只在 CL/chunked 定界时才填，``raw_body_bytes`` 则是
+    "头部终止符之后的原始字节"。判缓存风险看的是"响应里有没有东西"，所以两者
+    任一非空就算有正文（裁决 §E-R3 的 ``body_length > 0``）。
+    """
+    return len(response.body_bytes) > 0 or len(response.raw_body_bytes) > 0
+
+
+def _rule_cache_on_sensitive(ctx):
+    """header.cache-on-sensitive（裁决 §B-F8 收窄 + §E-R3 恢复 GET 触发）。
+
+    三种触发，都要求响应缺 ``Cache-Control: no-store``：
+
+    1. 响应 Set-Cookie 的名字命中**显式**会话名单 → low（证据取该 Set-Cookie 行）；
+    2. 响应正文含 ``password`` / ``token`` / ``secret`` 字面量 → low（证据取那一行）；
+    3. **带 Cookie 的 GET** 且有响应正文 → info（裁决 §E-R3：已认证 GET 被共享缓存
+       命中是真实风险，CWE-525；证据取请求的 Cookie 行）。
+       1/2 与 3 互不影响，可同时出现。
     """
     response = ctx.response
     ctx.checked("header.cache-on-sensitive")
@@ -1164,22 +1210,40 @@ def _rule_cache_on_sensitive(ctx):
         cookie = explicit_cookies[0]
         ctx.emit(
             "header.cache-on-sensitive", evidence=cookie.raw_line,
-            where="response", header="Set-Cookie",
+            where="response", header="Set-Cookie", severity="low",
             rationale=(
                 f"响应下发了会话类 Cookie「{cookie.name}」（显式名单），"
                 "但 Cache-Control 里没有 no-store，可能被共享缓存留存。"
             ),
         )
-        return
-    if body_line is not None:
+    elif body_line is not None:
         ctx.emit(
             "header.cache-on-sensitive", evidence=body_line,
-            where="response", header=None,
+            where="response", header=None, severity="low",
             rationale=(
                 "响应正文含敏感字面量（password / token / secret），"
                 "但 Cache-Control 里没有 no-store，可能被共享缓存留存。"
             ),
         )
+
+    # R3：带 Cookie 的 GET 未禁缓存（info，与上面两条并存）
+    request = ctx.request
+    if request is None or request.method != "GET":
+        return
+    cookie_pairs = request.headers.get_all_raw("Cookie")
+    if not cookie_pairs:
+        return
+    if not _response_has_body(response):
+        return
+    raw_name, raw_value = cookie_pairs[0]
+    ctx.emit(
+        "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
+        where="response", header=raw_name, severity="info",
+        rationale=(
+            "带 Cookie 的 GET 未禁缓存：请求携带凭据、响应有正文，"
+            "且没有 Cache-Control: no-store，可能被共享缓存留存（CWE-525）。"
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1243,10 +1307,14 @@ def _rule_sensitive_param(ctx, target):
         evidence = f"{key}={value}" if has_equal else key
         ctx.emit(
             "request.sensitive-param-in-url", evidence=evidence, where="request",
-            severity="medium" if tier == "explicit" else "low",
+            severity=session_name_severity(tier),
             rationale=(
                 f"查询串键名「{key}」命中"
-                + ("显式会话名单" if tier == "explicit" else "会话名单词（段名命中）")
+                + {
+                    "explicit": "显式会话名单",
+                    "multi": "多个会话名单词（段名命中 ≥2）",
+                    "segment": "会话名单词（段名命中 1 个）",
+                }[tier]
                 + "且值非空：此类值会进浏览器历史、代理日志与 Referer。"
             ),
         )
@@ -1314,14 +1382,16 @@ _GROUP_ORDER = (_rule_cookies, _rule_response_headers, _rule_request_side)
 # ---------------------------------------------------------------------------
 # 入口
 # ---------------------------------------------------------------------------
-def analyze(exchange, *, rules=None, https_hint=None, as_of=None, now=None):
+def analyze(exchange, *, rules=None, https_hint=None, as_of=_UNSET, now=_UNSET):
     """逐事务分析一份报文交换，返回 :class:`AnalysisReport`。
 
     ``exchange``：``hp.parse_http_bytes(...)`` / ``hp.parse_http_file(...)`` 的返回。
     ``rules``：``None`` 全开；``[]`` 零 finding；``list[str]`` 白名单；``"!x"`` 排除。
     ``https_hint``：``True`` / ``False`` / ``None``（``None`` = 未知）。
-    ``as_of``：``Expires`` 判定的**固定**基准时刻，默认 :data:`DEFAULT_AS_OF`；
-    ``now`` 只是 ``as_of`` 的别名（保留兼容），传了就以它为准。
+    ``as_of``：``Expires`` 判定的**固定**基准时刻，**不传**即 :data:`DEFAULT_AS_OF`
+    （2026-01-01 UTC）。接受 ``datetime.date``、朴素 ``datetime.datetime``、
+    带时区的 ``datetime.datetime`` 三种；其它类型（含显式 ``None``、字符串、数字）
+    抛 :class:`TypeError`。``now`` 是 ``as_of`` 的历史别名，语义完全相同。
     """
     if https_hint not in (True, False, None):
         raise ValueError("https_hint 只能是 True / False / None")
@@ -1331,7 +1401,14 @@ def analyze(exchange, *, rules=None, https_hint=None, as_of=None, now=None):
         )
 
     enabled = resolve_rules(rules)
-    reference = as_of or now or DEFAULT_AS_OF
+    # 裁决 §E-R1：date / 朴素 datetime / aware datetime 三型都收，统一成 aware UTC；
+    # 显式传 None 属非法类型（哨兵区分「没传」与「传了 None」）
+    if as_of is not _UNSET:
+        reference = normalize_as_of(as_of)
+    elif now is not _UNSET:
+        reference = normalize_as_of(now)
+    else:
+        reference = DEFAULT_AS_OF
 
     raw = getattr(exchange, "data", b"") or b""
     encoding = getattr(exchange, "encoding", "latin-1")
@@ -1382,6 +1459,31 @@ def _sort_findings(findings, text):
         item[0],
     ))
     return [finding for _, finding in indexed]
+
+
+def normalize_as_of(value):
+    """把 ``as_of`` 规范化为 aware UTC ``datetime``（裁决 §E-R1）。
+
+    接受三种输入，**同值必须同结果**：
+
+    * ``datetime.date``（非 datetime）→ 补 00:00:00 UTC；
+    * 朴素 ``datetime.datetime``（无 tzinfo）→ 视为 UTC；
+    * 带时区的 ``datetime.datetime`` → 原样（比较时按绝对时刻，等价换算）。
+
+    其它类型（``str`` / 数字 / ``None`` 之外的任意对象）抛 :class:`TypeError`，
+    消息里写清接受哪三种。
+    """
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day, tzinfo=timezone.utc)
+    raise TypeError(
+        "as_of 只接受 datetime.date / 朴素 datetime.datetime / 带时区的 "
+        f"datetime.datetime，收到 {type(value).__name__}；"
+        "不传该参数即使用默认基准 2026-01-01 UTC"
+    )
 
 
 def _first_offset(text, evidence):

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date, datetime, timedelta, timezone
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -1520,6 +1521,271 @@ class TestParserContract(unittest.TestCase):
         from datetime import datetime, timezone
         report = analyze_text(make_doc(), now=datetime(2026, 1, 1, tzinfo=timezone.utc))
         self.assertIsInstance(report, az.AnalysisReport)
+
+
+# ---------------------------------------------------------------------------
+# 15. 第二轮整改 R1：as_of 三型
+# ---------------------------------------------------------------------------
+class TestAsOfTypes(unittest.TestCase):
+    """裁决 §E-R1：date / 朴素 datetime / aware datetime 三型都收，同值同结果。"""
+
+    DOC = make_doc(resp_headers=[
+        ("Set-Cookie", " a=1; Expires=Wed, 09 Jun 2027 10:18:14 GMT")
+    ])
+
+    def expires_ids(self, **kwargs):
+        return ids_of(analyze_text(self.DOC, **kwargs))
+
+    def test_date_accepted(self):
+        self.assertIsInstance(
+            analyze_text(self.DOC, as_of=date(2031, 1, 1)), az.AnalysisReport
+        )
+
+    def test_naive_datetime_accepted(self):
+        self.assertIsInstance(
+            analyze_text(self.DOC, as_of=datetime(2031, 1, 1)), az.AnalysisReport
+        )
+
+    def test_aware_datetime_accepted(self):
+        self.assertIsInstance(
+            analyze_text(self.DOC, as_of=datetime(2031, 1, 1, tzinfo=timezone.utc)),
+            az.AnalysisReport,
+        )
+
+    def test_three_types_same_result(self):
+        results = [
+            analyze_text(self.DOC, as_of=value).to_dict()
+            for value in (
+                date(2031, 1, 1),
+                datetime(2031, 1, 1),
+                datetime(2031, 1, 1, tzinfo=timezone.utc),
+            )
+        ]
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[1], results[2])
+
+    def test_date_and_datetime_same_instant_equivalent(self):
+        by_date = self.expires_ids(as_of=date(2031, 1, 1))
+        by_datetime = self.expires_ids(as_of=datetime(2031, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(by_date, by_datetime)
+
+    def test_timezone_offset_equivalent_instant(self):
+        east8 = timezone(timedelta(hours=8))
+        by_offset = self.expires_ids(as_of=datetime(2031, 1, 1, 8, tzinfo=east8))
+        by_utc = self.expires_ids(as_of=datetime(2031, 1, 1, tzinfo=timezone.utc))
+        self.assertEqual(by_offset, by_utc)
+
+    def test_normalize_date(self):
+        self.assertEqual(az.normalize_as_of(date(2031, 5, 6)),
+                         datetime(2031, 5, 6, tzinfo=timezone.utc))
+
+    def test_normalize_naive_becomes_utc(self):
+        normalized = az.normalize_as_of(datetime(2031, 5, 6, 12, 30))
+        self.assertIsNotNone(normalized.tzinfo)
+        self.assertEqual(normalized.utcoffset(), timedelta(0))
+        self.assertEqual(normalized.hour, 12)
+
+    def test_normalize_aware_passthrough(self):
+        value = datetime(2031, 5, 6, tzinfo=timezone.utc)
+        self.assertIs(az.normalize_as_of(value), value)
+
+    def test_normalize_none_raises(self):
+        # 裁决 §E-R1：None 属非法类型；「没传 as_of」由哨兵另外处理
+        with self.assertRaises(TypeError):
+            az.normalize_as_of(None)
+
+    def test_omitting_as_of_uses_default(self):
+        report = analyze_text(self.DOC)
+        self.assertIn("cookie.expires-too-long", ids_of(report))
+
+    def test_explicit_none_raises(self):
+        with self.assertRaises(TypeError):
+            analyze_text(self.DOC, as_of=None)
+
+    def test_string_raises_type_error(self):
+        with self.assertRaises(TypeError):
+            analyze_text(self.DOC, as_of="2031-01-01")
+
+    def test_int_raises_type_error(self):
+        with self.assertRaises(TypeError):
+            analyze_text(self.DOC, as_of=20310101)
+
+    def test_list_raises_type_error(self):
+        with self.assertRaises(TypeError):
+            analyze_text(self.DOC, as_of=[2031, 1, 1])
+
+    def test_error_message_lists_accepted_types(self):
+        with self.assertRaises(TypeError) as ctx:
+            az.normalize_as_of("2031-01-01")
+        message = str(ctx.exception)
+        self.assertIn("datetime.date", message)
+        self.assertIn("datetime.datetime", message)
+
+    def test_as_of_shifts_expiry_threshold(self):
+        self.assertIn("cookie.expires-too-long", self.expires_ids())
+        self.assertNotIn("cookie.expires-too-long", self.expires_ids(as_of=date(2031, 1, 1)))
+
+    def test_now_alias_is_normalized_too(self):
+        report = analyze_text(self.DOC, now=datetime(2031, 1, 1))
+        self.assertNotIn("cookie.expires-too-long", ids_of(report))
+
+    def test_as_of_wins_over_now(self):
+        report = analyze_text(self.DOC, as_of=date(2031, 1, 1),
+                              now=datetime(2031, 1, 1))
+        self.assertNotIn("cookie.expires-too-long", ids_of(report))
+
+
+# ---------------------------------------------------------------------------
+# 16. 第二轮整改 R3：带 Cookie 的 GET 未禁缓存（info）
+# ---------------------------------------------------------------------------
+class TestCacheOnSensitiveGetTrigger(unittest.TestCase):
+    """裁决 §E-R3：恢复 GET+Cookie 触发，压到 info，与显式 Cookie 的 low 并存。"""
+
+    BODY = '{"id":1}'
+
+    def doc(self, *, cookie="sid=1", body=None, headers=(), method="GET"):
+        request_headers = [("Cookie", cookie)] if cookie else []
+        needle = "Cookie: " + cookie if cookie else ""
+        _ = needle
+        return make_doc(
+            req_line=f"{method} /profile HTTP/1.1",
+            req_headers=request_headers,
+            resp_headers=list(headers),
+            resp_body=self.BODY if body is None else body,
+        )
+
+    def findings(self, text):
+        return [f for f in analyze_text(text).findings
+                if f.rule_id == "header.cache-on-sensitive"]
+
+    def test_get_with_cookie_and_body_reports_info(self):
+        found = self.findings(self.doc())
+        self.assertEqual([f.severity for f in found], ["info"])
+
+    def test_rationale_mentions_authenticated_get(self):
+        self.assertIn("带 Cookie 的 GET 未禁缓存", self.findings(self.doc())[0].rationale)
+
+    def test_evidence_is_request_cookie_line(self):
+        self.assertEqual(self.findings(self.doc())[0].evidence, "Cookie: sid=1")
+
+    def test_no_body_does_not_report(self):
+        self.assertEqual(self.findings(self.doc(body="")), [])
+
+    def test_no_store_suppresses(self):
+        self.assertEqual(self.findings(self.doc(headers=[("Cache-Control", "no-store")])), [])
+
+    def test_post_does_not_trigger(self):
+        self.assertEqual(self.findings(self.doc(method="POST")), [])
+
+    def test_head_does_not_trigger(self):
+        self.assertEqual(self.findings(self.doc(method="HEAD")), [])
+
+    def test_no_cookie_does_not_trigger(self):
+        self.assertEqual(self.findings(self.doc(cookie=None)), [])
+
+    def test_coexists_with_explicit_cookie_low(self):
+        text = self.doc(headers=[("Set-Cookie", "sid=2; Secure")])
+        severities = sorted(f.severity for f in self.findings(text))
+        self.assertEqual(severities, ["info", "low"])
+
+    def test_coverage_marks_hit(self):
+        self.assertEqual(analyze_text(self.doc()).coverage["header.cache-on-sensitive"],
+                         "hit")
+
+    def test_coverage_marks_clean_without_trigger(self):
+        self.assertEqual(analyze_text(self.doc(body="")).coverage["header.cache-on-sensitive"],
+                         "clean")
+
+    def test_body_via_trailing_lines_counts(self):
+        text = self.doc()
+        self.assertTrue(hp.parse_http_bytes(text.encode("latin-1"))
+                        .response.raw_body_bytes)
+        self.assertTrue(self.findings(text))
+
+    def test_body_via_content_length_counts(self):
+        text = make_doc(
+            req_headers=[("Cookie", "sid=1")],
+            resp_headers=[("Content-Length", "7")],
+            resp_body='{"id":1}',
+        )
+        self.assertEqual([f.severity for f in self.findings(text)], ["info"])
+
+    def test_sample_with_no_store_is_clean(self):
+        report = analyze_sample("clean.txt")
+        self.assertNotIn("header.cache-on-sensitive", ids_of(report))
+
+
+# ---------------------------------------------------------------------------
+# 17. 第二轮整改 R4：会话名三档（多词命中 → medium）
+# ---------------------------------------------------------------------------
+class TestSessionNameMultiTier(unittest.TestCase):
+    """裁决 §E-R4：显式名单 / 段名命中 ≥2 词 → medium；1 词 / 未命中 → low。"""
+
+    def severity_for(self, name):
+        report = analyze_text(make_doc(resp_headers=[("Set-Cookie", f" {name}=1")]))
+        return only(report, "cookie.missing-httponly")[0].severity
+
+    def test_auth_token_is_medium(self):
+        self.assertEqual(self.severity_for("auth_token"), "medium")
+
+    def test_session_token_is_medium(self):
+        self.assertEqual(self.severity_for("session_token"), "medium")
+
+    def test_id_token_is_medium(self):
+        self.assertEqual(self.severity_for("id_token"), "medium")
+
+    def test_bearer_token_is_medium(self):
+        self.assertEqual(self.severity_for("bearer_token"), "medium")
+
+    def test_xsrf_token_is_medium(self):
+        self.assertEqual(self.severity_for("xsrf-token"), "medium")
+
+    def test_sid_token_is_medium(self):
+        self.assertEqual(self.severity_for("sid_token"), "medium")
+
+    def test_multi_word_names_are_medium(self):
+        for name in ("jwt_token", "auth_sid", "csrf_login", "sess_token"):
+            with self.subTest(name=name):
+                self.assertEqual(az.session_name_tier(name), "multi")
+                self.assertEqual(self.severity_for(name), "medium")
+
+    def test_single_word_hit_is_low(self):
+        self.assertEqual(az.session_name_tier("jwt_helper"), "segment")
+        self.assertEqual(self.severity_for("jwt_helper"), "low")
+
+    def test_session_preference_is_low(self):
+        self.assertEqual(self.severity_for("session_preference"), "low")
+
+    def test_sidebar_author_machine_id_are_low(self):
+        for name in ("sidebar", "author", "machine_id"):
+            with self.subTest(name=name):
+                self.assertEqual(self.severity_for(name), "low")
+
+    def test_matched_words_capture(self):
+        self.assertEqual(az.matched_session_words("auth_token"), ("auth", "token"))
+        self.assertEqual(az.matched_session_words("jwt_helper"), ("jwt",))
+        self.assertEqual(az.matched_session_words("session_preference"), ())
+        self.assertEqual(az.matched_session_words("sidebar"), ())
+
+    def test_session_name_severity_mapping(self):
+        self.assertEqual(az.session_name_severity("explicit"), "medium")
+        self.assertEqual(az.session_name_severity("multi"), "medium")
+        self.assertEqual(az.session_name_severity("segment"), "low")
+        self.assertEqual(az.session_name_severity("plain"), "low")
+
+    def test_sensitive_param_multi_is_medium(self):
+        report = analyze_text(make_doc(req_line="GET /p?jwt_token=abc HTTP/1.1"))
+        self.assertEqual(only(report, "request.sensitive-param-in-url")[0].severity,
+                         "medium")
+
+    def test_session_cookie_rule_fires_for_multi_tier(self):
+        report = analyze_text(make_doc(resp_headers=[("Set-Cookie", " jwt_token=1")]))
+        self.assertIn("cookie.session-cookie-on-auth", ids_of(report))
+
+    def test_cache_rule_low_path_requires_explicit(self):
+        """多词档（jwt_token）不触发缓存规则的 low 路径，只有显式名单才触发。"""
+        report = analyze_text(make_doc(resp_headers=[("Set-Cookie", " jwt_token=1")]))
+        self.assertNotIn("header.cache-on-sensitive", ids_of(report))
 
 
 if __name__ == "__main__":
