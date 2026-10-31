@@ -476,6 +476,7 @@ def render_markdown(results, *, meta) -> str:
         lines.append("> 排序口径：按**实际后果**排（must-fix 先于 should-fix，同级按责任方），"
                      "不按 severity 字母序，也不按命中数。"
                      "标记「配置矛盾（功能问题）」的条目属于配置自相矛盾、后果是功能失效。")
+        lines.append("> 排序：按处置等级 → 风险类别 → 命中数（非按严重度）。")
         lines.append("")
         lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
@@ -493,12 +494,19 @@ def render_markdown(results, *, meta) -> str:
     if not ignored:
         lines.append("（没有可忽略项）")
     else:
-        lines.append(
-            f"共 {ignored} 条，属于加固建议或统计类 cookie 的正常配置，"
-            f"不影响可用性；明细见下方各输入小节。"
-            f"其中 {blocks['suppressed_analytics']} 条来自分析类 cookie"
-            f"（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。"
-        )
+        lines.append(f"共 {ignored} 条，按规则分行说明为什么不用管：")
+        lines.append("")
+        lines.append("| 规则 | 条数 | 为什么不用管 |")
+        lines.append("| --- | --- | --- |")
+        by_rule = {}
+        for finding in blocks["ignorable"]:
+            by_rule.setdefault(finding.rule_id, []).append(finding)
+        for rule_id in sorted(by_rule):
+            sample = by_rule[rule_id][0]
+            action = ac.effective_action(sample)
+            reason = action.impact if action is not None else "属加固建议，不影响可用性。"
+            lines.append(f"| {markdown_code(rule_id)} | {len(by_rule[rule_id])}"
+                         f" | {markdown_cell(reason)} |")
     lines.append("")
 
     summary = meta["summary"]
@@ -518,6 +526,12 @@ def render_markdown(results, *, meta) -> str:
     lines.append("")
     lines.append("severity 口径：" + "；".join(
         f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY))
+    lines.append("")
+    lines.append(
+        "severity 与 verdict 是两套坐标：severity 说这条信号有多要紧，"
+        "verdict 说该不该动手、由谁动手——同一条规则在不同目标上 verdict 可以不同"
+        "（例如 CSRF token cookie 的 HttpOnly 建议会被改成「不要加」）。"
+    )
     conflicts = [f for f in all_findings(results)
                  if f.rule_id in CONFIG_CONFLICT_RULES]
     if conflicts:

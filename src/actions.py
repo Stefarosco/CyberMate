@@ -383,12 +383,53 @@ _IGNORE_ANALYTICS = Action(
 
 
 def effective_action(finding) -> Action | None:
-    """某条 finding 实际适用的处置建议（分析类 cookie 的过期时间降为 ignore）。"""
+    """某条 finding 实际适用的处置建议（target-aware override 都在这里）。
+
+    已有两类覆盖：
+    * CSRF token cookie 的 `cookie.missing-httponly` → 禁止加 HttpOnly（否则打断 CSRF 防护）
+    * 分析类 cookie 的 `cookie.expires-too-long` → 正常配置，可忽略
+    """
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
+    if finding.rule_id == "cookie.missing-httponly" and csrf_cookie_name(finding):
+        return _CSRF_HTTPONLY_OVERRIDE
     if finding.rule_id == "cookie.expires-too-long":
         evidence = (finding.evidence or "").lower()
         if any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS):
             return _IGNORE_ANALYTICS
     return action
+
+
+# ---------------------------------------------------------------------------
+# 2.4.4-P0：CSRF token cookie 不许加 HttpOnly（target-aware override）
+# ---------------------------------------------------------------------------
+# 为什么单列：这类 cookie 的**设计**就是让前端 JS 读取后回显到请求头，加 HttpOnly
+# 会直接打断 CSRF 防护。报告若照着通用建议走，就是把可执行的错误建议递给后端。
+CSRF_COOKIE_MARKERS = ("_xsrf", "xsrf-token", "csrftoken", "__host-js_csrf",
+                       "__host-csrf", "_csrf")
+CSRF_NAME_SUBSTRINGS = ("csrf", "xsrf")
+
+_CSRF_HTTPONLY_OVERRIDE = Action(
+    verdict="ignore", who="后端",
+    how=("不要给这枚 Cookie 加 HttpOnly：CSRF token 必须能被前端 JS 读取"
+         "才能回显到请求头，加了会打断 CSRF 防护"),
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'csrf|xsrf'",
+    impact="加了 HttpOnly 会让前端拿不到 token，表单提交/接口调用直接失败（功能中断）",
+)
+
+
+def csrf_cookie_name(finding) -> str | None:
+    """从证据行里取 cookie 名，判断是否属 CSRF token 类型。"""
+    evidence = (finding.evidence or "")
+    head, _, rest = evidence.partition(":")
+    if head.strip().lower() not in ("set-cookie", "cookie"):
+        return None
+    name = rest.strip().split("=", 1)[0].strip()
+    if not name:
+        return None
+    lowered = name.lower()
+    if lowered in CSRF_COOKIE_MARKERS or any(
+            part in lowered for part in CSRF_NAME_SUBSTRINGS):
+        return name
+    return None
