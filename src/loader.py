@@ -1238,7 +1238,7 @@ def note_header_line_breaks(exchange, notes: list) -> int:
                 affected += 1
     if affected:
         notes.append(
-            f"{affected} 条报文的头部含 CR/LF 或语法不合法的行（已收进 invalid_lines），"
+            f"{affected} 条报文的头部含行终止符（CR/LF）或语法不合法的行（已收进 invalid_lines），"
             f"头属性判定可能不完整"
         )
     return affected

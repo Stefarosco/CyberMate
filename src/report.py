@@ -1026,7 +1026,8 @@ def build_json_text(results, meta) -> str:
         if not item.ok:
             continue
         for finding in item.findings:
-            action = ac.ACTIONS.get(finding.rule_id)
+            # 2.4.4-P0：必须用 effective_action（target-aware），否则明细里还是通用模板值
+            action = ac.effective_action(finding)
             findings.append({
                 "input": item.label,
                 "rule_id": finding.rule_id,
