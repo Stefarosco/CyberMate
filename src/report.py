@@ -628,14 +628,8 @@ def render_markdown(results, *, meta) -> str:
         # findings / aggregates / 不变量一律不动，逐条证据仍可用 --json 查到。
         merged_analytics = 0
         if meta.get("aggregate", True):
-            kept = []
-            for finding in shown:
-                if is_analytics_cookie_noise(finding):
-                    merged_analytics += 1
-                    if merged_analytics > 1:
-                        continue
-                kept.append(finding)
-            shown = kept
+            # 只统计、不从 shown 里剔除：剔除会让下面的分组拿不到 N，块标题就丢了条数
+            merged_analytics = sum(1 for finding in shown if is_analytics_cookie_noise(finding))
         lines.append(f"- 信号：{len(shown)} 条（本文件全部 {len(item.findings)} 条，"
                      f"high {item.counters.get('high', 0)} / medium {item.counters.get('medium', 0)}"
                      f" / low {item.counters.get('low', 0)} / info {item.counters.get('info', 0)}）")
