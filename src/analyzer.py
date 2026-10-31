@@ -1251,7 +1251,7 @@ def _rule_cache_on_sensitive(ctx):
                 "但 Cache-Control 里没有 no-store，可能被共享缓存留存。"
             ),
         )
-    elif getattr(response, "body_kind", "") in ("truncated", "opaque"):
+    elif getattr(response, "body_kind", "") in (hp.BODY_TRUNCATED, hp.BODY_OPAQUE):
         # 裁决 2.5.6-H2：正文不完整时「规则适用但没条件查」→ skipped，
         # 不能记 clean / not-applicable，否则审计看不出漏查。
         ctx.skip(
@@ -1317,7 +1317,7 @@ def _rule_request_side(ctx):
         _rule_duplicate_param(ctx, target)
 
     ctx.checked("request.get-with-body")
-    if request.method in ("GET", "HEAD") and request.body_kind != "none":
+    if request.method in ("GET", "HEAD") and request.body_kind != hp.BODY_NONE:
         ctx.emit(
             "request.get-with-body", evidence=request.start_line, where="request",
             rationale=(
@@ -1430,6 +1430,16 @@ _GROUP_ORDER = (_rule_cookies, _rule_response_headers, _rule_request_side)
 # ---------------------------------------------------------------------------
 # 入口
 # ---------------------------------------------------------------------------
+# 裁决 2.5.8-J1：允许进 message_warnings 的降级/异常警告前缀（解释性 note 不进）
+MESSAGE_WARNING_PREFIXES = (
+    "body-truncated",
+    "chunked-unparsable",
+    "cl-leftover",
+    "te-cl-conflict",
+    "cl-mismatch",
+)
+
+
 def _collect_message_warnings(exchange) -> list:
     """遍历全部事务的 request/response，把 warnings 收成报告层字段（E3）。"""
     collected = []
@@ -1438,15 +1448,13 @@ def _collect_message_warnings(exchange) -> list:
                                ("response", transaction.response)):
             if message is None:
                 continue
-            warnings = list(getattr(message, "warnings", ()))
-            if (where == "response" and not warnings
-                    and getattr(message, "body_kind", "") == "truncated"
-                    and transaction.request is not None
-                    and transaction.request.method == "HEAD"):
-                # 裁决 2.5.1-D2 不许出现 body-truncated 警告（HEAD 本来没有正文），
-                # 但 2.5.3-E3 要求报告层看得见"这份正文不全"，这里合成一条说明。
-                warnings = ["HEAD 响应无正文（RFC 9110 §9.3.2），"
-                            "Content-Length 是同一 URL 用 GET 会取回的长度"]
+            # 裁决 2.5.8-J1：只收**真**的降级/异常警告，按前缀白名单过滤。
+            # HEAD 无正文的 RFC 说明属于解释性 note（留在 LoadedExchange.notes），
+            # 不进这里——报文层没有 warning，报告层就不该凭空多出一条。
+            warnings = [
+                warning for warning in getattr(message, "warnings", ())
+                if warning.startswith(MESSAGE_WARNING_PREFIXES)
+            ]
             for warning in warnings:
                 collected.append({
                     "where": where,
