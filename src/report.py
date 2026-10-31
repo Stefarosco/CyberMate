@@ -517,25 +517,36 @@ def render_markdown(results, *, meta) -> str:
                 f" | {markdown_cell(entry['impact'])} | {entry['count']} |"
             )
     lines.append("")
-    lines.append("## 可以忽略")
-    lines.append("")
-    ignored = len(blocks["ignorable"])
-    if not ignored:
-        lines.append("（没有可忽略项）")
-    else:
-        lines.append(f"共 {ignored} 条，按规则分行说明为什么不用管：")
+    by_verdict = {"ignore": [], "optional": []}
+    for finding in blocks["ignorable"]:
+        action = ac.effective_action(finding)
+        verdict = action.verdict if action is not None else "optional"
+        by_verdict.setdefault(verdict, []).append(finding)
+
+    for verdict, heading, prompt in (
+        ("ignore", "## 可以忽略", "为什么不必做"),
+        ("optional", "## 有空再修", "为什么改了更好但非必须"),
+    ):
+        group = by_verdict.get(verdict, [])
+        lines.append(f"{heading}（{len(group)} 条）")
         lines.append("")
-        lines.append("| 规则 | 条数 | 为什么不用管 |")
+        if not group:
+            lines.append("（没有这一类）")
+            lines.append("")
+            continue
+        lines.append(f"共 {len(group)} 条，按规则分行说明{prompt}：")
+        lines.append("")
+        lines.append(f"| 规则 | 条数 | {prompt} |")
         lines.append("| --- | --- | --- |")
-        by_rule = {}
-        for finding in blocks["ignorable"]:
-            by_rule.setdefault(finding.rule_id, []).append(finding)
-        for rule_id in sorted(by_rule):
-            sample = by_rule[rule_id][0]
+        grouped = {}
+        for finding in group:
+            grouped.setdefault(finding.rule_id, []).append(finding)
+        for rule_id in sorted(grouped):
+            sample = grouped[rule_id][0]
             reason = ac.ignore_reason(sample)
-            lines.append(f"| {markdown_code(rule_id)} | {len(by_rule[rule_id])}"
+            lines.append(f"| {markdown_code(rule_id)} | {len(grouped[rule_id])}"
                          f" | {markdown_cell(reason)} |")
-    lines.append("")
+        lines.append("")
 
     summary = meta["summary"]
     lines.append("## 摘要")

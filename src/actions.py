@@ -398,6 +398,50 @@ _CSRF_SAMESITE = Action(
 )
 
 
+_ANALYTICS_COOKIE_NAMES = ("_ga", "_gid", "_fbp", "cfz_", "kndctr_", "_zap",
+                           "nid", "aec", "wmf-uniq", "gvc")
+_SESSION_COOKIE_NAMES = ("logged_in", "_octo", "session", "sid", "host-ss", "secure-")
+
+_EXPIRES_ANALYTICS = Action(
+    verdict="ignore", who="产品或运营",
+    how="统计/分析类 cookie 保留长期有效期即可，无需调整",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE '_ga|_gid|_fbp'",
+    impact="长期有效属这类 cookie 的常态，不影响安全。",
+)
+
+_EXPIRES_SESSION = Action(
+    verdict="optional", who="后端",
+    how="把 Max-Age 收到 30 天以内，或改为会话 Cookie（不写 Max-Age/Expires）",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
+    impact="长期有效会放大被窃取后的窗口，但不属必须动。",
+)
+
+_EXPIRES_UNKNOWN = Action(
+    verdict="optional", who="后端",
+    how="建议按业务需要收紧有效期（例如 30 天以内）",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
+    impact="建议按业务需要收紧有效期。",
+)
+
+
+def _cookie_name_of(finding) -> str:
+    evidence = finding.evidence or ""
+    head, _, rest = evidence.partition(":")
+    if head.strip().lower() not in ("set-cookie", "cookie"):
+        return ""
+    return rest.strip().split("=", 1)[0].strip().lower()
+
+
+def _expires_action(finding) -> Action:
+    """2.4.8：过期时间按目标分档（统计类 ignore / 会话类 optional / 未命中 neutral）。"""
+    name = _cookie_name_of(finding)
+    if any(marker in name for marker in _ANALYTICS_COOKIE_NAMES):
+        return _EXPIRES_ANALYTICS
+    if any(marker in name for marker in _SESSION_COOKIE_NAMES):
+        return _EXPIRES_SESSION
+    return _EXPIRES_UNKNOWN
+
+
 def effective_action(finding) -> Action | None:
     """某条 finding 实际适用的处置建议（target-aware override 都在这里）。
 
@@ -408,6 +452,8 @@ def effective_action(finding) -> Action | None:
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
+    if finding.rule_id == "cookie.expires-too-long":
+        return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):
         if finding.rule_id == "cookie.missing-httponly":
             return _CSRF_HTTPONLY_OVERRIDE
@@ -466,8 +512,6 @@ IGNORE_REASONS = {
     "cookie.missing-httponly":
         "这批都是 CSRF token cookie（_xsrf / __Host-js_csrf）：加了 HttpOnly 前端读不到 "
         "token，表单/接口调用会失败；其它 cookie 缺 HttpOnly 仍应补。",
-    "cookie.expires-too-long":
-        "统计类/分析类 cookie 本来就要长期有效，不是登录态，过期时间长不构成风险。",
     "header.server-version-leak":
         "版本号只辅助指纹识别，不构成可直接利用的漏洞；若已有补丁管理流程，可不单独处理。",
     "header.missing-referrer-policy":
