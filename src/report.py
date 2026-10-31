@@ -385,9 +385,14 @@ def decision_blocks(results, meta) -> dict:
     headline = ac.summary_line(findings, inputs=meta["summary"]["ok"])
     if suppressed:
         # 总数必须与 analyze() 的 findings 数一致（137），分析类 cookie 只注明、不扣减
+        analytics_ignored = [
+            finding for finding in findings
+            if finding.rule_id == "cookie.expires-too-long"
+            and ac.effective_action(finding).verdict == "ignore"
+        ]
         headline = headline.replace(
-            "条信号：",
-            f"条信号（其中 {len(suppressed)} 条为分析类 Cookie 的正常配置，已归入可忽略）：",
+            "条可忽略",
+            f"条可忽略（其中 {len(analytics_ignored)} 条为分析类 Cookie 的正常配置）",
             1,
         )
     return {

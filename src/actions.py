@@ -241,9 +241,9 @@ def group_findings(findings):
     """把 findings 按处置分级，返回 ``{verdict: [finding, ...]}``，组内按 :func:`sort_key` 排序。"""
     groups = {verdict: [] for verdict in VERDICTS}
     for finding in findings:
-        action = ACTIONS.get(finding.rule_id)
+        action = effective_action(finding)   # target-aware：与 --json 的 verdict 同口径
         verdict = action.verdict if action is not None else "optional"
-        groups[verdict].append(finding)
+        groups.setdefault(verdict, []).append(finding)
     for verdict in VERDICTS:
         groups[verdict].sort(key=lambda item: sort_key(item.rule_id))
     return groups
@@ -255,18 +255,15 @@ def summary_line(findings, *, inputs: int) -> str:
     if total == 0:
         return f"{inputs} 份报文没有发现信号。"
     groups = group_findings(findings)
-    parts = []
-    must = len(groups["must-fix"])
-    should = len(groups["should-fix"])
-    if must:
-        parts.append(f"{must} 条要立刻处理")
-    if should:
-        parts.append(f"{should} 条尽快修")
-    optional = len(groups["optional"]) + len(groups["ignore"])
-    if optional:
-        parts.append(f"{optional} 条加固建议")
+    # 四个数一律从分组计数取——禁止写字面量：桶每拆一次，汇总句就得跟着错一次
+    must = len(groups.get("must-fix", ()))
+    should = len(groups.get("should-fix", ()))
+    optional = len(groups.get("optional", ()))
+    ignore = len(groups.get("ignore", ()))
+    parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
+             f"{optional} 条加固建议", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
-            + "。下面按影响排序列出该动手的部分。")
+            + "。四项相加等于总数；下面按影响排序列出该动手的部分。")
 
 
 def top_actions(findings, *, limit: int = 10):
