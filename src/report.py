@@ -346,8 +346,16 @@ def decision_blocks(results, meta) -> dict:
             top.append(entry)
         if len(top) >= 10:
             break
+    headline = ac.summary_line(findings, inputs=meta["summary"]["ok"])
+    if suppressed:
+        # 总数必须与 analyze() 的 findings 数一致（137），分析类 cookie 只注明、不扣减
+        headline = headline.replace(
+            "条信号：",
+            f"条信号（其中 {len(suppressed)} 条为分析类 Cookie 的正常配置，已归入可忽略）：",
+            1,
+        )
     return {
-        "headline": ac.summary_line(findings, inputs=meta["summary"]["ok"]),
+        "headline": headline,
         "top": top,
         "ignorable": [f for f in findings if verdict_of(f) in ("optional", "ignore")],
         "suppressed_analytics": len(suppressed),

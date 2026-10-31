@@ -314,7 +314,8 @@ class TestSkippedAndWarnings(TempDirMixin):
     def test_warning_table_has_transaction_and_side(self):
         doc = document(resp_headers=[("Content-Length", "999")])
         output = self.report_for(doc)
-        self.assertIn("| 输入 | 事务 | 侧 | 警告 |", output)
+        # N1 之后证据完整性表多了"类型/内容"两列
+        self.assertIn("| 输入 | 事务 | 侧 | 类型 | 内容 |", output)
 
 
 # ---------------------------------------------------------------------------
@@ -597,7 +598,8 @@ class TestHelpers(TempDirMixin):
         self.assertEqual(target.read_bytes(), b"a\r\nb\n")
 
     def test_exit_code_with_no_inputs(self):
-        self.assertEqual(rp.exit_code([]), 0)
+        """N3：零输入 = 什么都没检查，CI 里不能算通过 → 2。"""
+        self.assertEqual(rp.exit_code([]), 2)
 
     def test_known_limitations_not_empty(self):
         self.assertGreaterEqual(len(rp.KNOWN_LIMITATIONS), 5)
