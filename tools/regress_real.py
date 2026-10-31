@@ -73,6 +73,8 @@ def run_one(path, analyzer, loader):
         "error_kind": None,
         "evidence_violations": [],
         "rules_hit": [],
+        "body_paths": [],
+        "untraced_degradations": [],
     }
     try:
         loaded = loader.load_exchange(path)
@@ -102,6 +104,22 @@ def run_one(path, analyzer, loader):
         result["traceback"] = traceback.format_exc(limit=3)
         return result
 
+    # 2.5.1 关注点：每份样本走了哪条正文降级路径（truncated / opaque / 正常）
+    for index, txn in enumerate(getattr(exchange, "transactions", []) or []):
+        for where in ("request", "response"):
+            message = getattr(txn, where, None)
+            if message is None:
+                continue
+            kind = getattr(message, "body_kind", None)
+            warnings = list(getattr(message, "warnings", []) or [])
+            result["body_paths"].append({
+                "transaction": index, "where": where, "body_kind": kind,
+                "warnings": warnings,
+            })
+            if kind in ("truncated", "opaque") and not warnings and not result["notes"]:
+                result["untraced_degradations"].append(
+                    f"t{index}.{where} body_kind={kind} 但没有 warning 也没有 notes")
+
     findings = list(report.findings)
     result["findings"] = len(findings)
     counts = Counter(f.severity for f in findings)
@@ -128,7 +146,7 @@ def _cell(value):
 
 def render_table(results, color=True):
     head = ("文件", "格式", "事务", "finding", "high", "med", "low", "info",
-            "notes", "异常")
+            "notes", "正文降级", "异常")
     widths = [max(len(head[0]), *(len(r["file"]) for r in results)) if results else len(head[0])]
     rows = []
     for r in results:
@@ -138,11 +156,13 @@ def render_table(results, color=True):
             anomaly = f"{r['error_kind']}：{r['error']}"
         elif r["evidence_violations"]:
             anomaly = f"{len(r['evidence_violations'])} 条 evidence 不在 canonical_text 里"
+        elif r.get("untraced_degradations"):
+            anomaly = "降级未留痕：" + "；".join(r["untraced_degradations"])
         rows.append([
             r["file"], _cell(r["source_format"]), _cell(r["transactions"]),
             _cell(r["findings"]), str(sev.get("high", 0)), str(sev.get("medium", 0)),
             str(sev.get("low", 0)), str(sev.get("info", 0)),
-            str(len(r["notes"])), anomaly or "ok",
+            str(len(r["notes"])), summarize_body_paths(r), anomaly or "ok",
         ])
 
     flat = [head] + rows
@@ -171,8 +191,8 @@ def render_table(results, color=True):
 
 def render_markdown(results):
     lines = [
-        "| 文件 | 格式 | 事务 | finding | high | medium | low | info | notes | 异常 |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| 文件 | 格式 | 事务 | finding | high | medium | low | info | notes | 正文降级 | 异常 |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in results:
         sev = r["severity"]
@@ -185,9 +205,34 @@ def render_markdown(results):
         lines.append(
             f"| `{r['file']}` | {_cell(r['source_format'])} | {_cell(r['transactions'])} "
             f"| {_cell(r['findings'])} | {sev.get('high', 0)} | {sev.get('medium', 0)} "
-            f"| {sev.get('low', 0)} | {sev.get('info', 0)} | {len(r['notes'])} | {anomaly} |"
+            f"| {sev.get('low', 0)} | {sev.get('info', 0)} | {len(r['notes'])} "
+            f"| {summarize_body_paths(r)} | {anomaly} |"
         )
     return "\n".join(lines)
+
+
+def summarize_body_paths(result):
+    """把一份样本的正文本定界压成短标签：resp=truncated、req=content-length 等。"""
+    parts = []
+    for path in result.get("body_paths") or []:
+        kind = path.get("body_kind")
+        if not kind or kind == "none":
+            continue
+        short = {"content-length": "cl", "chunked": "chunked",
+                 "close-delimited": "close"}.get(kind, kind)
+        label = "req" if path["where"] == "request" else "resp"
+        parts.append(f"{label}={short}")
+    return "、".join(parts) if parts else "—"
+
+
+def _body_kind_counts(results):
+    counts = {}
+    for result in results:
+        for path in result.get("body_paths") or []:
+            kind = path.get("body_kind")
+            if kind and kind != "none":
+                counts[kind] = counts.get(kind, 0) + 1
+    return counts
 
 
 def summarize(results):
@@ -206,6 +251,8 @@ def summarize(results):
         "severity_total": sev_total,
         "evidence_violations": violations,
         "notes_total": sum(len(r["notes"]) for r in results),
+        "body_kind_counts": _body_kind_counts(results),
+        "untraced_degradations": sum(len(r.get("untraced_degradations") or []) for r in results),
     }
 
 
@@ -255,6 +302,10 @@ def main(argv=None):
               f" medium {summary['severity_total']['medium']} /"
               f" low {summary['severity_total']['low']} /"
               f" info {summary['severity_total']['info']}）")
+        bk = summary["body_kind_counts"]
+        if bk:
+            print("正文定界分布：" + "、".join(f"{k} {v}" for k, v in sorted(bk.items())))
+        print(f"降级未留痕：{summary['untraced_degradations']} 处")
         print(f"适配 notes 合计：{summary['notes_total']} 条"
               f"    evidence 子串违规：{summary['evidence_violations']} 条")
         if summary["failed"]:
@@ -265,6 +316,11 @@ def main(argv=None):
             print(f"\n--- {r['file']} [{r['source_format']}] ---")
             for note in r["notes"]:
                 print(f"  note: {note}")
+            for path in r["body_paths"]:
+                if path["body_kind"] not in (None, "none"):
+                    warn = f" warnings={path['warnings']}" if path["warnings"] else ""
+                    print(f"  body t{path['transaction']}.{path['where']}: "
+                          f"{path['body_kind']}{warn}")
             if r["rules_hit"]:
                 print("  hit: " + ", ".join(r["rules_hit"]))
             if r["error"]:
