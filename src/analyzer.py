@@ -194,7 +194,7 @@ class AnalysisReport:
         """证据完整性（E3）：正文降级/编码警告列成人读一节，无警告也要有该节。"""
         lines = ["## 证据完整性", ""]
         if not self.message_warnings:
-            lines.append("（本次分析没有正文降级或编码类警告，证据链完整）")
+            lines.append("无证据完整性告警")
             lines.append("")
             return lines
         for item in self.message_warnings:
@@ -1250,6 +1250,13 @@ def _rule_cache_on_sensitive(ctx):
                 f"响应下发了会话类 Cookie「{cookie.name}」（显式名单），"
                 "但 Cache-Control 里没有 no-store，可能被共享缓存留存。"
             ),
+        )
+    elif getattr(response, "body_kind", "") in ("truncated", "opaque"):
+        # 裁决 2.5.6-H2：正文不完整时「规则适用但没条件查」→ skipped，
+        # 不能记 clean / not-applicable，否则审计看不出漏查。
+        ctx.skip(
+            "header.cache-on-sensitive",
+            "正文不完整（truncated/opaque），无法检查正文内容",
         )
     elif body_line is not None:
         # 裁决 2.5.2-D12：证据优先级 Set-Cookie 行 → 响应起始行 → 请求 Cookie 行，
