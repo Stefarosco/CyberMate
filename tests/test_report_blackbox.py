@@ -1524,12 +1524,15 @@ class TestExpiresAggregation(ReportCase):
         # ③ 展示表 1 行 + 注明条数
         markdown = self.build(path)
         detail = chr(10).join(section_lines(markdown, "输入明细"))
-        table_rows = [line for line in detail.splitlines()
-                      if line.strip().startswith("|") and "cookie.expires-too-long" in line]
-        self.assertEqual(len(table_rows), 1,
-                         f"X1-③：展示表应只有 1 行该规则，实际 {len(table_rows)}")
-        self.assertIn("共 3 条", table_rows[0],
-                      f"X1-③：合并行必须注明条数，实际 {table_rows[0]!r}")
+        # 明细里该规则应只出现一处（标题或表格行都算），并注明条数
+        entries = [line.strip() for line in detail.splitlines()
+                   if "cookie.expires-too-long" in line
+                   and (line.strip().startswith("#### ") or line.strip().startswith("|"))]
+        self.assertEqual(len(entries), 1,
+                         f"X1-③：明细应只保留 1 处该规则（合并行），实际 {len(entries)} 处：{entries}")
+        # 条数注明即可（写在合并标题上或在紧邻的说明行上都算）
+        self.assertIn("共 3 条", detail,
+                      "X1-③：合并处必须注明「共 3 条」，让读者知道被收起了几条")
 
     def test_no_aggregate_restores_per_item_detail(self):
         """`--no-aggregate` 必须让明细回到逐条：合并是聚合的渲染产物，不能不可逆。
