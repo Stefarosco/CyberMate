@@ -89,6 +89,7 @@ def main(paths):
         md = open(path, encoding="utf-8").read()
         findings = split_findings(md)
         print(f"\n=== {path}：解析到 {len(findings)} 条 finding ===")
+        f_total = f_passed = 0
         for file_name, rule, sev, block in findings:
             q1, q2, q3 = judge(block)
             ok = q1 and q2 and q3
@@ -98,6 +99,8 @@ def main(paths):
             weight = int(m_w.group(1)) if m_w else 1
             total += weight
             passed += weight * ok
+            f_total += weight
+            f_passed += weight * ok
             r = by_rule.setdefault(rule, {"n": 0, "ok": 0})
             r["n"] += weight
             r["ok"] += weight * ok
@@ -107,7 +110,8 @@ def main(paths):
                 if not q2: miss.append("Q2")
                 if not q3: miss.append("Q3")
                 misses.setdefault(rule, []).append(f"{file_name} 缺 {'/'.join(miss)}")
-        print(f"本文件通过 {sum(1 for f in findings if all(judge(f[3])))}/{len(findings)}")
+        # 本文件计数与总计数必须同口径（都按「共 N 条」折算），否则同一份输出会出现两个分母
+        print(f"本文件通过 {f_passed}/{f_total}")
 
     print("\n=== 按规则 ===")
     print(f"{'rule_id':40} {'通过/总数':>10}  勾选率")
