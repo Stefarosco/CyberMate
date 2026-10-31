@@ -1,0 +1,3 @@
+# data/formats/ 与 data/real/ 一样是**字节级证据**：四种格式的样本必须与抓到的字节一致，
+# 否则跨格式等价性与 sha256 校验会随 checkout 变化而失效。
+* -text
