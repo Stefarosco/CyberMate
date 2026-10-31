@@ -544,6 +544,7 @@ def _curl_blocks(text: str, notes: list):
     in_body = False
     star_lines = 0
     curl_meta = 0
+    percent_lines = 0
     for content, terminator in _split_line_records(text):
         if content in (">", "<") or content.startswith(("> ", "< ")):
             kind = "request" if content[0] == ">" else "response"
@@ -577,14 +578,23 @@ def _curl_blocks(text: str, notes: list):
 
         if in_body and current is not None:
             if CURL_METADATA_RE.match(content):
-                curl_meta += 1
+                # 两类分开计数：`{ [N bytes data]` / `}` 与 `% Total …` 进度表
+                if content.lstrip().startswith("%"):
+                    percent_lines += 1
+                else:
+                    curl_meta += 1
                 continue
             current[2].append(content + terminator)
         # 其余无前缀行（进度条、TLS 日志等）出现在任何头块之前，直接丢弃
 
     if curl_meta:
         notes.append(
-            f"curl 的 {curl_meta} 行花括号元信息（如 '{{ [N bytes data] }}'）不是正文，已剔除"
+            f"curl 的 {curl_meta} 行花括号元信息（如 '{{ [N bytes data] }}' / '}}'）"
+            f"不是正文，已剔除"
+        )
+    if percent_lines:
+        notes.append(
+            f"curl 的 {percent_lines} 行传输进度表（'% ' 行）不是正文，已剔除"
         )
     for block in blocks:
         # G1：正文起点之前的空行不算正文（curl 在头块后常多打一个空行）
