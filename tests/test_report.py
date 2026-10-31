@@ -119,8 +119,12 @@ class TestHtmlEscaping(TempDirMixin):
                        if _re.search(r"\son\w+\s*=", t) or "javascript:" in t.lower()]
                 self.assertEqual(bad, [], f"标签内不得有事件属性或 javascript:，实际 {bad[:3]}")
                 self.assertNotIn("<script", output.lower())
-                if chr(34) in payload:      # 只在载荷本身带引号时要求引号被转义
-                    self.assertIn("&quot;", output)
+                # 断言"载荷里的每个危险字符都被转义"，而不是断言某个固定实体存在
+                for character, entity in (("<", "&lt;"), (">", "&gt;"),
+                                          (chr(34), "&quot;"), (chr(39), "&#x27;")):
+                    if character in payload:
+                        self.assertIn(entity, output,
+                                      f"载荷含 {character!r} 时必须出现 {entity}")
 
     def test_no_event_handlers_introduced(self):
         """载荷可以原样显示成文本，但绝不能形成真正的属性。"""
