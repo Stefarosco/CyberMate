@@ -647,7 +647,7 @@ def render_markdown(results, *, meta) -> str:
             continue
         detail_groups = []
         for finding in shown:
-            if finding.rule_id == "cookie.expires-too-long":
+            if finding.rule_id == "cookie.expires-too-long" and meta.get("aggregate", True):
                 category = ac.aggregate_target(finding)
                 for group in detail_groups:
                     if group["category"] == category:
