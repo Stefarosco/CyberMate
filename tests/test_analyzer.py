@@ -1668,6 +1668,15 @@ class TestCacheOnSensitiveGetTrigger(unittest.TestCase):
     def test_evidence_is_request_cookie_line(self):
         self.assertEqual(self.findings(self.doc())[0].evidence, "Cookie: sid=1")
 
+    def test_where_matches_evidence_side(self):
+        """裁决 §E-S1：where = evidence 的来源侧（这里是请求）。"""
+        self.assertEqual(self.findings(self.doc())[0].where, "request")
+
+    def test_rationale_keeps_judgment_target(self):
+        rationale = self.findings(self.doc())[0].rationale
+        self.assertIn("判定针对响应缺 Cache-Control: no-store", rationale)
+        self.assertIn("证据取自请求的 Cookie 行", rationale)
+
     def test_no_body_does_not_report(self):
         self.assertEqual(self.findings(self.doc(body="")), [])
 
@@ -1786,6 +1795,46 @@ class TestSessionNameMultiTier(unittest.TestCase):
         """多词档（jwt_token）不触发缓存规则的 low 路径，只有显式名单才触发。"""
         report = analyze_text(make_doc(resp_headers=[("Set-Cookie", " jwt_token=1")]))
         self.assertNotIn("header.cache-on-sensitive", ids_of(report))
+
+
+
+# ---------------------------------------------------------------------------
+# 18. 通用不变量：where = evidence 的来源侧（裁决 §E-S1）
+# ---------------------------------------------------------------------------
+class TestWhereMatchesEvidenceSide(unittest.TestCase):
+    """每条 finding 的 where 必须等于 evidence 所在的那一侧（不是判定对象的侧）。"""
+
+    @staticmethod
+    def side_of(exchange, transaction_index, evidence):
+        transaction = exchange.transactions[transaction_index]
+        for side in ("request", "response"):
+            message = getattr(transaction, side)
+            if message is None:
+                continue
+            block = "".join(content + term for content, term in message.line_records)
+            if evidence in block:
+                return side
+        return None
+
+    def test_all_samples_where_matches_evidence(self):
+        for name in ALL_SAMPLES:
+            exchange = hp.parse_http_bytes(load_sample(name))
+            for hint in (None, True, False):
+                report = az.analyze(exchange, https_hint=hint)
+                for finding in report.findings:
+                    with self.subTest(sample=name, hint=hint,
+                                      rule_id=finding.rule_id,
+                                      transaction=finding.transaction):
+                        side = self.side_of(exchange, finding.transaction,
+                                            finding.evidence)
+                        self.assertIsNotNone(side, "证据不在任何一侧")
+                        self.assertEqual(finding.where, side)
+
+    def test_main_sample_where_matches_evidence(self):
+        exchange = hp.parse_http_file(SAMPLE_FILE)
+        for finding in az.analyze(exchange, https_hint=True).findings:
+            side = self.side_of(exchange, finding.transaction, finding.evidence)
+            self.assertEqual(finding.where, side, finding.rule_id)
 
 
 if __name__ == "__main__":

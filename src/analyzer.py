@@ -23,6 +23,9 @@
 * 判据按裁决书：23 条规则，不自行扩张；公共后缀表不内置（无网无依赖）。
 * 排序稳定：severity 降序 → rule_id 升序 → evidence 在输入文本中的首次偏移 →
   事务序号 → 生成顺序。同一输入两次分析结果完全相同。
+* **``where`` 恒等于 ``evidence`` 的来源侧**（裁决 §E-S1），不是"判定对象"的侧。
+  例：``header.cache-on-sensitive`` 的判定对象是响应（缺 ``no-store``），但当证据取
+  请求的 ``Cookie`` 行时，``where="request"``，判定对象写在 rationale 里。
 
 模块入口：
     analyze(exchange, *, rules=None, https_hint=None, as_of=None) -> AnalysisReport
@@ -1237,11 +1240,14 @@ def _rule_cache_on_sensitive(ctx):
         return
     raw_name, raw_value = cookie_pairs[0]
     ctx.emit(
+        # 裁决 §E-S1：where = evidence 的来源侧。这条的判定对象是响应（缺 no-store），
+        # 但证据取自请求的 Cookie 行，所以 where="request"，并在 rationale 里说清两者关系。
         "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
-        where="response", header=raw_name, severity="info",
+        where="request", header=raw_name, severity="info",
         rationale=(
-            "带 Cookie 的 GET 未禁缓存：请求携带凭据、响应有正文，"
-            "且没有 Cache-Control: no-store，可能被共享缓存留存（CWE-525）。"
+            "带 Cookie 的 GET 未禁缓存：判定针对响应缺 Cache-Control: no-store，"
+            "证据取自请求的 Cookie 行；请求携带凭据、响应有正文，"
+            "可能被共享缓存留存（CWE-525）。"
         ),
     )
 
