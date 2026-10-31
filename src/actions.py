@@ -367,3 +367,28 @@ def aggregate(findings, *, files_by_rule=None):
                                 -SEVERITY_RANK[item["severity"]],
                                 -item["count"], item["target"]))
     return rows
+
+
+# ---------------------------------------------------------------------------
+# 2.4.1-M4（收紧口径）：分析类 cookie 的过期时间照报，但处置给 ignore
+# ---------------------------------------------------------------------------
+ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
+
+_IGNORE_ANALYTICS = Action(
+    verdict="ignore", who="产品或运营",
+    how="统计类 cookie（_ga / _gid / _fbp / _hjid / _clck）按分析需要设置较长有效期即可，无需改动",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -E '_ga|_gid|_fbp|_hjid|_clck'",
+    impact="没有实际后果：这类 cookie 只用于访问统计，不是登录态。",
+)
+
+
+def effective_action(finding) -> Action | None:
+    """某条 finding 实际适用的处置建议（分析类 cookie 的过期时间降为 ignore）。"""
+    action = ACTIONS.get(finding.rule_id)
+    if action is None:
+        return None
+    if finding.rule_id == "cookie.expires-too-long":
+        evidence = (finding.evidence or "").lower()
+        if any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS):
+            return _IGNORE_ANALYTICS
+    return action

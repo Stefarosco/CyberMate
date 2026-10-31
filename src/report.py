@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -306,14 +307,23 @@ def is_analytics_cookie_noise(finding) -> bool:
 def decision_blocks(results, meta) -> dict:
     """M1 三块：一句话结论 / 现在就要动手 / 可以忽略。"""
     findings = all_findings(results)
-    for finding in findings:                    # noqa: F841 - 文档化用途
-        pass
     suppressed = [f for f in findings if is_analytics_cookie_noise(f)]
-    effective = [f for f in findings if not is_analytics_cookie_noise(f)]
+    # M4 收紧：分析类 cookie 的 finding 照报，只是处置降为 ignore（不再从计数里剔除）
+    def verdict_of(finding):
+        action = ac.effective_action(finding)
+        return action.verdict if action else "optional"
+
+    top = []
+    for entry in ac.top_actions(findings, limit=40):
+        if verdict_of(next(f for f in findings if f.rule_id == entry["rule_id"])) in (
+                "must-fix", "should-fix"):
+            top.append(entry)
+        if len(top) >= 10:
+            break
     return {
-        "headline": ac.summary_line(effective, inputs=meta["summary"]["ok"]),
-        "top": ac.top_actions(effective, limit=10),
-        "ignorable": ac.ignorable(effective),
+        "headline": ac.summary_line(findings, inputs=meta["summary"]["ok"]),
+        "top": top,
+        "ignorable": [f for f in findings if verdict_of(f) in ("optional", "ignore")],
         "suppressed_analytics": len(suppressed),
     }
 
@@ -841,11 +851,29 @@ def build_json_text(results, meta) -> str:
                 "verify": action.verify if action else "—",
                 "impact": action.impact if action else "—",
             })
+    decision = decision_blocks(results, meta)
+    decision_payload = {
+        "headline": decision["headline"],
+        "top_actions": decision["top"],
+        "ignorable_count": len(decision["ignorable"]),
+        "suppressed_analytics": decision["suppressed_analytics"],
+    }
     payload = {
         "meta": {key: meta[key] for key in
                  ("title", "time", "version", "https_hint", "min_severity")},
         "summary": meta["summary"],
-        "decision": decision_blocks(results, meta),
+        "decision": decision_payload,
+        "top_actions": decision_payload["top_actions"],
+        "actions": {
+            rule_id: {
+                "verdict": action.verdict,
+                "who": action.who,
+                "how": action.how,
+                "verify": action.verify,
+                "impact": action.impact,
+            }
+            for rule_id, action in ac.ACTIONS.items()
+        },
         "aggregates": aggregate_rows(results),
         "findings": findings,
     }
@@ -913,8 +941,12 @@ def main(argv=None) -> int:
     parser.add_argument("--no-coverage", action="store_true", help="不输出规则覆盖一节")
     parser.add_argument("--no-aggregate", action="store_true",
                         help="关闭聚合视图（明细始终保留）")
+    parser.add_argument("--json", action="store_true",
+                        help="输出 JSON（含 actions 映射、top_actions、aggregates、findings）")
     args = parser.parse_args(argv)
 
+    if args.json:
+        args.format = "json"
     results, _roots = collect_results(args.inputs, https_hint=args.https_hint)
     aggregate = not args.no_aggregate
     meta = {
