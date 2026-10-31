@@ -382,12 +382,19 @@ _IGNORE_ANALYTICS = Action(
 )
 
 
-_CSRF_OTHER_RULES = Action(
+# 2.4.6-W1：CSRF cookie 按规则分档，不一刀切（假阴性比假阳性更隐蔽）
+_CSRF_SECURE = Action(
+    verdict="should-fix", who="后端",
+    how="给这枚 Cookie 加 Secure 属性（不影响前端 JS 读取）：",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i secure",
+    impact="CSRF token 泄露可直接绕过 CSRF 防护，因此仍建议加密传输。",
+)
+
+_CSRF_SAMESITE = Action(
     verdict="optional", who="后端",
-    how=("这枚 Cookie 可以加 Secure（不影响前端 JS 读取），但**不要**加 HttpOnly："
-         "CSRF token 必须能被 JS 读取才能回显到请求头"),
-    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'csrf|xsrf'",
-    impact="加了 HttpOnly 会让前端拿不到 token，表单提交/接口调用直接失败（功能中断）",
+    how="按需评估是否给这枚 Cookie 加 SameSite（跨站表单场景可能需要放宽）；不要加 HttpOnly",
+    verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i samesite",
+    impact="不加 SameSite 不会打断 CSRF 防护；加了 HttpOnly 才会（前端读不到 token）。",
 )
 
 
@@ -404,7 +411,11 @@ def effective_action(finding) -> Action | None:
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):
         if finding.rule_id == "cookie.missing-httponly":
             return _CSRF_HTTPONLY_OVERRIDE
-        return _CSRF_OTHER_RULES      # 其余 cookie 规则 → optional，不进「现在就要动手」
+        if finding.rule_id == "cookie.missing-secure":
+            return _CSRF_SECURE          # 真建议：仍要加密传输
+        if finding.rule_id == "cookie.missing-samesite":
+            return _CSRF_SAMESITE        # 降 optional，不说必须改
+        # 其余规则（expires-too-long 等）不受 CSRF 名单影响
     if finding.rule_id == "cookie.expires-too-long":
         evidence = (finding.evidence or "").lower()
         if any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS):
