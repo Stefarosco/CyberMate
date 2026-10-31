@@ -518,6 +518,13 @@ def adapt_har(data: bytes, path: Path, notes: list):
 # ---------------------------------------------------------------------------
 # 裁决 2.5.5-G1：curl 的进度/省略行不是正文（`{ [2443 bytes data]`、`} [data not shown]`）
 CURL_METADATA_RE = re.compile(r"^(?:[{}](?:\s|$)|%(?:\s|$))")
+# 裁决 2.5.10-K1：`curl -#` 的进度表是**两行**结构——
+#   第 1 行 `% Total    % Received % Xferd  Average Speed …`（命中 CURL_METADATA_RE）
+#   第 2 行以空白开头、含 Dload/Upload/Total/Spent 之一（`       Dload  Upload  Total  Spent`）
+# 第二行不匹配 `^% `，过去会漏进正文并造出假 cl-leftover。这里按"进度表结构"判定，
+# **不是**"凡空白开头就剔"——缩进的正文行（`  indented body`）必须保留。
+CURL_PROGRESS_HEAD_RE = re.compile(r"^\s*\*?\s*%\s*(?:Total|Recv)")
+CURL_PROGRESS_TOKENS = ("Dload", "Upload", "Total", "Spent")
 
 
 def _split_line_records(text: str):
@@ -545,6 +552,7 @@ def _curl_blocks(text: str, notes: list):
     star_lines = 0
     curl_meta = 0
     percent_lines = 0
+    in_progress_table = False
     for content, terminator in _split_line_records(text):
         if content in (">", "<") or content.startswith(("> ", "< ")):
             kind = "request" if content[0] == ">" else "response"
@@ -567,6 +575,11 @@ def _curl_blocks(text: str, notes: list):
             continue
 
         if content.startswith("* "):
+            # `* % Total …` 是进度表首行（-\# 与 -v 混用），先按进度表处理
+            if CURL_PROGRESS_HEAD_RE.match(content):
+                percent_lines += 1
+                in_progress_table = True
+                continue
             star_lines += 1
             if "[data not shown]" in content:
                 notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
@@ -575,6 +588,18 @@ def _curl_blocks(text: str, notes: list):
         if content.startswith("} ") or "[data not shown]" in content:
             notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
             continue
+
+        # K1：进度表第一行（`% Total …` / `* % Total …`）
+        if CURL_PROGRESS_HEAD_RE.match(content):
+            percent_lines += 1
+            in_progress_table = True
+            continue
+        # K1：紧随其后的续行——以空白开头且含 Dload/Upload/Total/Spent 之一
+        if (in_progress_table and content[:1].isspace()
+                and any(token in content for token in CURL_PROGRESS_TOKENS)):
+            percent_lines += 1
+            continue
+        in_progress_table = False
 
         if in_body and current is not None:
             if CURL_METADATA_RE.match(content):

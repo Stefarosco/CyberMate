@@ -129,5 +129,91 @@ class TestG3CompressedBody(unittest.TestCase):
         )
 
 
+# ---------------------------------------------------------------------------
+# 2.5.10-K1：`curl -#` 两行进度表
+# ---------------------------------------------------------------------------
+class TempDirMixin(unittest.TestCase):
+    """临时目录夹具（本文件自用）。"""
+
+    def setUp(self):
+        import tempfile
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        self.tmp = Path(self._tmpdir.name)
+
+    def write(self, name, content):
+        path = self.tmp / name
+        path.write_bytes(content if isinstance(content, bytes) else content.encode("latin-1"))
+        return path
+
+
+class TestCurlDashHashProgress(TempDirMixin):
+
+    def test_two_line_progress_table_stripped(self):
+        text = (
+            "> GET /x HTTP/1.1\n> Host: a\n>\n"
+            "< HTTP/1.1 200 OK\n< Content-Length: 5\n<\n"
+            "% Total    % Received % Xferd  Average Speed   Time    Time\n"
+            "                                   Dload  Upload   Total   Spent\n"
+            "hello\n"
+        )
+        loaded = ld.load_exchange(self.write("dash.curl", text))
+        response = loaded.exchange.response
+        self.assertEqual(response.body, "hello")
+        self.assertEqual(response.warnings, [])
+
+    def test_progress_table_only_becomes_none(self):
+        text = (
+            "> GET /x HTTP/1.1\n> Host: a\n>\n"
+            "< HTTP/1.1 200 OK\n< Content-Length: 2443\n<\n"
+            "% Total    % Received % Xferd  Average Speed   Time    Time\n"
+            "                                   Dload  Upload   Total   Spent\n"
+        )
+        loaded = ld.load_exchange(self.write("dashonly.curl", text))
+        response = loaded.exchange.response
+        self.assertEqual(response.body, "")
+        self.assertEqual(response.body_kind, hp.BODY_NONE)
+        self.assertEqual(response.warnings, [])
+        self.assertFalse(any(w.startswith("body-truncated") for w in response.warnings))
+        self.assertFalse(any(w.startswith("cl-leftover") for w in response.warnings))
+
+    def test_indented_body_line_is_preserved(self):
+        """反向用例：缩进的正文行必须保留（不能"凡空白开头就剔"）。"""
+        body = "  indented body\nplain tail\n"
+        text = (
+            "> POST /x HTTP/1.1\n> Host: a\n"
+            "> Content-Length: %d\n>\n"
+            "< HTTP/1.1 200 OK\n<\n"
+            "%s" % (len(body), body)
+        )
+        loaded = ld.load_exchange(self.write("indented.curl", text))
+        self.assertIn("  indented body", loaded.canonical_text)
+        self.assertIn("plain tail", loaded.canonical_text)
+
+    def test_star_prefixed_progress_head(self):
+        text = (
+            "> GET /x HTTP/1.1\n> Host: a\n>\n"
+            "< HTTP/1.1 200 OK\n< Content-Length: 5\n<\n"
+            "* % Total    % Received % Xferd  Average Speed\n"
+            "                                   Dload  Upload   Total   Spent\n"
+            "hello\n"
+        )
+        loaded = ld.load_exchange(self.write("star.curl", text))
+        self.assertEqual(loaded.exchange.response.body, "hello")
+
+    def test_progress_lines_counted_in_one_note(self):
+        text = (
+            "> GET /x HTTP/1.1\n> Host: a\n>\n"
+            "< HTTP/1.1 200 OK\n< Content-Length: 5\n<\n"
+            "% Total    % Received % Xferd  Average Speed\n"
+            "                                   Dload  Upload   Total   Spent\n"
+            "hello\n"
+        )
+        loaded = ld.load_exchange(self.write("note.curl", text))
+        progress_notes = [note for note in loaded.notes if "进度表" in note]
+        self.assertEqual(len(progress_notes), 1, loaded.notes)
+        self.assertIn("2", progress_notes[0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
