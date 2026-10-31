@@ -24,7 +24,7 @@ import dataclasses
 import json
 import sys
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +115,20 @@ def make_multi_transaction(*response_header_groups, request_headers=("Host: exam
     return "\r\n".join(lines) + "\r\n"
 
 
+def split_request_response(document):
+    """按标记把文档切成（请求侧文本, 响应侧文本），用于 S1：校验 where 与 evidence 同侧。"""
+    request_lines, response_lines = [], []
+    current = None
+    for line in document.split("\r\n"):
+        if line == REQUEST_MARKER:
+            current = request_lines
+        elif line == RESPONSE_MARKER:
+            current = response_lines
+        elif current is not None:
+            current.append(line)
+    return "\r\n".join(request_lines), "\r\n".join(response_lines)
+
+
 class BlackboxCase(unittest.TestCase):
     """公共脚手架：构造输入、调用 analyze、并对每份报告做契约体检。"""
 
@@ -138,6 +152,7 @@ class BlackboxCase(unittest.TestCase):
         self.assertIsInstance(report.skipped, list, "skipped 必须是 list")
         self.assertIsInstance(report.counters, dict, "counters 必须是 dict")
 
+        request_text, response_text = split_request_response(document)
         for finding in report.findings:
             self.assertIsInstance(finding, Finding, "findings 元素必须是 Finding")
             self.assertIn(finding.severity, SEVERITIES,
@@ -156,6 +171,19 @@ class BlackboxCase(unittest.TestCase):
                             f"{finding.rule_id}: evidence 不能为空")
             self.assertIn(finding.evidence, document,
                           f"{finding.rule_id}: evidence 不是输入子串 -> {finding.evidence!r}")
+            # 裁决 §E-S1：where 必须与 evidence 实际所在侧一致（不是判定对象的侧）
+            in_request = finding.evidence in request_text
+            in_response = finding.evidence in response_text
+            if in_request and not in_response:
+                self.assertEqual(
+                    finding.where, "request",
+                    f"{finding.rule_id}: evidence 取自请求侧（{finding.evidence!r}），"
+                    f"where 却是 {finding.where!r}")
+            elif in_response and not in_request:
+                self.assertEqual(
+                    finding.where, "response",
+                    f"{finding.rule_id}: evidence 取自响应侧（{finding.evidence!r}），"
+                    f"where 却是 {finding.where!r}")
 
         for entry in report.skipped:
             self.assertIsInstance(entry, tuple,
@@ -898,16 +926,80 @@ class TestCacheOnSensitive(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "header.cache-on-sensitive", "low")
 
-    def test_get_with_cookie_only_is_silent(self):
-        """F8 的「仅当」是排他的：只带 Cookie 的 GET、响应无 Set-Cookie 也不报。
+    def test_get_with_cookie_and_body_is_info(self):
+        """R3：带 Cookie 的 GET + 缺 no-store + 响应体非空 → **info**（恢复触发，不删）。
 
-        注：这条把 F8 字面读法固定下来（旧规格 §3.2 有「带 cookie 的 GET」触发，
-        F8 未复述）。若实现保留旧触发，本用例会红——审查报告里单列为待确认项。
+        裁决 §E-S1：证据取自请求的 Cookie 行，`where` 必须是 `request`（不是判定的 response）。
         """
         document = make_document(
             request_line="GET /profile HTTP/1.1",
             request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: text/html", "Content-Length: 2"],
+            response_body="hi",
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "info",
+                                     evidence_contains="Cookie: sid=1",
+                                     where="request")
+        self.assertIn("证据取自请求", finding.rationale,
+                      f"S1 要求 rationale 说明证据取自请求侧，实际：{finding.rationale!r}")
+        self.assertIn("no-store", finding.rationale,
+                      f'S1 要求 rationale 保留「判定针对响应缺 no-store」，实际：{finding.rationale!r}')
+
+    def test_get_with_cookie_and_empty_body_is_silent(self):
+        """R3 的门槛：`body_length > 0` 才报；响应体为空不报。"""
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
             response_headers=["Content-Type: text/html"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "header.cache-on-sensitive")
+
+    def test_both_triggers_coexist(self):
+        """R3：命中显式名单的 Set-Cookie 是 low，带 Cookie 的 GET 是 info，两条并存。"""
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: text/html",
+                              "Content-Length: 2",
+                              "Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax"],
+            response_body="hi",
+        )
+        report = self.analyze(document, https_hint=True)
+        matched = self.for_rule(report, "header.cache-on-sensitive")
+        self.assertEqual(len(matched), 2,
+                         f"R3：两条触发应并存，实际 {len(matched)} 条："
+                         f"{[(m.severity, m.evidence) for m in matched]}")
+        self.assertEqual(sorted(m.severity for m in matched), ["info", "low"],
+                         "R3：一条 low（Set-Cookie 命中名单）+ 一条 info（带 Cookie 的 GET）")
+        by_severity = {finding.severity: finding for finding in matched}
+        self.assertEqual(by_severity["low"].where, "response",
+                         "S1：Set-Cookie 证据在响应侧，where 必须是 response")
+        self.assertEqual(by_severity["info"].where, "request",
+                         "S1：Cookie 证据在请求侧，where 必须是 request")
+
+    def test_get_with_cookie_but_no_store_present_is_silent(self):
+        """恢复后的触发仍受 no-store 约束。"""
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: text/html",
+                              "Content-Length: 2",
+                              "Cache-Control: no-store"],
+            response_body="hi",
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "header.cache-on-sensitive")
+
+    def test_post_with_cookie_is_silent(self):
+        """R3 只恢复 GET 系触发，POST 带 cookie 不报（规格原文是"带 cookie 的 GET"）。"""
+        document = make_document(
+            request_line="POST /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1", "Content-Length: 2"],
+            request_body="hi",
+            response_headers=["Content-Type: text/html", "Content-Length: 2"],
+            response_body="hi",
         )
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "header.cache-on-sensitive")
@@ -1350,10 +1442,13 @@ def cookie_document(name, attributes="; Secure; SameSite=Lax; Max-Age=60"):
 
 
 class TestF1SessionNameTwoLevels(BlackboxCase):
-    """F1：显式名单精确匹配 → medium；段名命中 / 其余 → low。
+    """F1 + R4：会话名判据三档。
+
+    1) 显式名单精确匹配 → medium
+    2) 段名命中 ≥2 个名单词 → medium（R4 新增档）
+    3) 段名命中 1 个名单词 → low；4) 未命中 → low
 
     正例＝该 cookie 的缺失项确实被报出来；反例＝severity 不是 medium。
-    每条都用 assert_single 指定 severeness，等价于同时断言了"报了"和"档位对"。
     """
 
     # ---- 段名命中 / 其余：必须是 low，不得 medium ----
@@ -1404,6 +1499,56 @@ class TestF1SessionNameTwoLevels(BlackboxCase):
         report = self.analyze(cookie_document("access_token"), https_hint=True)
         self.assert_single(report, "cookie.missing-httponly", "medium",
                            evidence_contains="access_token=1")
+
+    # ---- R4 新增：显式名单补齐 + 多词命中档 ----
+    def test_auth_token_is_medium(self):
+        """R4 点名要修的矛盾：auth_token 与 access_token 必须同为 medium。"""
+        report = self.analyze(cookie_document("auth_token"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="auth_token=1")
+
+    def test_auth_and_access_token_are_consistent(self):
+        """同一份文档里两条凭据 cookie 必须同档，不得一个 medium 一个 low。"""
+        document = make_document(
+            response_headers=[
+                "Set-Cookie: access_token=1; Secure; SameSite=Lax; Max-Age=60",
+                "Set-Cookie: auth_token=2; Secure; SameSite=Lax; Max-Age=60",
+            ],
+        )
+        report = self.analyze(document, https_hint=True)
+        matched = self.for_rule(report, "cookie.missing-httponly")
+        self.assertEqual([f.severity for f in matched], ["medium", "medium"],
+                         f"R4：两条凭据 cookie 必须同为 medium，实际 "
+                         f"{[(f.severity, f.evidence) for f in matched]}")
+
+    def test_newly_listed_names_are_medium(self):
+        for name in ("session_token", "id_token", "bearer_token",
+                     "xsrf-token", "sid_token"):
+            with self.subTest(name=name):
+                report = self.analyze(cookie_document(name), https_hint=True)
+                self.assert_single(report, "cookie.missing-httponly", "medium",
+                                   evidence_contains=f"{name}=1")
+
+    def test_two_list_words_in_segments_is_medium(self):
+        """R4 第 2 档：段名命中 ≥2 个名单词（jwt + auth）→ medium，即使不在显式名单。"""
+        report = self.analyze(cookie_document("jwt_auth_helper"), https_hint=True)
+        self.assert_single(report, "cookie.missing-httponly", "medium",
+                           evidence_contains="jwt_auth_helper=1")
+
+    def test_one_list_word_in_segments_is_low(self):
+        """R4 第 3 档：只命中 1 个名单词 → low。"""
+        for name in ("jwt_helper", "sid_pref", "login_flag"):
+            with self.subTest(name=name):
+                report = self.analyze(cookie_document(name), https_hint=True)
+                self.assert_single(report, "cookie.missing-httponly", "low",
+                                   evidence_contains=f"{name}=1")
+
+    def test_no_list_word_is_low(self):
+        for name in ("theme", "machine_id", "sidebar", "author"):
+            with self.subTest(name=name):
+                report = self.analyze(cookie_document(name), https_hint=True)
+                self.assert_single(report, "cookie.missing-httponly", "low",
+                                   evidence_contains=f"{name}=1")
 
     def test_two_level_rule_also_drives_missing_secure(self):
         """F1 是会话名判据本身，`cookie.missing-secure` 必须同步生效。"""
@@ -1863,6 +2008,72 @@ class TestRulingAmendedItems(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "cookie.prefix-violation", "medium",
                            evidence_contains="Path=/app")
+
+
+# ===========================================================================
+# 第三轮：裁决书 §E-R1 as_of 三型入口
+# ===========================================================================
+class TestAsOfTypes(BlackboxCase):
+    """R1：`as_of` 必须同时接受 date / naive datetime / aware datetime，
+    三型同值同结果；str/None/数字抛 TypeError 且消息写清接受什么。
+    """
+
+    EXPIRE = "Wed, 10 Feb 2027 00:00:00 GMT"
+
+    def _document(self):
+        return make_document(
+            response_headers=[
+                f"Set-Cookie: theme=dark; Expires={self.EXPIRE}; "
+                "Path=/; Secure; HttpOnly; SameSite=Lax",
+            ],
+        )
+
+    def _report(self, **kwargs):
+        return self.analyze(self._document(), https_hint=True, **kwargs)
+
+    def test_three_types_give_identical_results(self):
+        exchange = self.parse(self._document())
+        reports = [
+            analyze(exchange, https_hint=True, as_of=date(2031, 1, 1)),
+            analyze(exchange, https_hint=True, as_of=datetime(2031, 1, 1)),
+            analyze(exchange, https_hint=True,
+                    as_of=datetime(2031, 1, 1, tzinfo=timezone.utc)),
+        ]
+        payloads = [report.to_dict() for report in reports]
+        self.assertEqual(payloads[0], payloads[1],
+                         "R1：date 与朴素 datetime 同值必须同结果")
+        self.assertEqual(payloads[0], payloads[2],
+                         "R1：date 与 aware datetime 同值必须同结果")
+        self.assert_absent(reports[0], "cookie.expires-too-long")
+
+    def test_each_type_is_accepted(self):
+        for value in (date(2031, 1, 1),
+                      datetime(2031, 1, 1),
+                      datetime(2031, 1, 1, tzinfo=timezone.utc)):
+            with self.subTest(as_of=repr(value)):
+                report = self._report(as_of=value)
+                self.assert_absent(report, "cookie.expires-too-long")
+
+    def test_default_still_flags_the_same_input(self):
+        """对照组：默认 as_of=2026-01-01 时同一输入必须报 low，证明 as_of 真起作用。"""
+        self.assert_single(self._report(), "cookie.expires-too-long", "low")
+
+    def test_illegal_types_raise_type_error(self):
+        exchange = self.parse(self._document())
+        for value in ("2031-01-01", None, 20310101):
+            with self.subTest(as_of=repr(value)):
+                with self.assertRaises(TypeError) as ctx:
+                    analyze(exchange, https_hint=True, as_of=value)
+                self.assertNotIn("unexpected keyword", str(ctx.exception).lower(),
+                                 "as_of 必须是已实现的参数，而不是未知关键字")
+
+    def test_type_error_message_lists_accepted_types(self):
+        exchange = self.parse(self._document())
+        with self.assertRaises(TypeError) as ctx:
+            analyze(exchange, https_hint=True, as_of="2031-01-01")
+        message = str(ctx.exception).lower()
+        self.assertIn("date", message,
+                      f"R1：TypeError 消息要写清接受哪三种类型，实际：{message!r}")
 
 
 if __name__ == "__main__":
