@@ -1579,11 +1579,17 @@ class TestExpiresAggregation(ReportCase):
                         f"Y2 前置：宽名单里的分析类都应是 ignore，实际 "
                         f"{[f['verdict'] for f in findings]}")
         detail = chr(10).join(section_lines(self.build(path), "输入明细"))
-        blocks = detail.count("#### `cookie.expires-too-long`")
-        self.assertLess(blocks, len(findings),
-                        f"Y2：宽名单分析类必须被渲染层合并（块数 {blocks} 应少于 findings {len(findings)}）")
-        self.assertIn("--json", detail,
-                      "Y2：合并块必须给出「逐条见 --json」这类展开指示，可复核性不能丢")
+        block_lines = [line for line in detail.splitlines()
+                       if line.startswith("#### `cookie.expires-too-long`")]
+        # X1-b：按目标类别合并 → 三个不同 cookie 名也只应剩 1 个块
+        self.assertEqual(len(block_lines), 1,
+                         f"X1-b：按类别合并后该规则应只剩 1 个明细块，实际 {len(block_lines)}："
+                         f"{[line[:70] for line in block_lines]}")
+        # 块内必须注明条数，且 N 等于该规则的 findings 条数
+        self.assertIn(f"共 {len(findings)} 条", block_lines[0],
+                      f"X1-c：合并块必须注明「共 {len(findings)} 条」，实际 {block_lines[0]!r}")
+        self.assertIn("--json", block_lines[0],
+                      "X1-c：合并块必须给出「逐条见 --json」的展开指示，可复核性不能丢")
 
 
 
