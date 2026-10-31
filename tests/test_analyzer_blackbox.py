@@ -775,16 +775,23 @@ class TestWeakCsp(BlackboxCase):
 class TestCors(BlackboxCase):
     """三条重点 CORS 规则。"""
 
-    def test_wildcard_with_credentials_is_high(self):
+    def test_wildcard_with_credentials_is_medium(self):
+        """D10（2.5.2）：通配符 + 凭据由 high 降为 **medium**。
+
+        理由：带凭据请求遇到 `ACAO: *` 浏览器直接拒绝响应，后果是 CORS 功能失效而非
+        数据泄露；真正高危的是"反射任意 Origin + 凭据"，由 cors-reflect-origin 覆盖。
+        """
         document = make_document(
             response_headers=["Access-Control-Allow-Origin: *",
                               "Access-Control-Allow-Credentials: true"],
         )
         report = self.analyze(document, https_hint=True)
         finding = self.assert_single(
-            report, "header.cors-wildcard-with-credentials", "high",
+            report, "header.cors-wildcard-with-credentials", "medium",
             evidence_contains="Access-Control-Allow-Origin: *")
         self.assertEqual(finding.category, "response-header")
+        self.assertIn("浏览器", finding.rationale,
+                      f"D10 要求 rationale 写明浏览器会拒绝，实际：{finding.rationale!r}")
 
     def test_wildcard_without_credentials_is_silent(self):
         document = make_document(
@@ -837,6 +844,141 @@ class TestCors(BlackboxCase):
         self.assert_absent(report, "header.cors-null-origin")
 
 
+class TestCacheEvidenceBasis(BlackboxCase):
+    """D12（2.5.2）：`cache-on-sensitive` 的 evidence 只能是
+    ① `Set-Cookie:` 行 → ② 响应起始行（`HTTP/`）→ ③ 请求 `Cookie:` 行；**禁止取正文行**。
+    """
+
+    PREFIXES = ("Set-Cookie:", "HTTP/", "Cookie:")
+
+    def _assert_legal_prefix(self, finding):
+        self.assertTrue(
+            finding.evidence.startswith(self.PREFIXES),
+            f"D12：cache-on-sensitive 的 evidence 必须以下列之一开头 {self.PREFIXES}，"
+            f"实际 {finding.evidence!r}",
+        )
+
+    def test_set_cookie_trigger_uses_set_cookie_line(self):
+        document = make_document(
+            response_headers=["Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax"],
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "low")
+        self.assertTrue(finding.evidence.startswith("Set-Cookie:"),
+                        f"D12 ①：优先取 Set-Cookie 行，实际 {finding.evidence!r}")
+
+    def test_body_literal_trigger_uses_start_line(self):
+        """正文里含 secret 时，证据也不能是正文行——必须回落到响应起始行。"""
+        document = make_document(
+            response_headers=["Content-Type: application/json", "Content-Length: 8"],
+            response_body="secret=1",
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "low")
+        self._assert_legal_prefix(finding)
+        self.assertTrue(finding.evidence.startswith("HTTP/"),
+                        f"D12 ②：无 Set-Cookie 时应取响应起始行，实际 {finding.evidence!r}")
+        self.assertNotIn("secret", finding.evidence,
+                         "D12：禁止把正文行当证据")
+
+    def test_get_with_cookie_trigger_uses_cookie_line(self):
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: text/html", "Content-Length: 2"],
+            response_body="hi",
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "info")
+        self._assert_legal_prefix(finding)
+        self.assertTrue(finding.evidence.startswith("Cookie:"),
+                        f"D12 ③：带 Cookie 的 GET 应取请求 Cookie 行，实际 {finding.evidence!r}")
+        self.assertEqual(finding.where, "request",
+                         "evidence 在请求侧，where 必须跟证据走（2.5.1-S1）")
+
+    def test_no_finding_evidence_starts_with_body_text(self):
+        """兜底断言：同一报文里任何 cache-on-sensitive 证据都不是正文行。"""
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: application/json",
+                              "Content-Length: 8",
+                              "Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax"],
+            response_body="secret=1",
+        )
+        report = self.analyze(document, https_hint=True)
+        matched = self.for_rule(report, "header.cache-on-sensitive")
+        self.assertTrue(matched)
+        for finding in matched:
+            self._assert_legal_prefix(finding)
+            self.assertNotIn("secret", finding.evidence)
+
+
+class TestCacheEvidenceSource(BlackboxCase):
+    """F3（2.5.4）：evidence 按**触发源**记录，不许靠"行首前缀"反查正文行。
+
+    正文里恰好出现以 `Cookie:` / `Set-Cookie:` / `HTTP/` 开头的行时，不得把它当证据。
+    """
+
+    def test_body_line_starting_with_cookie_is_not_evidence(self):
+        body = "Cookie: body-fake=2"
+        document = make_document(
+            request_line="GET /p HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=1"],
+            response_headers=["Content-Type: text/plain", f"Content-Length: {len(body)}"],
+            response_body=body,
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "info")
+        self.assertIn("sid=1", finding.evidence,
+                      f"F3：必须取请求头块里的 Cookie 行，实际 {finding.evidence!r}")
+        self.assertNotIn("body-fake", finding.evidence,
+                         "F3：正文里的 `Cookie:` 行不得被当成证据")
+        self.assertEqual(finding.where, "request")
+
+    def test_body_line_starting_with_set_cookie_is_not_evidence(self):
+        body = "Set-Cookie: body-fake=1"
+        document = make_document(
+            response_headers=["Set-Cookie: sessionid=abc; Path=/; Secure; HttpOnly; SameSite=Lax",
+                              "Content-Type: text/plain",
+                              f"Content-Length: {len(body)}"],
+            response_body=body,
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "low")
+        self.assertIn("sessionid=abc", finding.evidence,
+                      f"F3：必须取响应头块里的 Set-Cookie 行，实际 {finding.evidence!r}")
+        self.assertNotIn("body-fake", finding.evidence,
+                         "F3：正文里的 `Set-Cookie:` 行不得被当成证据")
+
+    def test_body_line_looking_like_status_line_is_not_evidence(self):
+        body = "HTTP/1.1 599 token=leak"   # 以 HTTP/ 开头且含 token（正文字面量触发）
+        document = make_document(
+            response_headers=["Content-Type: text/plain", f"Content-Length: {len(body)}"],
+            response_body=body,
+        )
+        report = self.analyze(document, https_hint=True)
+        finding = self.assert_single(report, "header.cache-on-sensitive", "low")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK",
+                         f"F3：正文里伪装成状态行的行不得被当成证据，实际 {finding.evidence!r}")
+
+
+class TestCoverageBodyLiteralHit(BlackboxCase):
+    """F4：只有正文字面量触发的 cache-on-sensitive，coverage 必须记 `hit`。"""
+
+    def test_body_literal_only_trigger_marks_hit(self):
+        body = "secret=1"
+        document = make_document(
+            response_headers=["Content-Type: application/json",
+                              f"Content-Length: {len(body)}"],
+            response_body=body,
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, "header.cache-on-sensitive", "low")
+        self.assertEqual(report.coverage.get("header.cache-on-sensitive"), "hit",
+                         "F4：正文字面量触发的规则在 coverage 里必须是 hit，不是 not-applicable")
+
+
 class TestServerLeak(BlackboxCase):
     """header.server-version-leak：Server / X-Powered-By 含版本号模式。"""
 
@@ -859,18 +1001,49 @@ class TestServerLeak(BlackboxCase):
 
 
 class TestReferrerPolicy(BlackboxCase):
-    """header.missing-referrer-policy。"""
+    """header.missing-referrer-policy（D11：非 HTML 响应不报，进 coverage not-applicable）。"""
 
-    def test_missing_is_info(self):
+    def test_missing_is_info_for_html(self):
+        document = make_document(
+            response_headers=["Content-Type: text/html",
+                              "X-Content-Type-Options: nosniff"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, "header.missing-referrer-policy", "info")
+
+    def test_missing_is_info_without_content_type(self):
         document = make_document(
             response_headers=["X-Content-Type-Options: nosniff"],
         )
         report = self.analyze(document, https_hint=True)
         self.assert_single(report, "header.missing-referrer-policy", "info")
 
+    def test_json_response_is_not_applicable(self):
+        """D11：`application/json` 缺 Referrer-Policy **不报**，进 coverage not-applicable。"""
+        document = make_document(
+            response_headers=["Content-Type: application/json; charset=utf-8",
+                              "X-Content-Type-Options: nosniff"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "header.missing-referrer-policy")
+        self.assertEqual(report.coverage.get("header.missing-referrer-policy"),
+                         "not-applicable",
+                         "D11：JSON 响应的这条规则在 coverage 里必须是 not-applicable")
+
+    def test_plain_text_response_is_not_applicable(self):
+        document = make_document(
+            response_headers=["Content-Type: text/plain",
+                              "X-Content-Type-Options: nosniff"],
+        )
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, "header.missing-referrer-policy")
+        self.assertEqual(report.coverage.get("header.missing-referrer-policy"),
+                         "not-applicable")
+
     def test_present_is_silent(self):
         document = make_document(
-            response_headers=["X-Content-Type-Options: nosniff",
+            response_headers=["Content-Type: text/html",
+                              "X-Content-Type-Options: nosniff",
                               "Referrer-Policy: no-referrer"],
         )
         report = self.analyze(document, https_hint=True)
