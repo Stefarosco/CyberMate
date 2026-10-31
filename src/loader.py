@@ -1256,6 +1256,7 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         raise AdapterError(f"{file_path.name}: 规范化报文无法解析：{exc}") from exc
 
     explain_degraded_bodies(exchange, notes, source_format)
+    note_header_line_breaks(exchange, notes)
 
     if not exchange.transactions:
         raise AdapterError(f"{file_path.name}: 规范化后没有任何事务")
@@ -1327,3 +1328,29 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":                      # pragma: no cover - CLI 入口
     raise SystemExit(main())
+
+
+def note_header_line_breaks(exchange, notes: list) -> int:
+    """N2：头值里出现 CR/LF 时记一条 note（解析层行为不改，缺的是"告诉用户"）。
+
+    2.2 会把语法不合法的头行放进 ``headers.invalid_lines``，那是对的；但如果没人
+    告诉复核者，报告看起来就是完整的——"证据缺失"必须有人在报告里说出来。
+    返回受影响的消息数（同类合并，一条 note 说明总数）。
+    """
+    affected = 0
+    for transaction in exchange.transactions:
+        for message in (transaction.request, transaction.response):
+            if message is None:
+                continue
+            broken = list(getattr(message.headers, "invalid_lines", ()) or ())
+            for name, value in getattr(message.headers, "pairs", ()):
+                if "\r" in value or "\n" in value:
+                    broken.append(f"{name}: {value}")
+            if broken:
+                affected += 1
+    if affected:
+        notes.append(
+            f"{affected} 条报文的头部含 CR/LF 或语法不合法的行（已收进 invalid_lines），"
+            f"头属性判定可能不完整"
+        )
+    return affected

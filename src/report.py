@@ -98,6 +98,9 @@ class InputResult:
     notes: list = field(default_factory=list)
     error: str | None = None
     canonical_text: str = ""
+    # N1：除 message_warnings 之外的证据缺口（invalid_lines / 控制字符 /
+    # chunk 扩展 / trailer），逐条记录，报告必须展示
+    integrity: list = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -175,6 +178,29 @@ def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
         for severity in SEVERITY_DISPLAY
     }
     result.findings = sorted(report.findings, key=_finding_sort_key(loaded.canonical_text))
+
+    # N1：把"证据缺口"的四类来源逐条收下来（message_warnings 在渲染时另行合并）
+    integrity = []
+    for transaction in loaded.exchange.transactions:
+        for where, message in (("request", transaction.request),
+                               ("response", transaction.response)):
+            if message is None:
+                continue
+            headers = getattr(message, "headers", None)
+            for line in getattr(headers, "invalid_lines", ()) or ():
+                integrity.append({"where": where, "transaction": transaction.index,
+                                  "kind": "invalid-header-line", "detail": line})
+            for line in getattr(headers, "control_char_lines", ()) or ():
+                integrity.append({"where": where, "transaction": transaction.index,
+                                  "kind": "control-char-line", "detail": line})
+            for extension in getattr(message, "chunk_extensions", ()) or ():
+                integrity.append({"where": where, "transaction": transaction.index,
+                                  "kind": "chunk-extension", "detail": str(extension)})
+            trailers = getattr(message, "trailers", None)
+            for name, value in getattr(trailers, "pairs", ()) or ():
+                integrity.append({"where": where, "transaction": transaction.index,
+                                  "kind": "trailer", "detail": f"{name}: {value}"})
+    result.integrity = integrity
     return result
 
 
@@ -367,6 +393,36 @@ def _skipped_rows(results):
     return rows
 
 
+INTEGRITY_KIND_LABEL = {
+    "invalid-header-line": "头行不符合语法（已排除在解析之外，正文/属性判定可能不完整）",
+    "control-char-line": "头行含控制字符（已排除在解析之外）",
+    "chunk-extension": "chunk 扩展（原样记录，未参与判定）",
+    "trailer": "trailer 头（尾随字段，未并入 headers）",
+}
+
+
+def integrity_rows(results):
+    """N1：证据完整性 = message_warnings + 四类解析缺口，逐条列出。"""
+    rows = []
+    for item in results:
+        if not item.ok:
+            continue
+        for entry in item.message_warnings:
+            rows.append({
+                "input": item.label, "transaction": entry.get("transaction", 0),
+                "where": entry.get("where", "?"),
+                "kind": "message-warning",
+                "detail": entry.get("warning", ""),
+            })
+        for entry in item.integrity:
+            rows.append({
+                "input": item.label, "transaction": entry["transaction"],
+                "where": entry["where"], "kind": entry["kind"],
+                "detail": entry["detail"],
+            })
+    return rows
+
+
 def _warning_rows(results):
     rows = []
     for item in results:
@@ -388,6 +444,8 @@ def render_markdown(results, *, meta) -> str:
     lines.append(f"- https_hint：{meta['https_hint']}")
     lines.append(f"- 输入：{meta['summary']['inputs']} 项"
                  f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
+    if meta["summary"]["inputs"] == 0:
+        lines.append("- 未找到任何可分析文件（检查路径与后缀）")
     lines.append("")
 
     blocks = decision_blocks(results, meta)
@@ -501,15 +559,24 @@ def render_markdown(results, *, meta) -> str:
 
     lines.append("## 证据完整性")
     lines.append("")
-    warnings = _warning_rows(results)
-    if not warnings:
+    rows = integrity_rows(results)
+    if not rows:
         lines.append("无证据完整性告警")
     else:
-        lines.append("| 输入 | 事务 | 侧 | 警告 |")
-        lines.append("| --- | --- | --- | --- |")
-        for label, transaction, where, warning in warnings:
-            lines.append(f"| {markdown_code(label)} | {transaction} | {where} "
-                         f"| {markdown_code(warning)} |")
+        lines.append("| 输入 | 事务 | 侧 | 类型 | 内容 |")
+        lines.append("| --- | --- | --- | --- | --- |")
+        for row in rows:
+            kind = INTEGRITY_KIND_LABEL.get(row["kind"], row["kind"])
+            lines.append(
+                f"| {markdown_code(row['input'])} | {row['transaction']}"
+                f" | {row['where']} | {kind} | {markdown_cell(row['detail'])} |"
+            )
+        if any(row["kind"] == "invalid-header-line" for row in rows):
+            lines.append("")
+            lines.append(
+                "> 标为「头行不符合语法」的行不符合头部语法，已被排除在解析之外，"
+                "相关属性判定可能不完整——请回到抓包原文复核。"
+            )
     lines.append("")
 
     if meta["include_coverage"]:
@@ -523,7 +590,7 @@ def render_markdown(results, *, meta) -> str:
         lines.append("")
         skipped = _skipped_rows(results)
         if skipped:
-            lines.append("### skipped 原因（逐条）")
+            lines.append("#### skipped 原因（逐条）")
             lines.append("")
             lines.append("| 输入 | 规则 | 原因 |")
             lines.append("| --- | --- | --- |")
@@ -537,7 +604,7 @@ def render_markdown(results, *, meta) -> str:
 
     lines.append("## 附录")
     lines.append("")
-    lines.append("### 规则清单")
+    lines.append("#### 规则清单")
     lines.append("")
     lines.append("| rule_id | 标题 | 依据 |")
     lines.append("| --- | --- | --- |")
@@ -547,7 +614,7 @@ def render_markdown(results, *, meta) -> str:
         lines.append(f"| {markdown_code(spec.rule_id)} | {markdown_text(spec.title)} "
                      f"| {markdown_code(refs)} |")
     lines.append("")
-    lines.append("### 已知局限")
+    lines.append("#### 已知局限")
     lines.append("")
     for index, limitation in enumerate(KNOWN_LIMITATIONS, start=1):
         lines.append(f"{index}. {markdown_text(limitation)}")
@@ -613,7 +680,8 @@ def render_html(results, *, meta) -> str:
         f"工具版本：{escape_html(meta['version'])} ｜ "
         f"https_hint：{escape_html(meta['https_hint'])} ｜ "
         f"输入：{summary['inputs']} 项（成功 {summary['ok']} / 失败 {summary['failed']}）"
-        "</p>",
+        + ("<br>未找到任何可分析文件（检查路径与后缀）" if summary["inputs"] == 0 else "")
+        + "</p>",
     ]
 
     blocks = decision_blocks(results, meta)
@@ -729,18 +797,25 @@ def render_html(results, *, meta) -> str:
             ))
 
     body.append("<h2>证据完整性</h2>")
-    warnings = _warning_rows(results)
-    if not warnings:
+    rows = integrity_rows(results)
+    if not rows:
         body.append("<p>无证据完整性告警</p>")
     else:
         body.append(_html_table(
-            ("输入", "事务", "侧", "警告"),
+            ("输入", "事务", "侧", "类型", "内容"),
             [
-                (f"<code>{escape_html(label)}</code>", str(transaction),
-                 escape_html(where), f"<code>{escape_html(warning)}</code>")
-                for label, transaction, where, warning in warnings
+                (f"<code>{escape_html(row['input'])}</code>", str(row["transaction"]),
+                 escape_html(row["where"]),
+                 escape_html(INTEGRITY_KIND_LABEL.get(row["kind"], row["kind"])),
+                 f"<code>{escape_html(row['detail'])}</code>")
+                for row in rows
             ],
         ))
+        if any(row["kind"] == "invalid-header-line" for row in rows):
+            body.append(
+                "<p>标为「头行不符合语法」的行不符合头部语法，已被排除在解析之外，"
+                "相关属性判定可能不完整——请回到抓包原文复核。</p>"
+            )
 
     if meta["include_coverage"]:
         body.append("<h2>规则覆盖</h2>")
@@ -892,8 +967,10 @@ def exit_code(results, *, fail_on=None) -> int:
     """0 全成功且未触发门禁；1 部分失败或触发门禁；2 全部失败。"""
     total = len(results)
     failed = sum(1 for item in results if not item.ok)
-    if total and failed == total:
-        return 2
+    if total == 0:
+        return 2                      # N3：零输入 = 什么都没检查，CI 里不能算通过
+    if failed == total:
+        return 2                      # N4：全坏优先于门禁结论
     if failed:
         return 1
     if fail_on is not None:
