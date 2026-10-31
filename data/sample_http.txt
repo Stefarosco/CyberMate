@@ -1,0 +1,19 @@
+========== REQUEST ==========
+
+GET /api/profile?id=1001 HTTP/1.1
+Host: localhost:3000
+User-Agent: CyberMate-Test/1.0
+Accept: application/json
+Cookie: session=demo_session_123
+
+========== RESPONSE ==========
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+X-Content-Type-Options: nosniff
+
+{
+  "id": 1001,
+  "username": "test_user",
+  "role": "user"
+}
