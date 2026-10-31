@@ -289,7 +289,7 @@ def main(argv=None):
         return 2
     files = sorted(
         os.path.join(args.dir, n) for n in os.listdir(args.dir)
-        if os.path.isfile(os.path.join(args.dir, n))
+        if os.path.isfile(os.path.join(args.dir, n)) and not n.startswith(".")
     )
     if args.only:
         files = [p for p in files if args.only in os.path.basename(p)]
