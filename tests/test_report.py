@@ -340,7 +340,9 @@ class TestDeterminism(TempDirMixin):
         path = self.write("one.txt", document())
         output = rp.build_report([path], timestamp=rp.NO_TIMESTAMP)
         self.assertNotIn(str(path.parent), output)
-        self.assertNotIn(":", output.split("## 摘要")[0].replace("生成时间：未记录", ""))
+        head = output.split("##")[0]          # 只看头部块，正文里的命令含 ':' 是正常的
+        self.assertNotIn(":\\", head)
+        self.assertNotIn("C:\\", head)
 
     def test_directory_input_uses_relative_labels(self):
         self.write("a.txt", document())

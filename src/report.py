@@ -1,0 +1,845 @@
+"""CyberMate 报告层（阶段 2.4）：批量分析 + Markdown / 单文件 HTML 渲染 + CI 门禁。
+
+分层原则（与 2.2/2.3/2.5 一致）：
+
+* 本模块**只读**分析结果（`loader.load_exchange` + `analyzer.analyze`），不碰解析、
+  规则与适配逻辑；三层行为零改动。
+* 报告里每一个数字都能从 `analyze()` 的结果直接复算——**禁止占位、示例、编造**。
+* 安全优先：证据原文来自真实报文，可能含 ``<script>``、``" onerror=``、``javascript:``。
+  一切来自报文的字符串（证据、头名、文件名、rationale 里引用的原文）在 HTML 里必须
+  经 :func:`html.escape` 且 ``quote=True``；**先转义再高亮**，绝不把证据拼进
+  ``href``/``src``/事件属性。Markdown 侧同理：反引号、``|``、换行都不能破坏表格。
+* 确定性：同一输入 + 不写时间，两次渲染**字节完全相同**；排序固定为
+  severity 降序 → rule_id 升序 → transaction 升序 → 证据在规范化文本里的首次位置；
+  不写绝对路径。
+
+命令行：
+
+    python -m src.report data/real/                       # 目录批量，Markdown 到 stdout
+    python -m src.report data/real/ -o report.md --format markdown
+    python -m src.report data/real/ --format html -o report.html
+    python -m src.report a.har b.curl --min-severity medium
+    python -m src.report data/real/ --fail-on high        # CI 门禁
+    python -m src.report data/real/ --no-timestamp        # 报告可 diff
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:                                             # 包内运行（python -m src.report）
+    from . import actions as ac
+    from . import analyzer as az
+    from . import loader as ld
+except ImportError:                              # 脚本直跑（python src/report.py）
+    import actions as ac                         # type: ignore[no-redef]
+    import analyzer as az                        # type: ignore[no-redef]
+    import loader as ld                          # type: ignore[no-redef]
+
+# ---------------------------------------------------------------------------
+# 常量
+# ---------------------------------------------------------------------------
+INPUT_SUFFIXES = (".txt", ".har", ".xml", ".curl", ".raw")
+SEVERITY_ORDER = {"high": 3, "medium": 2, "low": 1, "info": 0}
+SEVERITY_DISPLAY = ("high", "medium", "low", "info")
+# 2.4.1-M3-2：摘要下方必须给出 severity 语义，避免读者把 info 当高危
+SEVERITY_MEANING = {
+    "high": "已可被利用",
+    "medium": "配置错误或需人工确认",
+    "low": "加固建议",
+    "info": "提示",
+}
+# 2.4.1-M4a：分析类 cookie 的过期时间长是统计需要，不是会话风险
+ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
+CATEGORY_DISPLAY = ("cookie", "response-header", "request")
+COVERAGE_STATES = ("hit", "clean", "not-applicable", "skipped")
+FORMATS = ("har", "curl", "burp", "raw", "legacy")
+NO_TIMESTAMP = False          # sentinel：报告里写"时间：未记录"
+NEWLINE_MARK = "\u23ce"       # ⏎ 证据里的换行在 Markdown 里的可视化替换
+
+# 已知局限（附录照抄；与 2.5 实现说明 §7 一致，**只写事实不写承诺**）
+KNOWN_LIMITATIONS = (
+    "curl -v 不承载正文：适配器按「无正文」处理，并把 [data not shown] 记进 notes。",
+    "raw 的请求/响应分界按声明长度消费后再找状态行；正文里恰有一行以 HTTP/ 开头"
+    "且声明长度不可用时，可能误判分界。",
+    "HAR 不补 Content-Length：源报文没有定界信息时正文只存在于原始字节里，"
+    "因此依赖定界的规则（如请求带正文）不会触发。",
+    "HTTP/2、HTTP/3 的版本串补齐为 x.0 才能通过请求行校验；本工具不实现长连接与帧层语义。",
+    "Burp 的 <url>/<host>/<mimetype>/<extension>/<comment> 只进 notes，不参与判定。",
+    "正文为 gzip/deflate/br/zstd 压缩时不解压，正文相关判据记 not-applicable。",
+    "证据以规范化文本（canonical_text）为基准，不是原始文件；HAR 等格式的原文里"
+    "找不到头行原文属正常。",
+    "本工具只列信号，不下漏洞结论，也不发起任何网络请求。",
+)
+
+
+# ---------------------------------------------------------------------------
+# 数据结构
+# ---------------------------------------------------------------------------
+@dataclass
+class InputResult:
+    """一个输入的完整结果（成功或失败都在里面，批量不因单个失败中断）。"""
+
+    label: str                            # 相对路径（不写绝对路径）
+    path: Path
+    source_format: str | None = None
+    transactions: int = 0
+    findings: list = field(default_factory=list)          # Finding，已排序
+    counters: dict = field(default_factory=dict)
+    coverage: dict = field(default_factory=dict)
+    skipped: list = field(default_factory=list)
+    message_warnings: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+    error: str | None = None
+    canonical_text: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
+
+
+# ---------------------------------------------------------------------------
+# 批量收集与分析
+# ---------------------------------------------------------------------------
+def collect_inputs(paths) -> list:
+    """把文件 / 目录 / 混合输入展开成待分析文件列表（递归，跳过点文件）。
+
+    顺序固定：按路径字符串排序，保证同一输入两次得到同样的清单。
+    """
+    collected = []
+    for item in paths:
+        path = Path(item)
+        if path.is_dir():
+            for child in sorted(path.rglob("*")):
+                if not child.is_file() or child.name.startswith("."):
+                    continue
+                if child.suffix.lower() in INPUT_SUFFIXES:
+                    collected.append(child)
+        else:
+            collected.append(path)
+    return collected
+
+
+def _relative_label(path: Path, roots) -> str:
+    """取相对路径（便于共享与 diff）；不在任何根之下时退回文件名。"""
+    resolved = path.resolve()
+    for root in roots:
+        root_path = Path(root).resolve()
+        base = root_path if root_path.is_dir() else root_path.parent
+        try:
+            return resolved.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    return path.name
+
+
+def _hint_for(loaded, https_hint):
+    if https_hint == "yes":
+        return True
+    if https_hint == "no":
+        return False
+    scheme = getattr(loaded, "scheme", None)
+    if scheme == "https":
+        return True
+    if scheme == "http":
+        return False
+    return None
+
+
+def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
+    """分析一个文件；失败不抛，转成带 error 的结果（批量继续）。"""
+    result = InputResult(label=label, path=path)
+    try:
+        loaded = ld.load_exchange(path)
+        report = az.analyze(loaded.exchange, https_hint=_hint_for(loaded, https_hint))
+    except Exception as exc:                          # noqa: BLE001 - 批量必须不中断
+        first_line = str(exc).splitlines()[0] if str(exc) else ""
+        result.error = f"{type(exc).__name__}: {first_line}"
+        return result
+
+    result.source_format = loaded.source_format
+    result.transactions = len(loaded.exchange.transactions)
+    result.coverage = dict(report.coverage)
+    result.skipped = list(report.skipped)
+    result.message_warnings = list(report.message_warnings)
+    result.notes = list(loaded.notes)
+    result.canonical_text = loaded.canonical_text
+    result.counters = {
+        severity: sum(1 for f in report.findings if f.severity == severity)
+        for severity in SEVERITY_DISPLAY
+    }
+    result.findings = sorted(report.findings, key=_finding_sort_key(loaded.canonical_text))
+    return result
+
+
+def _finding_sort_key(canonical_text: str):
+    """severity 降序 → rule_id 升序 → transaction 升序 → 证据首次位置。"""
+
+    def key(finding):
+        position = canonical_text.find(finding.evidence)
+        return (
+            -SEVERITY_ORDER.get(finding.severity, -1),
+            finding.rule_id,
+            finding.transaction,
+            -1 if position < 0 else position,
+            finding.evidence,
+        )
+
+    return key
+
+
+# ---------------------------------------------------------------------------
+# 转义工具
+# ---------------------------------------------------------------------------
+def escape_html(value) -> str:
+    """HTML 转义（含引号）：一切来自报文的字符串都要过这里。"""
+    return html.escape("" if value is None else str(value), quote=True)
+
+
+def markdown_code(value) -> str:
+    """把任意文本包成 Markdown 行内代码，同时不破坏表格。
+
+    * 换行 → ``⏎``（行内代码里换行会截断，表格里更会直接崩）；
+    * ``|`` → ``\\|``（表格分隔符）；
+    * 反引号 → 用比内容里最长连续反引号更长的栅栏包裹，内容原样保留。
+    """
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", NEWLINE_MARK).replace("\n", NEWLINE_MARK)
+    text = text.replace("\r", NEWLINE_MARK).replace("|", "\\|")
+    longest = 0
+    run = 0
+    for character in text:
+        run = run + 1 if character == "`" else 0
+        longest = max(longest, run)
+    fence = "`" * (longest + 1)
+    if text.startswith("`") or text.endswith("`"):
+        return f"{fence} {text} {fence}"
+    return f"{fence}{text}{fence}"
+
+
+def markdown_text(value) -> str:
+    """多行文本进段落：保持换行但用两个空格强制软换行，管道符不处理（非表格）。"""
+    text = "" if value is None else str(value)
+    return text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "  \n")
+
+
+def markdown_cell(value) -> str:
+    """表格单元格：换行转空格、管道符转义。"""
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+    return text.replace("|", "\\|")
+
+def _now_text(timestamp) -> str:
+    if timestamp is NO_TIMESTAMP or timestamp == "":
+        return "未记录"
+    if isinstance(timestamp, str):
+        try:                                     # ISO 文本统一成 UTC 的 Z 形式
+            timestamp = datetime.fromisoformat(timestamp)
+        except ValueError:
+            return timestamp
+    moment = timestamp or datetime.now(timezone.utc)
+    if isinstance(moment, datetime):
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return str(moment)
+
+
+def tool_version() -> str:
+    for module in (az, ld):
+        version = getattr(module, "__version__", None)
+        if version:
+            return str(version)
+    return "unknown"
+
+
+# ---------------------------------------------------------------------------
+# 汇总
+# ---------------------------------------------------------------------------
+def summarize(results, results_all=None) -> dict:
+    """摘要表用到的全部数字（都能从 analyze() 结果复算）。"""
+    results_all = list(results if results_all is None else results_all)
+    ok = [item for item in results_all if item.ok]
+    failed = [item for item in results_all if not item.ok]
+    severity = {name: 0 for name in SEVERITY_DISPLAY}
+    category = {name: 0 for name in CATEGORY_DISPLAY}
+    formats = {name: 0 for name in FORMATS}
+    for item in ok:
+        if item.source_format in formats:
+            formats[item.source_format] += 1
+        for finding in item.findings:
+            severity[finding.severity] = severity.get(finding.severity, 0) + 1
+            category[finding.category] = category.get(finding.category, 0) + 1
+    return {
+        "inputs": len(results_all),
+        "ok": len(ok),
+        "failed": len(failed),
+        "findings": sum(severity.values()),
+        "severity": severity,
+        "category": category,
+        "formats": formats,
+    }
+
+
+def all_findings(results):
+    """全部成功输入里的 findings（按文件顺序拼接，渲染时再各自分组）。"""
+    collected = []
+    for item in results:
+        if item.ok:
+            collected.extend(item.findings)
+    return collected
+
+
+def is_analytics_cookie_noise(finding) -> bool:
+    """2.4.1-M4a：`cookie.expires-too-long` 命中分析类 cookie → 视为可忽略。"""
+    if finding.rule_id != "cookie.expires-too-long":
+        return False
+    evidence = finding.evidence.lower()
+    return any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS)
+
+
+def decision_blocks(results, meta) -> dict:
+    """M1 三块：一句话结论 / 现在就要动手 / 可以忽略。"""
+    findings = all_findings(results)
+    for finding in findings:                    # noqa: F841 - 文档化用途
+        pass
+    suppressed = [f for f in findings if is_analytics_cookie_noise(f)]
+    effective = [f for f in findings if not is_analytics_cookie_noise(f)]
+    return {
+        "headline": ac.summary_line(effective, inputs=meta["summary"]["ok"]),
+        "top": ac.top_actions(effective, limit=10),
+        "ignorable": ac.ignorable(effective),
+        "suppressed_analytics": len(suppressed),
+    }
+
+
+def _visible_findings(item: InputResult, min_severity):
+    if min_severity is None:
+        return list(item.findings)
+    threshold = SEVERITY_ORDER[min_severity]
+    return [f for f in item.findings if SEVERITY_ORDER[f.severity] >= threshold]
+
+
+def _coverage_stats(results) -> dict:
+    stats = {state: 0 for state in COVERAGE_STATES}
+    for item in results:
+        if not item.ok:
+            continue
+        for state in item.coverage.values():
+            stats[state] = stats.get(state, 0) + 1
+    return stats
+
+
+def _skipped_rows(results):
+    rows = []
+    for item in results:
+        if not item.ok:
+            continue
+        for rule_id, reason in item.skipped:
+            rows.append((item.label, rule_id, reason))
+    return rows
+
+
+def _warning_rows(results):
+    rows = []
+    for item in results:
+        if not item.ok:
+            continue
+        for entry in item.message_warnings:
+            rows.append((item.label, entry.get("transaction", 0),
+                         entry.get("where", "?"), entry.get("warning", "")))
+    return rows
+
+
+# ---------------------------------------------------------------------------
+# Markdown 渲染
+# ---------------------------------------------------------------------------
+def render_markdown(results, *, meta) -> str:
+    lines = [f"# {meta['title']}", ""]
+    lines.append(f"- 生成时间：{meta['time']}")
+    lines.append(f"- 工具版本：{meta['version']}")
+    lines.append(f"- https_hint：{meta['https_hint']}")
+    lines.append(f"- 输入：{meta['summary']['inputs']} 项"
+                 f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
+    lines.append("")
+
+    blocks = decision_blocks(results, meta)
+    lines.append("## 结论")
+    lines.append("")
+    lines.append(blocks["headline"])
+    lines.append("")
+    lines.append("## 现在就要动手")
+    lines.append("")
+    if not blocks["top"]:
+        lines.append("（没有必须立刻处理的项）")
+    else:
+        lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
+        lines.append("| --- | --- | --- | --- | --- | --- | --- |")
+        for index, entry in enumerate(blocks["top"], start=1):
+            lines.append(
+                f"| {index} | {markdown_code(entry['rule_id'])}"
+                f" | {entry['who']} | {markdown_cell(entry['how'])}"
+                f" | {markdown_code(entry['verify'])}"
+                f" | {markdown_cell(entry['impact'])} | {entry['count']} |"
+            )
+    lines.append("")
+    lines.append("## 可以忽略")
+    lines.append("")
+    ignored = len(blocks["ignorable"])
+    if not ignored:
+        lines.append("（没有可忽略项）")
+    else:
+        lines.append(
+            f"共 {ignored} 条，属于加固建议或统计类 cookie 的正常配置，"
+            f"不影响可用性；明细见下方各输入小节。"
+            f"其中 {blocks['suppressed_analytics']} 条来自分析类 cookie"
+            f"（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。"
+        )
+    lines.append("")
+
+    summary = meta["summary"]
+    lines.append("## 摘要")
+    lines.append("")
+    lines.append("| 指标 | 值 |")
+    lines.append("| --- | --- |")
+    lines.append(f"| 输入文件数 | {summary['inputs']} |")
+    lines.append(f"| 成功 / 失败 | {summary['ok']} / {summary['failed']} |")
+    lines.append(f"| 信号总数 | {summary['findings']} |")
+    for severity in SEVERITY_DISPLAY:
+        lines.append(f"| severity：{severity} | {summary['severity'][severity]} |")
+    for category in CATEGORY_DISPLAY:
+        lines.append(f"| category：{category} | {summary['category'].get(category, 0)} |")
+    for name in FORMATS:
+        lines.append(f"| 格式：{name} | {summary['formats'][name]} |")
+    lines.append("")
+    lines.append("severity 口径：" + "；".join(
+        f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY))
+    lines.append("")
+
+    lines.append("## 输入明细")
+    lines.append("")
+    for index, item in enumerate(results, start=1):
+        lines.append(f"### {index}. {markdown_code(item.label)}")
+        lines.append("")
+        if not item.ok:
+            lines.append(f"- 状态：解析失败（{markdown_text(item.error or '')}）")
+            lines.append("")
+            continue
+        lines.append(f"- 格式：{item.source_format}")
+        lines.append(f"- 事务数：{item.transactions}")
+        shown = _visible_findings(item, meta["min_severity"])
+        lines.append(f"- 信号：{len(shown)} 条（本文件全部 {len(item.findings)} 条，"
+                     f"high {item.counters.get('high', 0)} / medium {item.counters.get('medium', 0)}"
+                     f" / low {item.counters.get('low', 0)} / info {item.counters.get('info', 0)}）")
+        lines.append("")
+        if not shown:
+            lines.append("（无可展示信号）")
+            lines.append("")
+            continue
+        for finding in shown:
+            lines.append(f"#### {markdown_code(finding.rule_id)}（{finding.severity}）")
+            lines.append("")
+            lines.append(f"- where：{finding.where}")
+            lines.append(f"- transaction：{finding.transaction}")
+            header_text = finding.header if finding.header is not None else "—"
+            lines.append(f"- header：{markdown_code(header_text)}")
+            lines.append(f"- 证据：{markdown_code(finding.evidence)}")
+            lines.append(f"- 依据：{markdown_text(finding.rationale)}")
+            if finding.refs:
+                lines.append(f"- 参考：{', '.join(markdown_code(ref) for ref in finding.refs)}")
+            lines.append("")
+
+    lines.append("## 证据完整性")
+    lines.append("")
+    warnings = _warning_rows(results)
+    if not warnings:
+        lines.append("无证据完整性告警")
+    else:
+        lines.append("| 输入 | 事务 | 侧 | 警告 |")
+        lines.append("| --- | --- | --- | --- |")
+        for label, transaction, where, warning in warnings:
+            lines.append(f"| {markdown_code(label)} | {transaction} | {where} "
+                         f"| {markdown_code(warning)} |")
+    lines.append("")
+
+    if meta["include_coverage"]:
+        lines.append("## 规则覆盖")
+        lines.append("")
+        stats = _coverage_stats(results)
+        lines.append("| 状态 | 条数 |")
+        lines.append("| --- | --- |")
+        for state in COVERAGE_STATES:
+            lines.append(f"| {state} | {stats.get(state, 0)} |")
+        lines.append("")
+        skipped = _skipped_rows(results)
+        if skipped:
+            lines.append("### skipped 原因（逐条）")
+            lines.append("")
+            lines.append("| 输入 | 规则 | 原因 |")
+            lines.append("| --- | --- | --- |")
+            for label, rule_id, reason in skipped:
+                lines.append(f"| {markdown_code(label)} | {markdown_code(rule_id)} "
+                             f"| {markdown_code(reason)} |")
+            lines.append("")
+        else:
+            lines.append("（没有规则因证据不足被跳过）")
+            lines.append("")
+
+    lines.append("## 附录")
+    lines.append("")
+    lines.append("### 规则清单")
+    lines.append("")
+    lines.append("| rule_id | 标题 | 依据 |")
+    lines.append("| --- | --- | --- |")
+    for rule_id in az.RULE_IDS:
+        spec = az.RULE_SPECS[rule_id]
+        refs = ", ".join(spec.refs) if spec.refs else "—"
+        lines.append(f"| {markdown_code(spec.rule_id)} | {markdown_text(spec.title)} "
+                     f"| {markdown_code(refs)} |")
+    lines.append("")
+    lines.append("### 已知局限")
+    lines.append("")
+    for index, limitation in enumerate(KNOWN_LIMITATIONS, start=1):
+        lines.append(f"{index}. {markdown_text(limitation)}")
+    lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+# ---------------------------------------------------------------------------
+# HTML 渲染（单文件、无外部依赖）
+# ---------------------------------------------------------------------------
+HTML_STYLE = """
+:root { color-scheme: light dark; }
+body { font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+       "PingFang SC", "Microsoft YaHei", sans-serif; margin: 2rem auto; max-width: 64rem;
+       padding: 0 1rem; line-height: 1.6; }
+h1 { font-size: 1.6rem; margin-bottom: .25rem; }
+h2 { font-size: 1.25rem; margin-top: 2.5rem; border-bottom: 1px solid #8884; padding-bottom: .25rem; }
+h3 { font-size: 1.05rem; margin-top: 1.75rem; }
+table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .92rem; }
+th, td { border: 1px solid #8886; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+th { background: #8881; }
+code, mark { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
+code { background: #8882; padding: 0 .2rem; border-radius: 3px; word-break: break-all; }
+mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
+       white-space: pre-wrap; word-break: break-all; }
+.meta { color: #888; font-size: .9rem; }
+.sev-high { color: #b3261e; font-weight: 600; }
+.sev-medium { color: #a15c00; font-weight: 600; }
+.sev-low { color: #1b5e20; font-weight: 600; }
+.sev-info { color: #1a4f8a; font-weight: 600; }
+.err { color: #b3261e; }
+"""
+
+
+def _html_table(headers, rows) -> str:
+    parts = ["<table>", "<thead><tr>"]
+    parts.extend(f"<th>{escape_html(item)}</th>" for item in headers)
+    parts.append("</tr></thead><tbody>")
+    for row in rows:
+        parts.append("<tr>")
+        for cell in row:
+            parts.append(f"<td>{cell}</td>")
+        parts.append("</tr>")
+    parts.append("</tbody></table>")
+    return "".join(parts)
+
+
+def render_html(results, *, meta) -> str:
+    summary = meta["summary"]
+    head = [
+        "<!DOCTYPE html>",
+        "<html lang=\"zh-CN\">",
+        "<head>",
+        "<meta charset=\"utf-8\">",
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
+        f"<title>{escape_html(meta['title'])}</title>",
+        f"<style>{HTML_STYLE}</style>",
+        "</head>",
+        "<body>",
+        f"<h1>{escape_html(meta['title'])}</h1>",
+        "<p class=\"meta\">"
+        f"生成时间：{escape_html(meta['time'])} ｜ "
+        f"工具版本：{escape_html(meta['version'])} ｜ "
+        f"https_hint：{escape_html(meta['https_hint'])} ｜ "
+        f"输入：{summary['inputs']} 项（成功 {summary['ok']} / 失败 {summary['failed']}）"
+        "</p>",
+    ]
+
+    blocks = decision_blocks(results, meta)
+    body = ["<h2>结论</h2>", f"<p>{escape_html(blocks['headline'])}</p>"]
+    body.append("<h2>现在就要动手</h2>")
+    if not blocks["top"]:
+        body.append("<p>（没有必须立刻处理的项）</p>")
+    else:
+        body.append(_html_table(
+            ("#", "问题", "谁改", "改什么", "怎么验证", "不改会怎样", "命中"),
+            [
+                (str(index), f"<code>{escape_html(entry['rule_id'])}</code>",
+                 escape_html(entry["who"]), escape_html(entry["how"]),
+                 f"<code>{escape_html(entry['verify'])}</code>",
+                 escape_html(entry["impact"]), str(entry["count"]))
+                for index, entry in enumerate(blocks["top"], start=1)
+            ],
+        ))
+    body.append("<h2>可以忽略</h2>")
+    if not blocks["ignorable"]:
+        body.append("<p>（没有可忽略项）</p>")
+    else:
+        body.append(
+            f"<p>共 {len(blocks['ignorable'])} 条，属于加固建议或统计类 cookie 的正常配置，"
+            f"不影响可用性；明细见下方各输入小节。其中 "
+            f"{blocks['suppressed_analytics']} 条来自分析类 cookie"
+            f"（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。</p>"
+        )
+
+    body.append("<h2>摘要</h2>")
+    rows = [
+        ("输入文件数", str(summary["inputs"])),
+        ("成功 / 失败", f"{summary['ok']} / {summary['failed']}"),
+        ("信号总数", str(summary["findings"])),
+    ]
+    for severity in SEVERITY_DISPLAY:
+        rows.append((f"severity：{severity}", str(summary["severity"][severity])))
+    for category in CATEGORY_DISPLAY:
+        rows.append((f"category：{category}", str(summary["category"].get(category, 0))))
+    for name in FORMATS:
+        rows.append((f"格式：{name}", str(summary["formats"][name])))
+    rows.append(("severity 口径", "；".join(
+        f"{name} = {SEVERITY_MEANING[name]}" for name in SEVERITY_DISPLAY)))
+    body.append(_html_table(
+        ("指标", "值"),
+        [(escape_html(name), escape_html(value)) for name, value in rows],
+    ))
+
+    body.append("<h2>输入明细</h2>")
+    for index, item in enumerate(results, start=1):
+        body.append(f"<h3>{index}. <code>{escape_html(item.label)}</code></h3>")
+        if not item.ok:
+            body.append(
+                "<p class=\"err\">解析失败："
+                f"<code>{escape_html(item.error or '')}</code></p>"
+            )
+            continue
+        body.append(
+            "<p class=\"meta\">"
+            f"格式：{escape_html(item.source_format)} ｜ "
+            f"事务数：{item.transactions} ｜ "
+            f"本文件全部信号 {len(item.findings)} 条"
+            "（high {h} / medium {m} / low {l} / info {i}）</p>".format(
+                h=item.counters.get("high", 0), m=item.counters.get("medium", 0),
+                l=item.counters.get("low", 0), i=item.counters.get("info", 0),
+            )
+        )
+        shown = _visible_findings(item, meta["min_severity"])
+        if not shown:
+            body.append("<p>（无可展示信号）</p>")
+            continue
+        for finding in shown:
+            severity_class = f"sev-{escape_html(finding.severity)}"
+            body.append(
+                f"<h4><code>{escape_html(finding.rule_id)}</code> "
+                f"<span class=\"{severity_class}\">{escape_html(finding.severity)}</span></h4>"
+            )
+            header_text = finding.header if finding.header is not None else "—"
+            # 证据：先转义，再用 <mark> 高亮；绝不进 href/src/事件属性
+            evidence = f"<mark>{escape_html(finding.evidence)}</mark>"
+            body.append(_html_table(
+                ("字段", "值"),
+                [
+                    ("where", escape_html(finding.where)),
+                    ("transaction", str(finding.transaction)),
+                    ("header", f"<code>{escape_html(header_text)}</code>"),
+                    ("证据", evidence),
+                    ("依据", escape_html(finding.rationale)),
+                    ("参考", escape_html(", ".join(finding.refs)) if finding.refs else "—"),
+                ],
+            ))
+
+    body.append("<h2>证据完整性</h2>")
+    warnings = _warning_rows(results)
+    if not warnings:
+        body.append("<p>无证据完整性告警</p>")
+    else:
+        body.append(_html_table(
+            ("输入", "事务", "侧", "警告"),
+            [
+                (f"<code>{escape_html(label)}</code>", str(transaction),
+                 escape_html(where), f"<code>{escape_html(warning)}</code>")
+                for label, transaction, where, warning in warnings
+            ],
+        ))
+
+    if meta["include_coverage"]:
+        body.append("<h2>规则覆盖</h2>")
+        stats = _coverage_stats(results)
+        body.append(_html_table(
+            ("状态", "条数"),
+            [(escape_html(state), str(stats.get(state, 0))) for state in COVERAGE_STATES],
+        ))
+        skipped = _skipped_rows(results)
+        if skipped:
+            body.append("<h3>skipped 原因（逐条）</h3>")
+            body.append(_html_table(
+                ("输入", "规则", "原因"),
+                [
+                    (f"<code>{escape_html(label)}</code>",
+                     f"<code>{escape_html(rule_id)}</code>",
+                     f"<code>{escape_html(reason)}</code>")
+                    for label, rule_id, reason in skipped
+                ],
+            ))
+        else:
+            body.append("<p>（没有规则因证据不足被跳过）</p>")
+
+    body.append("<h2>附录</h2>")
+    body.append("<h3>规则清单</h3>")
+    body.append(_html_table(
+        ("rule_id", "标题", "依据"),
+        [
+            (f"<code>{escape_html(rule_id)}</code>",
+             escape_html(az.RULE_SPECS[rule_id].title),
+             escape_html(", ".join(az.RULE_SPECS[rule_id].refs)
+                         if az.RULE_SPECS[rule_id].refs else "—"))
+            for rule_id in az.RULE_IDS
+        ],
+    ))
+    body.append("<h3>已知局限</h3>")
+    body.append("<ol>")
+    for limitation in KNOWN_LIMITATIONS:
+        body.append(f"<li>{escape_html(limitation)}</li>")
+    body.append("</ol>")
+
+    tail = ["</body>", "</html>", ""]
+    return "\n".join(head + body + tail)
+
+
+# ---------------------------------------------------------------------------
+# 公共入口
+# ---------------------------------------------------------------------------
+def collect_results(inputs, *, https_hint="auto"):
+    """批量分析：返回 ``(results, roots)``。目录展开规则见 :func:`collect_inputs`。"""
+    roots = [Path(item) for item in inputs]
+    results = []
+    for path in collect_inputs(inputs):
+        results.append(
+            analyze_input(path, _relative_label(path, roots), https_hint=https_hint)
+        )
+    return results, roots
+
+
+def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown",
+                 title=None, include_coverage=True, timestamp=None) -> str:
+    """渲染一份报告（Markdown 或 HTML），返回文本；不做任何 I/O 之外的副作用。"""
+    if fmt not in ("markdown", "html"):
+        raise ValueError(f"未知输出格式 {fmt!r}；支持 markdown / html")
+    if min_severity is not None and min_severity not in SEVERITY_ORDER:
+        raise ValueError(f"未知严重度 {min_severity!r}")
+
+    results, _roots = collect_results(inputs, https_hint=https_hint)
+
+    meta = {
+        "title": title or "CyberMate 分析报告",
+        "time": _now_text(timestamp),
+        "version": tool_version(),
+        "https_hint": https_hint,
+        "min_severity": min_severity,
+        "include_coverage": include_coverage,
+        "summary": summarize(results),
+    }
+    if fmt == "html":
+        return render_html(results, meta=meta)
+    return render_markdown(results, meta=meta)
+
+
+def write_report(text: str, path) -> None:
+    """把报告写到文件（UTF-8、LF 换行，便于跨平台 diff）。"""
+    target = Path(path)
+    if target.parent and str(target.parent) not in ("", "."):
+        target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(text.encode("utf-8"))
+
+
+def exit_code(results, *, fail_on=None) -> int:
+    """0 全成功且未触发门禁；1 部分失败或触发门禁；2 全部失败。"""
+    total = len(results)
+    failed = sum(1 for item in results if not item.ok)
+    if total and failed == total:
+        return 2
+    if failed:
+        return 1
+    if fail_on is not None:
+        threshold = SEVERITY_ORDER[fail_on]
+        for item in results:
+            for finding in item.findings:
+                if SEVERITY_ORDER[finding.severity] >= threshold:
+                    return 1
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+class _Parser(argparse.ArgumentParser):
+    """参数错退出 3（与 2.5 的 CLI 约定一致）。"""
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(3)
+
+
+def main(argv=None) -> int:
+    parser = _Parser(
+        prog="python -m src.report",
+        description="CyberMate 报告层：批量分析并输出 Markdown / 单文件 HTML",
+    )
+    parser.add_argument("inputs", nargs="+", help="文件或目录（目录递归取报文类文件）")
+    parser.add_argument("--format", default="markdown", choices=("markdown", "html"),
+                        help="输出格式（默认 markdown）")
+    parser.add_argument("-o", "--output", default=None, help="输出文件路径（缺省写 stdout）")
+    parser.add_argument("--min-severity", default=None,
+                        choices=("high", "medium", "low", "info"),
+                        help="只展示不低于该严重度的信号（不改 counters）")
+    parser.add_argument("--fail-on", default=None,
+                        choices=("high", "medium", "low", "info"),
+                        help="CI 门禁：存在 >= 该严重度的信号时退出码 1")
+    parser.add_argument("--https-hint", default="auto", choices=("auto", "yes", "no"),
+                        help="auto：按适配层识别出的 scheme 透传")
+    parser.add_argument("--title", default=None, help="报告标题")
+    parser.add_argument("--no-timestamp", action="store_true",
+                        help="不写生成时间（报告可字节级 diff）")
+    parser.add_argument("--no-coverage", action="store_true", help="不输出规则覆盖一节")
+    args = parser.parse_args(argv)
+
+    results, _roots = collect_results(args.inputs, https_hint=args.https_hint)
+    meta = {
+        "title": args.title or "CyberMate 分析报告",
+        "time": _now_text(NO_TIMESTAMP if args.no_timestamp else None),
+        "version": tool_version(),
+        "https_hint": args.https_hint,
+        "min_severity": args.min_severity,
+        "include_coverage": not args.no_coverage,
+        "summary": summarize(results),
+    }
+    if args.format == "html":
+        text = render_html(results, meta=meta)
+    else:
+        text = render_markdown(results, meta=meta)
+
+    if args.output:
+        write_report(text, args.output)
+        print(f"已写入 {args.output}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+
+    return exit_code(results, fail_on=args.fail_on)
+
+
+if __name__ == "__main__":                       # pragma: no cover - CLI 入口
+    raise SystemExit(main())
