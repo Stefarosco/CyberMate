@@ -455,3 +455,33 @@ def csrf_cookie_name(finding) -> str | None:
             part in lowered for part in CSRF_NAME_SUBSTRINGS):
         return name
     return None
+
+
+# ---------------------------------------------------------------------------
+# 2.4.6-W2：「可以忽略」的理由要回答"为什么不用管"
+# finding 的 impact 是"不改会怎样"（促成行动的语气），照抄进忽略桶会把读者搞糊涂：
+# 同一个句子里既说"会出问题"又放在"不用管"的表里，等于自我矛盾。
+# ---------------------------------------------------------------------------
+IGNORE_REASONS = {
+    "cookie.missing-httponly":
+        "这批都是 CSRF token cookie（_xsrf / __Host-js_csrf）：加了 HttpOnly 前端读不到 "
+        "token，表单/接口调用会失败；其它 cookie 缺 HttpOnly 仍应补。",
+    "cookie.expires-too-long":
+        "统计类/分析类 cookie 本来就要长期有效，不是登录态，过期时间长不构成风险。",
+    "header.server-version-leak":
+        "版本号只辅助指纹识别，不构成可直接利用的漏洞；若已有补丁管理流程，可不单独处理。",
+    "header.missing-referrer-policy":
+        "只在跳转到第三方时才带 Referer，且影响通常可接受，故列为可选。",
+    "cookie.session-cookie-on-auth":
+        "会话 Cookie（关浏览器即失效）是常见且更安全的设计，多数场景无需改成持久 Cookie。",
+    "header.hsts-short-max-age":
+        "已有 HSTS，只是保护窗口偏短；补到一年是加分项，不是缺口。",
+}
+
+
+def ignore_reason(finding) -> str:
+    """忽略桶里那一句"为什么不用管"：规则级文案优先，其次 override，最后退回 impact。"""
+    action = effective_action(finding)
+    if finding.rule_id in IGNORE_REASONS:
+        return IGNORE_REASONS[finding.rule_id]
+    return action.impact if action is not None else "属加固建议，不影响可用性。"

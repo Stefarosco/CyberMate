@@ -532,8 +532,7 @@ def render_markdown(results, *, meta) -> str:
             by_rule.setdefault(finding.rule_id, []).append(finding)
         for rule_id in sorted(by_rule):
             sample = by_rule[rule_id][0]
-            action = ac.effective_action(sample)
-            reason = action.impact if action is not None else "属加固建议，不影响可用性。"
+            reason = ac.ignore_reason(sample)
             lines.append(f"| {markdown_code(rule_id)} | {len(by_rule[rule_id])}"
                          f" | {markdown_cell(reason)} |")
     lines.append("")
