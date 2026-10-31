@@ -24,7 +24,7 @@
 | 2.3 | 23 条规则分析层 + `Finding` / `AnalysisReport` + CLI | ✅ | 702 用例；19 条歧义裁决；报告 CSV/JSON |
 | 2.5 | 真实输入接入（HAR / curl / Burp / raw）+ 宽松正文 + scheme 通道 | ✅ | 1076 用例；24 份真实样本 0 崩溃 |
 | **2.4** | **报告层：Markdown / 单文件 HTML / 批量 / `--fail-on` 门禁 / 注入防护** | **进行中** | — |
-| 2.6 | 规则补强：缺 CSP 规则、CSRF/分析类 cookie 白名单 | 待办 | 来自 3BOT 真实样本复核 |
+| 2.6 | 规则补强：缺 CSP 规则、CSRF/分析类 cookie 白名单、**`X-XSS-Protection` 规则缺失** | 待办 | 来自 3BOT 真实样本复核。`X-XSS-Protection`：语料里 3 处确为 `0`，报告零 finding、零 `not-applicable` coverage —— 属规则缺失，不是本阶段缺陷，但必须记，否则"7/7 PASS"会让人以为这个头被验过（实为空过） |
 | **3.0** | **实战验收**：真实站点全流程 + 可读性 + 使用手册 | 待办 | **3.0 结项即宣告成功** |
 
 ## 3.0 的验收清单（结项条件）
