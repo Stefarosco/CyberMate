@@ -181,30 +181,23 @@ def _parse_start_line_and_headers(head_text: str, *, label: str, notes: list):
     return start_line, headers
 
 
-def escape_marker_lines(body: str, notes: list, label: str = "正文") -> str:
-    """把正文里与 2.2 标记**整行相同**的行加一个前导空格。
+def reject_marker_lines(body: str, label: str = "正文") -> str:
+    """正文里出现 2.2 标记行时拒绝适配（2.5.1 裁决 D4）。
 
-    2.2 的解析层按「整行等于标记」切分事务；正文里恰好出现同一行标记时（例如 HAR 的
-    content.text 里存了一段 legacy 文本），整份文档会被误切分，解析直接失败。
-    这里给这种行加 1 个前导空格并记 notes：**不改语义、不丢行**，代价是正文偏移
-    1 字节/行（带 Content-Length 的报文会因此多出 1 字节剩余，解析层记 cl-leftover）。
+    2.2 的解析层按「整行等于标记」切分事务：正文里带有同一行标记，整份文档会被切成
+    多段，解析出的报文与源数据不再一一对应。**这里不许转义、不许丢弃**——给正文插
+    一个空格就是在改证据，取证工具宁可不做这笔生意。要求调用方显式处理（剥离正文或
+    改用能承载该正文的格式）。
     """
     if not body:
         return body
-    if REQUEST_MARKER not in body and RESPONSE_MARKER not in body:
-        return body
-    parts = re.split(r"(\r\n|\n|\r)", body)
-    escaped = 0
-    for index in range(0, len(parts), 2):
-        if parts[index] in (REQUEST_MARKER, RESPONSE_MARKER):
-            parts[index] = " " + parts[index]
-            escaped += 1
-    if escaped:
-        notes.append(
-            f"{label}：{escaped} 行与 2.2 标记整行相同，已加前导空格避免误切分"
-            f"（正文因此偏移 {escaped} 字节）"
-        )
-    return "".join(parts)
+    for marker in (REQUEST_MARKER, RESPONSE_MARKER):
+        if marker in body:
+            raise AdapterError(
+                f"{label}含标记行 {marker!r}：拒绝转义以免篡改证据"
+                f"（2.2 按整行标记切分事务；请先剥离正文，或改用能承载该正文的格式）"
+            )
+    return body
 
 
 def _render_message(message: _Message, notes: list | None = None,
@@ -213,22 +206,22 @@ def _render_message(message: _Message, notes: list | None = None,
     lines = [message.start_line]
     lines.extend(f"{name}: {value}" for name, value in message.headers)
     text = LINE_TERMINATOR.join(lines) + LINE_TERMINATOR + LINE_TERMINATOR
-    body = message.body
-    if notes is not None:
-        body = escape_marker_lines(body, notes, label)
-    return text + body
+    return text + reject_marker_lines(message.body, label)
 
 
 def normalize_request_version(version: str, notes: list, label: str) -> str:
-    """把 ``HTTP/2`` 这类“只有主版本”的版本串补成 ``HTTP/2.0``。
+    """把 ``HTTP/2`` / ``HTTP/3`` 这类“只有主版本”的版本串补成 ``HTTP/2.0`` / ``HTTP/3.0``。
 
-    2.2 的请求行校验要求 ``HTTP/<DIGIT>.<DIGIT>``，而 curl -v 与 HAR 在 HTTP/2 场景下
-    写的正是 ``HTTP/2``。规格 §2.3 要求“按 2.2 的既有边界处理，notes 记一条”，
-    所以这里只补次版本号（语义不变），并在 notes 里留痕——不擅自宣称支持 HTTP/2。
+    2.2 的请求行校验要求 ``HTTP/<DIGIT>.<DIGIT>``，而 curl -v 与 HAR 在 HTTP/2、
+    HTTP/3 场景下写的正是 ``HTTP/2`` / ``HTTP/3``。裁决 D6 要求补齐并留痕：只补次版本
+    号（同一版本的两种写法），**不**据此宣称支持 HTTP/2 的长连接或帧层语义。
     """
     text = str(version or "").strip()
     if re.fullmatch(r"HTTP/\d", text):
-        notes.append(f"{label}: 版本串 {text!r} 补为 {text}.0（HTTP/2 的长连接语义未在本工具实现）")
+        notes.append(
+            f"{label}: 版本串 {text!r} 补为 {text}.0"
+            f"（2.2 只认 HTTP/<主版本>.<次版本>；HTTP/2、HTTP/3 的连接语义本工具不实现）"
+        )
         return text + ".0"
     return text
 
@@ -437,7 +430,8 @@ def adapt_har(data: bytes, path: Path, notes: list):
         raise AdapterError(f"{path.name}: HAR 没有 entries")
 
     transactions = []
-    cookies_noted = False
+    cookies_noted = {"request": False, "response": False}
+    query_noted = False
     for index, entry in enumerate(entries, start=1):
         label = f"entry {index}"
         if not isinstance(entry, dict):
@@ -457,10 +451,20 @@ def adapt_har(data: bytes, path: Path, notes: list):
             start_line=f"{method} {target} {version}",
             headers=_har_headers(request, notes, f"{label} 请求"),
         )
+        if isinstance(request.get("queryString"), list) and request["queryString"]:
+            if not query_noted:
+                notes.append(
+                    "HAR 的 queryString 数组已忽略（query 一律取 url 里 ? 之后的原文，"
+                    "保顺序、保空段，不重拼）"
+                )
+                query_noted = True
         if isinstance(request.get("cookies"), list) and request["cookies"]:
-            if not cookies_noted:
-                notes.append("HAR 的 cookies 数组已忽略（Cookie 已在 headers 里，避免重复证据）")
-                cookies_noted = True
+            if not cookies_noted["request"]:
+                notes.append(
+                    "HAR 的 request.cookies 数组已忽略（Cookie 已在 request.headers 里，"
+                    "重复来源会产重复证据）"
+                )
+                cookies_noted["request"] = True
         post_data = request.get("postData")
         if isinstance(post_data, dict):
             if post_data.get("mimeType"):
@@ -494,9 +498,12 @@ def adapt_har(data: bytes, path: Path, notes: list):
                 if content.get("size") and not content.get("text"):
                     notes.append(f"{label}: content.size={content.get('size')} 但无 text，正文按空处理")
             if isinstance(response.get("cookies"), list) and response["cookies"]:
-                if not cookies_noted:
-                    notes.append("HAR 的 cookies 数组已忽略（Cookie 已在 headers 里，避免重复证据）")
-                    cookies_noted = True
+                if not cookies_noted["response"]:
+                    notes.append(
+                        "HAR 的 response.cookies 数组已忽略（Set-Cookie 已在 "
+                        "response.headers 里，重复来源会产重复证据）"
+                    )
+                    cookies_noted["response"] = True
 
         transactions.append(_Transaction(request=request_message,
                                          response=response_message))
@@ -506,35 +513,73 @@ def adapt_har(data: bytes, path: Path, notes: list):
 # ---------------------------------------------------------------------------
 # 适配器：curl -v
 # ---------------------------------------------------------------------------
+def _split_line_records(text: str):
+    """拆成 ``[(行内容, 行终止符), ...]``，正文能逐字节拼回。"""
+    parts = re.split(r"(\r\n|\n|\r)", text)
+    records = []
+    for index in range(0, len(parts) - 1, 2):
+        records.append((parts[index], parts[index + 1]))
+    if parts[-1]:
+        records.append((parts[-1], ""))
+    return records
+
+
 def _curl_blocks(text: str, notes: list):
-    """把 curl -v 输出切成 ``[(方向, [内容行]), ...]``，``* `` 与无前缀行丢弃。"""
+    """把 curl -v 输出切成 ``[[方向, [头行], 正文文本], ...]``。
+
+    ``* `` 是 curl 自身日志（丢弃，计一条 note）；``> `` / ``< `` 是请求/响应行；
+    **无前缀的行是正文**——``curl -v`` 把正文原样打印（不加前缀），头块之后出现的
+    无前缀行就是正文。正文必须原样带走：真实抓包里它可能已被 curl 解码，而头里的
+    ``Transfer-Encoding: chunked`` 仍在，交给宽松模式按 opaque 处理，绝不改写头。
+    """
     blocks = []
-    mode = None
-    for raw_line in _split_lines(text):
-        if raw_line.startswith("> "):
-            content = raw_line[2:]
-            if mode != "request":
-                blocks.append(["request", []])
-                mode = "request"
-            blocks[-1][1].append(content)
-        elif raw_line.startswith("< "):
-            content = raw_line[2:]
-            if mode != "response":
-                blocks.append(["response", []])
-                mode = "response"
-            blocks[-1][1].append(content)
-        elif raw_line.startswith("* "):
-            if "[data not shown]" in raw_line:
+    current = None
+    in_body = False
+    star_lines = 0
+    for content, terminator in _split_line_records(text):
+        if content in (">", "<") or content.startswith(("> ", "< ")):
+            kind = "request" if content[0] == ">" else "response"
+            if current is None or current[0] != kind:
+                current = [kind, [], []]
+                blocks.append(current)
+                in_body = False
+            line = content[2:] if len(content) > 1 else ""
+            if in_body:
+                # 头块已结束又出现前缀行：说明这一块是新的响应/请求段
+                if not line.strip():
+                    in_body = False
+                    continue
+                current = [kind, [], []]
+                blocks.append(current)
+                in_body = False
+            current[1].append(line)
+            if not line.strip():
+                in_body = True      # 空行 = 头块结束，后面是无前缀正文
+            continue
+
+        if content.startswith("* "):
+            star_lines += 1
+            if "[data not shown]" in content:
                 notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
             continue
-        else:
-            if "[data not shown]" in raw_line:
-                notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
+
+        if content.startswith("} ") or "[data not shown]" in content:
+            notes.append("curl 未显示正文（[data not shown]），正文按「无正文」处理")
             continue
+
+        if in_body and current is not None:
+            current[2].append(content + terminator)
+        # 其余无前缀行（进度条、TLS 日志等）出现在任何头块之前，直接丢弃
+
+    if star_lines:
+        notes.append(
+            f"curl 的 {star_lines} 行 '* ' 连接信息已忽略（curl 自身日志，不是报文内容）"
+        )
     return blocks
 
 
-def _curl_message(kind: str, lines, notes: list, label: str) -> _Message:
+def _curl_message(kind: str, lines, notes: list, label: str,
+                  body: str = "") -> _Message:
     while lines and not lines[0].strip():
         lines = lines[1:]
     if not lines:
@@ -560,8 +605,7 @@ def _curl_message(kind: str, lines, notes: list, label: str) -> _Message:
             notes.append(f"{label}: 无法解析的头行已忽略 {content!r}")
             continue
         headers.append((name.strip(), value.strip()))
-    # curl -v 不承载正文（出现时也只是未加前缀的杂项行），统一按无正文处理
-    return _Message(start_line=start_line, headers=headers, body="")
+    return _Message(start_line=start_line, headers=headers, body=body)
 
 
 def adapt_curl(data: bytes, path: Path, notes: list):
@@ -574,11 +618,15 @@ def adapt_curl(data: bytes, path: Path, notes: list):
     transactions = []
     current = None
     request_count = 0
-    for kind, lines in blocks:
+    for kind, lines, body_lines in blocks:
+        body_text = "".join(body_lines)
         if kind == "request":
             request_count += 1
             current = _Transaction(
-                request=_curl_message("request", lines, notes, f"{path.name} 第 {request_count} 段")
+                request=_curl_message(
+                    "request", lines, notes,
+                    f"{path.name} 第 {request_count} 段", body=body_text,
+                )
             )
             transactions.append(current)
         else:
@@ -587,7 +635,8 @@ def adapt_curl(data: bytes, path: Path, notes: list):
                 transactions.append(current)
             if current.response is None:
                 current.response = _curl_message(
-                    "response", lines, notes, f"{path.name} 第 {len(transactions)} 段"
+                    "response", lines, notes,
+                    f"{path.name} 第 {len(transactions)} 段", body=body_text,
                 )
             else:
                 notes.append("curl 输出里出现连续两个响应块，后者已忽略")
@@ -656,6 +705,10 @@ def adapt_burp(data: bytes, path: Path, notes: list):
             notes.append(f"{label}: <url>={url}（元数据，权重低于报文里的 Host 头）")
         if host:
             notes.append(f"{label}: <host>={host}（元数据，权重低于报文里的 Host 头）")
+        for field in ("mimetype", "extension", "comment"):
+            value = (item.findtext(field) or "").strip()
+            if value:
+                notes.append(f"{label}: <{field}>={value!r}（元数据，不参与判定）")
 
         request_text = _burp_payload(item.find("request"), notes, f"{label} 请求")
         response_text = _burp_payload(item.find("response"), notes, f"{label} 响应")
@@ -747,6 +800,38 @@ _ADAPTERS = {
 }
 
 
+LENIENT_BODY_NOTE = "宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）"
+
+
+def explain_degraded_bodies(exchange, notes: list, source_format: str) -> None:
+    """为降级过的正文补人读说明（D2 / D3）。
+
+    * ``truncated`` + 请求是 HEAD -> RFC 9110 §9.3.2 规定响应没有正文，属正常现象，
+      把 ``body-truncated`` 警告撤掉，只留 notes。
+    * ``opaque`` + curl -> curl -v 打印的正文已由 curl 解码，头里的
+      ``Transfer-Encoding: chunked`` 原样保留才导致降级，说明清楚。
+    """
+    for transaction in exchange.transactions:
+        response = transaction.response
+        if response is None:
+            continue
+        method = None if transaction.request is None else transaction.request.method
+        if response.body_kind == hp.BODY_TRUNCATED and method == "HEAD":
+            response.warnings[:] = [
+                warning for warning in response.warnings
+                if not warning.startswith("body-truncated")
+            ]
+            notes.append(
+                f"事务 {transaction.index}：HEAD 响应没有正文符合 RFC 9110 §9.3.2，"
+                f"Content-Length 声明值原样保留，不算异常"
+            )
+        elif response.body_kind == hp.BODY_OPAQUE and source_format == "curl":
+            notes.append(
+                f"事务 {transaction.index}：curl -v 打印的正文已由 curl 解码，"
+                f"Transfer-Encoding 头原样保留（证据不动），正文按 opaque 处理"
+            )
+
+
 def load_exchange(path, *, fmt=None) -> LoadedExchange:
     """读取并适配一个输入文件，返回 :class:`LoadedExchange`。
 
@@ -776,12 +861,15 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         raw_bytes, encoding = _encode_canonical(canonical_text, notes)
 
     strict = source_format == "legacy"
+    notes.append(LENIENT_BODY_NOTE)
     try:
         exchange = hp.parse_http_bytes(
-            raw_bytes, encoding=encoding, strict_markers=strict
+            raw_bytes, encoding=encoding, strict_markers=strict, lenient_body=True
         )
     except hp.HttpParseError as exc:
         raise AdapterError(f"{file_path.name}: 规范化报文无法解析：{exc}") from exc
+
+    explain_degraded_bodies(exchange, notes, source_format)
 
     if not exchange.transactions:
         raise AdapterError(f"{file_path.name}: 规范化后没有任何事务")

@@ -366,8 +366,8 @@ class TestHarAdapter(TempDirMixin):
         self.assertEqual(loaded.exchange.request.raw_body_bytes.rstrip(), b"user=a")
         self.assertTrue(any("mimeType" in note for note in loaded.notes))
 
-    def test_body_with_marker_lines_is_escaped(self):
-        """正文里出现 2.2 标记行时加前导空格，避免文档被误切分。"""
+    def test_body_with_marker_lines_is_rejected(self):
+        """D4：正文里出现 2.2 标记行时拒绝适配（不许转义、不许丢弃）。"""
         body = "========== REQUEST ==========\r\nGET /inner HTTP/1.1\r\n"
         payload = {"log": {"entries": [{
             "request": {"method": "GET", "url": "http://a.example/x",
@@ -376,10 +376,11 @@ class TestHarAdapter(TempDirMixin):
                          "headers": [], "content": {"text": body}},
         }]}}
         path = self.write_text_file("marker_body.har", json.dumps(payload))
-        loaded = ld.load_exchange(path)
-        self.assertIsNotNone(loaded.exchange)
-        self.assertTrue(any("标记整行相同" in note for note in loaded.notes))
-        self.assertIn(" ========== REQUEST ==========", loaded.canonical_text)
+        with self.assertRaises(ld.AdapterError) as ctx:
+            ld.load_exchange(path)
+        message = str(ctx.exception)
+        self.assertIn("拒绝转义", message)
+        self.assertIn(ld.REQUEST_MARKER, message)
 
     def test_evidence_substring_of_canonical_not_source(self):
         """证据基准是 canonical_text；HAR 原文里可以找不到头行原文。"""

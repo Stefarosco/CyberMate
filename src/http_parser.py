@@ -717,6 +717,9 @@ BODY_CONFLICT = "conflict"
 BODY_INVALID_CL = "invalid-cl"
 BODY_INVALID_TE = "invalid-te"
 BODY_CLOSE_DELIMITED = "close-delimited"
+# 2.5.1 宽松正文模式（lenient_body=True）才可能出现的两种归类：
+BODY_TRUNCATED = "truncated"        # 声明长度大于实际剩余，正文取实际部分
+BODY_OPAQUE = "opaque"              # chunked 结构不可解析，按原始文本处理
 
 
 class BodyEvidence:
@@ -775,7 +778,7 @@ def _token_without_parameters(token):
     return token.split(";", 1)[0].strip().lower()
 
 
-def _parse_chunked_body(raw_bytes, base_line):
+def _parse_chunked_body(raw_bytes, base_line, *, lenient=False):
     """按 RFC 9112 §7.1 解析 chunked 正文。
 
     返回 ``(块拼接后的字节, 扩展列表, trailer HeaderMap, 末块之后的剩余字节)``。
@@ -784,6 +787,10 @@ def _parse_chunked_body(raw_bytes, base_line):
     声明的块大小一致，任何不符都抛 :class:`MalformedBody` 并给出报文内行号——
     真实世界里 chunksize 写错、少写 CRLF 正是解析器差异被利用的地方，静默容错
     等于把证据洗掉。
+
+    ``lenient=True``（2.5.1，仅适配层显式开启）放宽**一处**：块大小行接受裸
+    ``\n`` 作终止符。块数据本身仍要求 CRLF、块长度仍必须严格相符——放宽到
+    那一步就叫重写报文了。其余失败由 :func:`resolve_body` 降级成 ``opaque``。
     """
     position = 0
     line_number = base_line
@@ -792,14 +799,26 @@ def _parse_chunked_body(raw_bytes, base_line):
     trailers = HeaderMap()
 
     while True:
-        end_of_line = raw_bytes.find(b"\r\n", position)
-        if end_of_line < 0:
+        crlf_at = raw_bytes.find(b"\r\n", position)
+        lf_at = raw_bytes.find(b"\n", position)
+        if lf_at != -1 and (crlf_at == -1 or lf_at < crlf_at):
+            # 裸 LF 先到：块大小行以 LF 结尾（真实抓包里被工具改写过）
+            if not lenient:
+                raise MalformedBody(
+                    f"chunked 正文（第 {line_number} 行）：块大小行缺少 CRLF 终止符"
+                )
+            end_of_line = lf_at
+            terminator_length = 1
+        elif crlf_at != -1:
+            end_of_line = crlf_at
+            terminator_length = 2
+        else:
             raise MalformedBody(
-                f"chunked 正文（第 {line_number} 行）：块大小行缺少 CRLF 终止符"
+                f"chunked 正文（第 {line_number} 行）：块大小行缺少行终止符"
             )
         size_line = raw_bytes[position:end_of_line]
         line_number += 1
-        position = end_of_line + 2
+        position = end_of_line + terminator_length
 
         size_token, _, extension = size_line.partition(b";")
         size_token = size_token.strip()
@@ -852,7 +871,8 @@ def _parse_chunked_body(raw_bytes, base_line):
         line_number += chunk.count(b"\r\n")
 
 
-def resolve_body(headers, raw_body_bytes, *, encoding, base_line, kind):
+def resolve_body(headers, raw_body_bytes, *, encoding, base_line, kind,
+                 lenient=False):
     """按 RFC 9112 §6 的优先级判定并取出正文，返回 :class:`BodyEvidence`。
 
     判定顺序（先取证、不猜）：
@@ -916,9 +936,29 @@ def resolve_body(headers, raw_body_bytes, *, encoding, base_line, kind):
                 warnings=warnings,
             )
 
-        body_bytes, extensions, trailers, leftover = _parse_chunked_body(
-            raw_body_bytes, base_line
-        )
+        try:
+            body_bytes, extensions, trailers, leftover = _parse_chunked_body(
+                raw_body_bytes, base_line, lenient=lenient
+            )
+        except MalformedBody as exc:
+            if not lenient:
+                raise
+            # 宽松模式：chunked 结构不可解析（典型：curl -v 已解码正文但头仍留 TE）
+            # 头一个字节不动，只把正文归类改成 opaque 并留痕。
+            text, strict = _decode_body_bytes(raw_body_bytes, encoding)
+            if not strict:
+                _collect_warning(warnings, "body-decode-error: 正文无法按声明编码严格解码")
+            _collect_warning(
+                warnings,
+                f"chunked-unparsable: 按原始文本处理（{exc}）",
+            )
+            return BodyEvidence(
+                body=text,
+                body_bytes=raw_body_bytes,
+                raw_bytes=raw_body_bytes,
+                kind=BODY_OPAQUE,
+                warnings=warnings,
+            )
         text, strict = _decode_body_bytes(body_bytes, encoding)
         if not strict:
             _collect_warning(warnings, "body-decode-error: 正文无法按声明编码严格解码")
@@ -974,9 +1014,30 @@ def resolve_body(headers, raw_body_bytes, *, encoding, base_line, kind):
             )
 
         if length > len(raw_body_bytes):
-            raise MalformedBody(
-                f"Content-Length 声明 {length} 字节，实际只剩 "
-                f"{len(raw_body_bytes)} 字节（正文起始于第 {base_line} 行）；不静默截断"
+            if not lenient:
+                raise MalformedBody(
+                    f"Content-Length 声明 {length} 字节，实际只剩 "
+                    f"{len(raw_body_bytes)} 字节（正文起始于第 {base_line} 行）；"
+                    f"不静默截断"
+                )
+            # 宽松模式：常见于 HEAD 响应、curl 未落盘正文、HAR 无 content.text。
+            # 声明值原样保留（它是证据），正文取实际剩余并标记 truncated。
+            actual = len(raw_body_bytes)
+            text, strict = _decode_body_bytes(raw_body_bytes, encoding)
+            if not strict:
+                _collect_warning(warnings, "body-decode-error: 正文无法按声明编码严格解码")
+            _collect_warning(
+                warnings,
+                f"body-truncated: 声明 {length} 实际 {actual}"
+                f"（第 {base_line} 行起，声明值原样保留）",
+            )
+            return BodyEvidence(
+                body=text,
+                body_bytes=raw_body_bytes,
+                raw_bytes=raw_body_bytes,
+                kind=BODY_TRUNCATED,
+                warnings=warnings,
+                declared_length=length,
             )
 
         body_bytes = raw_body_bytes[:length]
@@ -1019,7 +1080,7 @@ class HttpMessage:
 
     def __init__(self, *, kind, start_line, start_record, header_records,
                  tail_records, leading_records, headers, encoding=DEFAULT_ENCODING,
-                 is_utf8=True, has_bom=False):
+                 is_utf8=True, has_bom=False, lenient_body=False):
         self.kind = kind                    # "request" / "response"
         self.start_line = start_line
         self.start_record = start_record
@@ -1048,6 +1109,8 @@ class HttpMessage:
         self.trailers = HeaderMap()
         self.warnings = []
         self.data = b""
+        # 2.5.1：宽松正文模式（默认关；只有适配层 load_exchange 会打开）
+        self._lenient_body = lenient_body
 
     # ------------------------------------------------------------------
     # 证据层
@@ -1090,6 +1153,7 @@ class HttpMessage:
             encoding=self.encoding,
             base_line=base_line,
             kind=self.kind,
+            lenient=self._lenient_body,
         )
         self.body = evidence.body
         self.body_bytes = evidence.body_bytes
@@ -1193,7 +1257,8 @@ class Transaction:
         return f"Transaction(index={self.index}, parts={self.parts})"
 
 
-def _build_message(kind, segment_records, *, encoding, is_utf8, has_bom):
+def _build_message(kind, segment_records, *, encoding, is_utf8, has_bom,
+                   lenient_body=False):
     """从一段行记录构造 :class:`HttpMessage`（前导空行单独保存，不丢）。"""
     leading = []
     position = 0
@@ -1239,6 +1304,7 @@ def _build_message(kind, segment_records, *, encoding, is_utf8, has_bom):
         encoding=encoding,
         is_utf8=is_utf8,
         has_bom=has_bom,
+        lenient_body=lenient_body,
     )
     message._interpret_start_line()
     message.data = records_to_text(message.line_records).encode(
@@ -1365,7 +1431,7 @@ def _document_warnings(request, response, preamble_records):
     return warnings
 
 
-def _parse_document(data, *, encoding, strict_markers):
+def _parse_document(data, *, encoding, strict_markers, lenient_body=False):
     """把一份文档的字节解析成 :class:`HttpExchange`（内部实现）。"""
     text, has_bom, bom_bytes = _decode_payload(data, encoding)
     is_utf8 = _is_utf8_decodable(data[len(bom_bytes):])
@@ -1384,7 +1450,8 @@ def _parse_document(data, *, encoding, strict_markers):
     current = None
     for kind, _, segment in segments:
         message = _build_message(
-            kind, segment, encoding=encoding, is_utf8=is_utf8, has_bom=has_bom
+            kind, segment, encoding=encoding, is_utf8=is_utf8, has_bom=has_bom,
+            lenient_body=lenient_body,
         )
         if kind == "request":
             # 每个 REQUEST 标记开一个新事务：连续两个 REQUEST 时，后一个就是新
@@ -1430,7 +1497,8 @@ def _parse_document(data, *, encoding, strict_markers):
     )
 
 
-def parse_http_bytes(data, *, encoding=DEFAULT_ENCODING, strict_markers=True):
+def parse_http_bytes(data, *, encoding=DEFAULT_ENCODING, strict_markers=True,
+                     lenient_body=False):
     """解析内存里的报文文档字节，返回 :class:`HttpExchange`。
 
     默认 ``encoding="latin-1"``：单字节双向保真，任何字节都能解析，且
@@ -1441,12 +1509,32 @@ def parse_http_bytes(data, *, encoding=DEFAULT_ENCODING, strict_markers=True):
     ``strict_markers=True``（默认）保持 2.1.1 契约：文档里必须同时出现
     ``REQUEST`` 与 ``RESPONSE`` 标记，否则抛 :class:`HttpParseError`。只做宽松
     取证分析请用 :func:`parse_http_transactions`。
+
+    ``lenient_body=False``（默认）保持 2.2 的严格定界：声明与实际不符一律抛
+    :class:`MalformedBody`。真实抓包经常"没有正文"（HEAD 响应、``curl`` 未落盘
+    正文、HAR 的 302 无 content.text），适配层因此显式传 ``lenient_body=True``，
+    降级为三种留痕形态：
+
+    * ``Content-Length`` 大于实际剩余 -> ``body_kind="truncated"``，正文取实际
+      剩余，``warnings`` 记 ``body-truncated: 声明 N 实际 M``；
+    * ``Transfer-Encoding: chunked`` 但正文不是合法块结构 ->
+      ``body_kind="opaque"``，正文按原始文本整体保留，``warnings`` 记
+      ``chunked-unparsable``；
+    * chunked 块大小行接受裸 ``\n``（块数据仍必须 CRLF、块长度仍必须相符）。
+
+    **头部一个字节都不改**：``Content-Length`` / ``Transfer-Encoding`` 是证据，
+    宽松模式只改正文归类与警告，绝不修正、绝不补写。
     """
     if isinstance(data, str):
         raise TypeError(
             "parse_http_bytes 只接受 bytes；文本请用 parse_http_transactions"
         )
-    return _parse_document(bytes(data), encoding=encoding, strict_markers=strict_markers)
+    return _parse_document(
+        bytes(data),
+        encoding=encoding,
+        strict_markers=strict_markers,
+        lenient_body=lenient_body,
+    )
 
 
 def parse_http_transactions(document, *, encoding=DEFAULT_ENCODING):
