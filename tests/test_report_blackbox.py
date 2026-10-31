@@ -2114,6 +2114,31 @@ class TestIgnoreSectionSplit(ReportCase):
             self.assertNotIn("不影响安全", text,
                              f"E8：身份类不得沿用「不影响安全」这类断言，实际 {text!r}")
 
+    def test_rule_with_split_targets_appears_in_both_sections(self):
+        """Y2：同一规则按目标分档后，两节都应出现它（ignore 侧=分析类，optional 侧=身份类）。
+
+        两节是规则级汇总、不显示 cookie 名，所以「logged_in 不得出现在可以忽略」无法在节层直验；
+        等价且更强的判据是：分档后该规则两节都要有，且两侧理由必须各自限定范围。
+        """
+        markdown = self.build(self._sample())
+        ignore_region = self._section(markdown, "可以忽略")
+        optional_region = self._section(markdown, "有空再修")
+        self.assertIn("cookie.expires-too-long", ignore_region,
+                      "Y2：分析类目标应使该规则出现在「可以忽略」")
+        self.assertIn("cookie.expires-too-long", optional_region,
+                      "Y2：身份类目标应使同一规则也出现在「有空再修」")
+
+    def test_split_rule_reason_must_be_scoped(self):
+        """E8：同一规则横跨两节时，理由必须限定适用范围，不得用绝对断言。"""
+        markdown = self.build(self._sample())
+        ignore_region = self._section(markdown, "可以忽略")
+        rows = [line for line in ignore_region.splitlines()
+                if line.strip().startswith("|") and "cookie.expires-too-long" in line]
+        self.assertTrue(rows, "前置：忽略节应有该规则行")
+        for row in rows:
+            self.assertTrue(any(token in row for token in ("这类", "统计", "分析", "该类别")),
+                            f"E8：横跨两节的规则，理由必须限定范围（如「这类/统计类」），实际 {row!r}")
+
     def test_reason_does_not_assert_no_identity_cookies(self):
         """E8：理由是"这类/这批"时必须对该规则全部目标成立，"不是登录态"属违规表述。"""
         markdown = self.build(self._sample())
