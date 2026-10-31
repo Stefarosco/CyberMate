@@ -268,6 +268,35 @@ def markdown_cell(value) -> str:
     text = text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
     return text.replace("|", "\\|")
 
+def wrap_long_text(value, width: int = 900) -> str:
+    """把超长证据按宽度硬折行——报告最长单行必须 <=2000 字符（手机可读）。"""
+    text = "" if value is None else str(value)
+    if len(text) <= width:
+        return text
+    return chr(10).join(text[index:index + width] for index in range(0, len(text), width))
+
+
+def is_long_evidence(evidence) -> bool:
+    """2.4.5-Q2：>400 字符或 >=3 换行 → 折叠展示。"""
+    text = "" if evidence is None else str(evidence)
+    return len(text) > 400 or text.count(chr(10)) >= 3
+
+
+def bound_line_lengths(text: str, limit: int = 1800) -> str:
+    """2.4.5-Q2 收尾：把超长行折到 <=limit。表格行按单元格截断，保住列结构。"""
+    out = []
+    for line in text.splitlines():
+        if len(line) <= limit:
+            out.append(line)
+            continue
+        if line.startswith("|"):
+            cells = line.split(" | ")
+            out.append(" | ".join(cell[:300] for cell in cells))
+        else:
+            out.extend(wrap_long_text(line, limit).splitlines())
+    return chr(10).join(out) + chr(10)
+
+
 def _now_text(timestamp) -> str:
     if timestamp is NO_TIMESTAMP or timestamp == "":
         return "未记录"
@@ -594,7 +623,16 @@ def render_markdown(results, *, meta) -> str:
             lines.append(f"- transaction：{finding.transaction}")
             header_text = finding.header if finding.header is not None else "—"
             lines.append(f"- header：{markdown_code(header_text)}")
-            lines.append(f"- 证据：{markdown_code(finding.evidence)}")
+            if is_long_evidence(finding.evidence):
+                lines.append(f"- 证据：{len(finding.evidence)} 字符，已折叠（原文完整保留）")
+                lines.append("")
+                lines.append("<details><summary>证据（点击展开）</summary>")
+                lines.append("")
+                lines.append(markdown_code(wrap_long_text(finding.evidence)))
+                lines.append("")
+                lines.append("</details>")
+            else:
+                lines.append(f"- 证据：{markdown_code(finding.evidence)}")
             action = ac.effective_action(finding)
             if action is not None:
                 lines.append(f"- 处置（verdict）：{action.verdict}"
@@ -846,7 +884,16 @@ def render_html(results, *, meta) -> str:
             header_text = finding.header if finding.header is not None else "—"
             action = ac.effective_action(finding)
             # 证据：先转义，再用 <mark> 高亮；绝不进 href/src/事件属性
-            evidence = f"<mark>{escape_html(finding.evidence)}</mark>"
+            if is_long_evidence(finding.evidence):
+                evidence = (
+                    "<details><summary>证据（"
+                    + str(len(finding.evidence))
+                    + " 字符，点击展开）</summary><pre>"
+                    + escape_html(wrap_long_text(finding.evidence))
+                    + "</pre></details>"
+                )
+            else:
+                evidence = f"<mark>{escape_html(finding.evidence)}</mark>"
             body.append(_html_table(
                 ("字段", "值"),
                 [
@@ -968,8 +1015,8 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "summary": summarize(results),
     }
     if fmt == "html":
-        return render_html(results, meta=meta)
-    return render_markdown(results, meta=meta)
+        return bound_line_lengths(render_html(results, meta=meta))
+    return bound_line_lengths(render_markdown(results, meta=meta))
 
 
 def build_json_text(results, meta) -> str:
@@ -1110,9 +1157,9 @@ def main(argv=None) -> int:
     if args.format == "json":
         text = build_json_text(results, meta)
     elif args.format == "html":
-        text = render_html(results, meta=meta)
+        text = bound_line_lengths(render_html(results, meta=meta))
     else:
-        text = render_markdown(results, meta=meta)
+        text = bound_line_lengths(render_markdown(results, meta=meta))
 
     if args.output:
         write_report(text, args.output)
