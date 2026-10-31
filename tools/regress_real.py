@@ -57,7 +57,7 @@ def _import_stack():
 # --------------------------------------------------------------------------
 # 单文件回归
 # --------------------------------------------------------------------------
-def run_one(path, analyzer, loader):
+def run_one(path, analyzer, loader, https_mode="auto"):
     """跑一份样本，返回结构化结果（永不抛异常）。"""
     name = os.path.basename(path)
     result = {
@@ -75,6 +75,8 @@ def run_one(path, analyzer, loader):
         "rules_hit": [],
         "body_paths": [],
         "untraced_degradations": [],
+        "scheme": None,
+        "https_hint": None,
     }
     try:
         loaded = loader.load_exchange(path)
@@ -91,13 +93,23 @@ def run_one(path, analyzer, loader):
         return result
 
     result["source_format"] = getattr(loaded, "source_format", None)
+    # 2.5.2-D9：适配器把 scheme 传出来了，回归也必须透传，否则 missing-hsts 永远测不到
+    scheme = getattr(loaded, "scheme", None)
+    result["scheme"] = scheme
+    if https_mode == "yes":
+        hint = True
+    elif https_mode == "no":
+        hint = False
+    else:
+        hint = True if scheme == "https" else False if scheme == "http" else None
+    result["https_hint"] = hint
     result["notes"] = list(getattr(loaded, "notes", []) or [])
     exchange = getattr(loaded, "exchange", None)
     canonical = getattr(loaded, "canonical_text", "") or ""
     result["transactions"] = len(getattr(exchange, "transactions", []) or [])
 
     try:
-        report = analyzer.analyze(exchange)
+        report = analyzer.analyze(exchange, https_hint=hint)
     except Exception as exc:                              # noqa: BLE001
         result["error"] = f"{type(exc).__name__}: {exc}"
         result["error_kind"] = "analyze"
@@ -145,7 +157,7 @@ def _cell(value):
 
 
 def render_table(results, color=True):
-    head = ("文件", "格式", "事务", "finding", "high", "med", "low", "info",
+    head = ("文件", "格式", "scheme", "事务", "finding", "high", "med", "low", "info",
             "notes", "正文降级", "异常")
     widths = [max(len(head[0]), *(len(r["file"]) for r in results)) if results else len(head[0])]
     rows = []
@@ -159,7 +171,8 @@ def render_table(results, color=True):
         elif r.get("untraced_degradations"):
             anomaly = "降级未留痕：" + "；".join(r["untraced_degradations"])
         rows.append([
-            r["file"], _cell(r["source_format"]), _cell(r["transactions"]),
+            r["file"], _cell(r["source_format"]), _cell(r.get("scheme")),
+            _cell(r["transactions"]),
             _cell(r["findings"]), str(sev.get("high", 0)), str(sev.get("medium", 0)),
             str(sev.get("low", 0)), str(sev.get("info", 0)),
             str(len(r["notes"])), summarize_body_paths(r), anomaly or "ok",
@@ -191,8 +204,8 @@ def render_table(results, color=True):
 
 def render_markdown(results):
     lines = [
-        "| 文件 | 格式 | 事务 | finding | high | medium | low | info | notes | 正文降级 | 异常 |",
-        "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| 文件 | 格式 | scheme | 事务 | finding | high | medium | low | info | notes | 正文降级 | 异常 |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---|",
     ]
     for r in results:
         sev = r["severity"]
@@ -203,7 +216,8 @@ def render_markdown(results):
         else:
             anomaly = "ok"
         lines.append(
-            f"| `{r['file']}` | {_cell(r['source_format'])} | {_cell(r['transactions'])} "
+            f"| `{r['file']}` | {_cell(r['source_format'])} | {_cell(r.get('scheme'))} "
+            f"| {_cell(r['transactions'])} "
             f"| {_cell(r['findings'])} | {sev.get('high', 0)} | {sev.get('medium', 0)} "
             f"| {sev.get('low', 0)} | {sev.get('info', 0)} | {len(r['notes'])} "
             f"| {summarize_body_paths(r)} | {anomaly} |"
@@ -262,6 +276,8 @@ def main(argv=None):
     parser.add_argument("--only", default=None, help="只跑文件名包含该子串的样本")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--md", default=None, help="把 markdown 表写入该文件")
+    parser.add_argument("--https-hint", choices=("auto", "yes", "no"), default="auto",
+                        help="透传给 analyze()：auto 用 LoadedExchange.scheme（默认）")
     parser.add_argument("--no-color", action="store_true", help="禁用 ANSI 颜色")
     parser.add_argument("--verbose", action="store_true", help="每份样本打印 notes 与命中规则")
     args = parser.parse_args(argv)
@@ -281,7 +297,7 @@ def main(argv=None):
         print("[环境错误] 目录里没有样本文件", file=sys.stderr)
         return 2
 
-    results = [run_one(p, analyzer, loader) for p in files]
+    results = [run_one(p, analyzer, loader, args.https_hint) for p in files]
     summary = summarize(results)
 
     if args.json:

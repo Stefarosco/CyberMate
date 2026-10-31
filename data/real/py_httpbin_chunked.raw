@@ -1,0 +1,26 @@
+GET /stream/3 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-3BOT-sample/1.0
+Accept: application/json
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-type: application/json
+x-content-type-options: nosniff
+date: Sat, 31 Oct 2026 14:05:47 GMT
+connection: close
+transfer-encoding: chunked
+
+1a8
+{"id":0,"args":{},"headers":{"Accept":"application/json","Accept-Encoding":"identity","Host":"httpbin.org","User-Agent":"CyberMate-3BOT-sample/1.0"},"origin":"18.177.149.61","url":"https://httpbin.org/stream/3"}
+{"id":1,"args":{},"headers":{"Accept":"application/json","Accept-Encoding":"identity","Host":"httpbin.org","User-Agent":"CyberMate-3BOT-sample/1.0"},"origin":"18.177.149.61","url":"https://httpbin.org/stream/3"}
+
+d4
+{"id":2,"args":{},"headers":{"Accept":"application/json","Accept-Encoding":"identity","Host":"httpbin.org","User-Agent":"CyberMate-3BOT-sample/1.0"},"origin":"18.177.149.61","url":"https://httpbin.org/stream/3"}
+
+0
+
