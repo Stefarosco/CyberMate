@@ -953,18 +953,6 @@ def explain_degraded_bodies(exchange, notes: list, source_format: str) -> None:
         response = transaction.response
         if response is None:
             continue
-        # G3：压缩正文不解压（证据不动），但必须交代清楚
-        encoding_header = ""
-        for name, value in response.headers.pairs:
-            if name.lower() == "content-encoding":
-                encoding_header = value.strip().lower()
-        if encoding_header and any(
-            token in encoding_header for token in ("gzip", "deflate", "br", "zstd")
-        ):
-            notes.append(
-                f"事务 {transaction.index}：正文为 {encoding_header} 压缩，未解压"
-                f"（证据保持原样，正文类判据不适用）"
-            )
         # G1 收口：curl 元信息剔除后没有正文 → 按无正文处理，不产降级警告
         if (source_format == "curl"
                 and response.body_kind in (hp.BODY_TRUNCATED, hp.BODY_OPAQUE)
@@ -979,6 +967,18 @@ def explain_degraded_bodies(exchange, notes: list, source_format: str) -> None:
             notes.append(
                 f"事务 {transaction.index}：剔除 curl 元信息后没有正文，按无正文处理"
                 f"（不产生降级警告）"
+            )
+        # G3：压缩正文不解压（证据不动），但必须交代清楚
+        encoding_header = ""
+        for name, value in response.headers.pairs:
+            if name.lower() == "content-encoding":
+                encoding_header = value.strip().lower()
+        if encoding_header and any(
+            token in encoding_header for token in ("gzip", "deflate", "br", "zstd")
+        ):
+            notes.append(
+                f"事务 {transaction.index}：正文为 {encoding_header} 压缩，未解压"
+                f"（证据保持原样，正文类判据不适用）"
             )
         # G2：解析层为让标记独立成行补的换行不算"未覆盖字节"
         if response.leftover_bytes in (b"\r\n", b"\n", b"\r"):
