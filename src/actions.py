@@ -215,15 +215,17 @@ ACTIONS = {
     ),
     "header.csp-missing": Action(
         verdict="should-fix", who="后端",
-        how=("响应头加 `Content-Security-Policy: default-src 'self'; "
-             "script-src 'self'; object-src 'none'`，再按实际外链来源逐项放开"),
+        how=("第一步：把策略以 Content-Security-Policy-Report-Only 上线，"
+             "观察 1–2 周零违规；第二步：再切成强制 Content-Security-Policy。"
+             "注意 default-src 'self' 这类模板只适合无内联资源的站，"
+             "存量站需按实际来源逐项放开"),
         verify="curl -sI https://<域名>/ | grep -i '^content-security-policy'",
         impact="没有任何来源限制，一旦页面存在注入点，脚本可直接从任意外部域加载执行。",
     ),
     "header.csp-wildcard-allowlist": Action(
         verdict="should-fix", who="后端",
-        how=("把 CSP 里的裸 `*` / https://* / https: 换成具体主机名，或改用 nonce/hash；"
-             "不要用 https: 之类方案来源替代（它等于放行任意 HTTPS 主机）"),
+        how=("命中的是 `*` / https://* / http://* / https: 这类「任意主机」来源。"
+             "唯一收敛方向：换成具体主机名列表，或对脚本改用 nonce/hash"),
         verify=("curl -sI https://<域名>/ | grep -i '^content-security-policy' "
                 "| grep -E '(default-src|script-src|object-src)[^;]*\*'"),
         impact="`*` 允许任意来源，白名单形同虚设，XSS 的外部载入通道仍然是通的。",
@@ -238,8 +240,8 @@ ACTIONS = {
     ),
     "header.missing-permissions-policy": Action(
         verdict="optional", who="后端",
-        how=("响应头加 Permissions-Policy: camera=(), microphone=(), geolocation=()，"
-             "按业务需要再逐项放开"),
+        how=("响应头加 Permissions-Policy: camera=(self), microphone=(self), "
+             "geolocation=(self)，只允许本站使用，再按业务需要逐项放开"),
         verify="curl -sI https://<域名>/ | grep -i '^permissions-policy'",
         impact="页面及嵌入的 iframe 默认可申请摄像头、麦克风、定位等敏感能力。",
     ),

@@ -1220,29 +1220,33 @@ def _rule_csp(ctx):
     if not raw_pairs:
         return                      # 不适用，不进 skipped
     ctx.checked("header.weak-csp")
-    value = "; ".join(item[1].strip() for item in raw_pairs)
-    raw_name = raw_pairs[0][0]
-    line = ctx.line_of(raw_name, raw_pairs[0][1])
-
     severe_hits = []
     mild_hits = []
-    for directive in value.split(";"):
-        tokens = directive.split()
-        if not tokens:
-            continue
-        directive_name = tokens[0].lower()
-        for token in tokens[1:]:
-            bare = token.strip().strip("'\"")
-            if bare not in WEAK_CSP_KEYWORDS:
+    raw_name = raw_pairs[0][0]
+    line = ctx.line_of(raw_pairs[0][0], raw_pairs[0][1])
+    hit_line = None
+    # H4：逐个值评估（并集），evidence 取**真正命中**的那一行
+    for pair_name, pair_value in raw_pairs:
+        for directive in pair_value.split(";"):
+            tokens = directive.split()
+            if not tokens:
                 continue
-            mark = f"{directive_name}:{bare}"
-            if directive_name in HIGH_RISK_CSP_DIRECTIVES:
-                severe_hits.append(mark)
-            else:
-                mild_hits.append(mark)
+            directive_name = tokens[0].lower()
+            for token in tokens[1:]:
+                bare = token.strip().strip("'\"")
+                if bare not in WEAK_CSP_KEYWORDS:
+                    continue
+                mark = f"{directive_name}:{bare}"
+                if directive_name in HIGH_RISK_CSP_DIRECTIVES:
+                    severe_hits.append(mark)
+                else:
+                    mild_hits.append(mark)
+                if hit_line is None:
+                    hit_line = ctx.line_of(pair_name, pair_value)
 
     if not severe_hits and not mild_hits:
         return
+    line = hit_line or line
     hits = severe_hits + mild_hits
     severity = "medium" if severe_hits else "info"
     ctx.emit(

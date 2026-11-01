@@ -1060,6 +1060,8 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "include_coverage": include_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
+        # H5（2.6.2）：显式给出失败输入数——"整份输入作废"必须能被机器读到
+        "failed": sum(1 for item in results if not item.ok),
     }
     if fmt == "html":
         return bound_line_lengths(render_html(results, meta=meta))
@@ -1201,6 +1203,8 @@ def main(argv=None) -> int:
         "include_coverage": not args.no_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
+        # H5（2.6.2）：显式给出失败输入数——"整份输入作废"必须能被机器读到
+        "failed": sum(1 for item in results if not item.ok),
     }
     if args.format == "json":
         text = build_json_text(results, meta)
