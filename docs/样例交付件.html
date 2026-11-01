@@ -16,10 +16,12 @@ table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .92
 th, td { border: 1px solid #8886; padding: .35rem .5rem; text-align: left; vertical-align: top; }
 th { background: #8881; white-space: nowrap; }   /* 表头别被挤成竖排（"问/题"）*/
 td:first-child { white-space: nowrap; }            /* 序号列 */
+td:nth-child(2) code { white-space: nowrap; }      /* 规则 ID 不许断开：客户要按它去搜/去核对 */
 code, mark { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
-code { background: #8882; padding: 0 .2rem; border-radius: 3px; word-break: break-all; }
+code { background: #8882; padding: 0 .2rem; border-radius: 3px;
+       overflow-wrap: break-word; word-break: normal; }   /* 不许 break-all：会把 `cookie.missing-secure` 和 URL 逐字拆断，客户复制命令直接跑错 */
 mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
-       white-space: pre-wrap; word-break: break-all; }
+       white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
 .meta { color: #888; font-size: .9rem; }
 .sev-high { color: #b3261e; font-weight: 600; }
 .sev-medium { color: #a15c00; font-weight: 600; }
@@ -30,16 +32,21 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 </head>
 <body>
 <h1>示例客户 —— 响应头配置体检报告</h1>
-<p class="meta">生成时间：2026-11-01T10:48:53Z ｜ 工具版本：unknown ｜ https_hint：auto ｜ 输入：3 项（成功 3 / 失败 0）</p>
+<p class="meta">生成时间：2026-11-01T11:02:31Z ｜ 工具版本：unknown ｜ https_hint：auto ｜ 输入：3 项（成功 3 / 失败 0）</p>
 <h2>结论</h2>
 <p>3 份报文共 35 条信号：2 条要立刻处理、17 条尽快修、14 条有空再修或可选加固、2 条可忽略。四项相加等于总数；下面按影响排序列出该动手的部分。</p>
-<h2>现在就要动手</h2>
+<h2>现在就要动手（19 条）</h2>
 <p>排序口径：按实际后果排（must-fix 先于 should-fix，同级按责任方），不按 severity 字母序，也不按命中数。标记「配置矛盾（功能问题）」的条目属于配置自相矛盾、后果是功能失效。</p>
 <table><thead><tr><th>#</th><th>问题</th><th>谁改</th><th>改什么</th><th>怎么验证</th><th>不改会怎样</th><th>命中</th></tr></thead><tbody><tr><td>1</td><td><code>cookie.missing-secure</code></td><td>后端</td><td>第一步：先把站点切到 HTTPS 并下发 HSTS——否则这条改不了：Strict Secure Cookies 下，非安全源上带 Secure 的 Cookie 会被浏览器拒绝，照做会直接丢登录态；第二步：切到 HTTPS 之后再加 Secure 属性，例如 Set-Cookie: sid=...; Secure; HttpOnly; SameSite=Lax</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -i secure</code></td><td>Cookie 会在明文链路上被发送，同网段任何人都能直接读走登录态。</td><td>2</td></tr><tr><td>2</td><td><code>cookie.missing-httponly</code></td><td>后端</td><td>在 Set-Cookie 里补 HttpOnly 属性，例如 `Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax`</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -i httponly</code></td><td>脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。</td><td>3</td></tr><tr><td>3</td><td><code>cookie.missing-samesite</code></td><td>后端</td><td>在 Set-Cookie 里补 `SameSite=Lax`（需要跨站携带时用 `SameSite=None; Secure`）</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -i samesite</code></td><td>别的站点发起请求时浏览器会自动带上这枚 Cookie，可被用于跨站请求伪造。</td><td>2</td></tr><tr><td>4</td><td><code>header.cache-on-sensitive</code></td><td>后端</td><td>对含会话或敏感字段的响应加 `Cache-Control: no-store`（可配 `Pragma: no-cache`）</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i cache-control</code></td><td>中间的共享缓存或下一个用户可能拿到这份内容，造成越权读取。</td><td>1</td></tr><tr><td>5</td><td><code>header.csp-missing</code></td><td>后端</td><td>第一步：把策略先以 Content-Security-Policy-Report-Only 上线，观察并收集违规，直到每条违规都能说出它来自哪个第三方脚本或哪段内联代码（不需要清零，需要能解释来源）；第二步：按「只有 Report-Only」那条的样子做——把现有 RO 的策略串复制成强制版，先在一个页面上启用（单页灰度），确认无白屏再扩大；第三步：单页稳定后再全量切换，并保留 Report-Only 继续收集新违规。注意：此时报告会把本项降为「有空再修」（csp-report-only-only）——这是迁移中的正常状态，不是问题已解决</td><td><code>curl -s
 I https://&lt;域名&gt;/ | grep -i &#x27;^content-security-policy&#x27;</code></td><td>没有任何来源限制，一旦页面存在注入点，脚本可直接从任意外部域加载执行。</td><td>1</td></tr><tr><td>6</td><td><code>header.csp-wildcard-allowlist</code></td><td>后端</td><td>命中的是 `*` / https://* / http://* / https: 这类「任意主机」来源。唯一收敛方向：换成具体主机名列表，或对脚本改用 nonce/hash</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^content-security-policy&#x27; | grep -E &#x27;(default-src|script-src|object-src)[^;]*\*&#x27;</code></td><td>`*` 允许任意来源，白名单形同虚设，XSS 的外部载入通道仍然是通的。</td><td>1</td></tr><tr><td>7</td><td><code>header.missing-coep</code></td><td>后端</td><td>注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载（图片/脚本/iframe 会缺）。做法：① 盘点页面上的第三方资源并逐一给它们声明 CORP 或 CORS 头；② 给本页面加 Cross-Origin-Embedder-Policy: require-corp，过渡期可用 credentialless 或先灰度一个页面；③ 观察异常后再扩大。两个注意事项：COEP 要与 COOP 成对配置（只加一个不会进入跨源隔离）；credentialless 在 Safari 上不支持，稳妥起见别把它当唯一方案；被嵌入的 iframe 目标自身仍需 CORP，否则照样加载失败</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -iE &#x27;^cross-origin-(embedder|opener)-policy&#x27;；同时用浏览器控制台看有无 CORP/CORS 报错</code></td><td>无法声明只加载明确授权的跨域资源，也就用不上依赖隔离的强特性（如 SharedArrayBuffer）。</td><td>3</td></tr><tr><td>8</td><td><code>header.missing-coop</code></td><td>后端</td><td>响应头加 Cross-Origin-Opener-Policy: same-origin；需要被别的站点开窗调用的页面（OAuth 回调、嵌入式登录）改用 same-origin-allow-popups，并说明：OAuth / 支付回调这类 openers 场景（页面被第三方开窗/弹窗被调用）需要与对端确认用 postMessage 传值；同一站点下的多个子域（如 a.example.com / b.example.com）要逐个单独评估，不能一把改成 same-origin。不要退回到 unsafe-none：它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护（与不设这个头等价）。边界情况：如果你的页面确实被别人跨域开窗、且依赖 window.opener 回传结果，这一项在当前架构下没有既安全又可用的取值（same-origin 与 same-origin-allow-popups 都会切断回传）——此时正确的做法是拆分独立子域或改用 postMessage 传值，而不是退回 unsafe-none</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^cross-origin-opener-policy&#x27;</code></td><td>同源打开的窗口之间仍共享浏览上下文，window.opener 可被
 用来做跨站脚本注入。</td><td>2</td></tr><tr><td>9</td><td><code>header.missing-frame-options</code></td><td>后端</td><td>响应加 `X-Frame-Options: DENY`（或 CSP `frame-ancestors &#x27;none&#x27;`）</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -iE &#x27;x-frame-options|frame-ancestors&#x27;</code></td><td>任何站点都能把这页嵌进 iframe，诱导已登录用户点击（点击劫持）。</td><td>1</td></tr><tr><td>10</td><td><code>header.missing-nosniff</code></td><td>后端</td><td>响应加 `X-Content-Type-Options: nosniff`</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i x-content-type-options</code></td><td>浏览器可能把上传的文本文件当脚本执行，上传功能等于半个 XSS 入口。</td><td>1</td></tr></tbody></table>
-<h2>可以忽略</h2>
-<p>共 16 条，属于加固建议或统计类 cookie 的正常配置，不影响可用性；明细见下方各输入小节。其中 0 条来自分析类 cookie（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。</p>
+<p>（本表只列前 10 条；其余 9 条按规则见下方各输入小节与 --json）</p>
+<h2>可以忽略（2 条）</h2>
+<p>共 2 条，属于加固建议或统计类 cookie 的正常配置，不影响可用性；明细见下方各输入小节。其中 0 条来自分析类 cookie（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。</p>
+<h2>有空再修（9 条）</h2>
+<p>共 9 条，按规则分行说明为什么改了更好但非必须；明细见下方各输入小节。</p>
+<h2>可选加固（5 条）</h2>
+<p>这一组按「是否需要独立的整改排期」划分：通常是加固建议，不构成立即被攻破的路径；明细见下方各输入小节。</p>
 <h2>摘要</h2>
 <table><thead><tr><th>指标</th><th>值</th></tr></thead><tbody><tr><td>输入文件数</td><td>3</td></tr><tr><td>成功 / 失败</td><td>3 / 0</td></tr><tr><td>信号总数</td><td>35</td></tr><tr><td>severity：high</td><td>0</td></tr><tr><td>severity：medium</td><td>5</td></tr><tr><td>severity：low</td><td>17</td></tr><tr><td>severity：info</td><td>13</td></tr><tr><td>category：cookie</td><td>17</td></tr><tr><td>category：response-header</td><td>18</td></tr><tr><td>category：request</td><td>0</td></tr><tr><td>格式：har</td><td>0</td></tr><tr><td>格式：curl</td><td>0</td></tr><tr><td>格式：burp</td><td>0</td></tr><tr><td>格式：raw</td><td>3</td></tr><tr><td>格式：legacy</td><td>0</td></tr><tr><td>severity 口径</td><td>high = 已可被利用；medium = 配置错误或需人工确认；low = 加固建议；info = 提示</td></tr></tbody></table>
 <h2>聚合视图</h2>

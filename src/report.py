@@ -648,6 +648,31 @@ def _rule_mixed_suffix(counts) -> str:
     return f"（该规则共 {sum(counts.values())} 条：{parts}）"
 
 
+def section_split(results) -> dict:
+    """四节的**唯一**划分口径（Markdown 与 HTML 共用）。
+
+    3BOT：HTML 原来把 `optional`（52 条）和 `ignore`（17 条）合成一个「可以忽略 69 条」，
+    等于**劝客户少改 52 条**——Markdown 侧 2.4.8 早就拆开了，HTML 从未同步。
+    两份输出各自内部自洽（相加都等于总数），**只有把它们对齐才会露馅**。
+    """
+    gathered = [finding for item in results if item.ok for finding in item.findings]
+    hardening_rules = {finding.rule_id for finding in gathered
+                       if ac.is_optional_hardening(finding)}
+    split = {"actionable": [], "ignore": [], "optional_fine": [], "hardening": []}
+    for finding in gathered:
+        action = ac.effective_action(finding)
+        verdict = action.verdict if action is not None else "optional"
+        if finding.rule_id in hardening_rules:
+            split["hardening"].append(finding)
+        elif verdict in ("must-fix", "should-fix"):
+            split["actionable"].append(finding)
+        elif verdict == "ignore":
+            split["ignore"].append(finding)
+        else:
+            split["optional_fine"].append(finding)
+    return split
+
+
 def render_markdown(results, *, meta) -> str:
     lines = [f"# {meta['title']}", ""]
     lines.append(f"- 生成时间：{meta['time']}")
@@ -1115,10 +1140,12 @@ table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .92
 th, td { border: 1px solid #8886; padding: .35rem .5rem; text-align: left; vertical-align: top; }
 th { background: #8881; white-space: nowrap; }   /* 表头别被挤成竖排（"问/题"）*/
 td:first-child { white-space: nowrap; }            /* 序号列 */
+td:nth-child(2) code { white-space: nowrap; }      /* 规则 ID 不许断开：客户要按它去搜/去核对 */
 code, mark { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
-code { background: #8882; padding: 0 .2rem; border-radius: 3px; word-break: break-all; }
+code { background: #8882; padding: 0 .2rem; border-radius: 3px;
+       overflow-wrap: break-word; word-break: normal; }   /* 不许 break-all：会把 `cookie.missing-secure` 和 URL 逐字拆断，客户复制命令直接跑错 */
 mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
-       white-space: pre-wrap; word-break: break-all; }
+       white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
 .meta { color: #888; font-size: .9rem; }
 .sev-high { color: #b3261e; font-weight: 600; }
 .sev-medium { color: #a15c00; font-weight: 600; }
@@ -1165,7 +1192,10 @@ def render_html(results, *, meta) -> str:
 
     blocks = decision_blocks(results, meta)
     body = ["<h2>结论</h2>", f"<p>{escape_html(blocks['headline'])}</p>"]
-    body.append("<h2>现在就要动手</h2>")
+    split = section_split(results)
+    # 节头必须给**该节总数**（121），表格只列前 10 条——两者不是同一个数，
+    # 混用会让"节头 10 条"和 Markdown 的"121 条"对不上（3BOT 的跨源等式就是抓这个）。
+    body.append(f"<h2>现在就要动手（{len(split['actionable'])} 条）</h2>")
     if not blocks["top"]:
         body.append("<p>（没有必须立刻处理的项）</p>")
     else:
@@ -1184,16 +1214,29 @@ def render_html(results, *, meta) -> str:
                 for index, entry in enumerate(blocks["top"], start=1)
             ],
         ))
-    body.append("<h2>可以忽略</h2>")
-    if not blocks["ignorable"]:
-        body.append("<p>（没有可忽略项）</p>")
-    else:
+        if len(split["actionable"]) > len(blocks["top"]):
+            body.append(
+                f"<p>（本表只列前 {len(blocks['top'])} 条；其余 "
+                f"{len(split['actionable']) - len(blocks['top'])} 条按规则见下方各输入小节与 --json）</p>"
+            )
+    body.append(f"<h2>可以忽略（{len(split['ignore'])} 条）</h2>")
+    if split["ignore"]:
         body.append(
-            f"<p>共 {len(blocks['ignorable'])} 条，属于加固建议或统计类 cookie 的正常配置，"
+            f"<p>共 {len(split['ignore'])} 条，属于加固建议或统计类 cookie 的正常配置，"
             f"不影响可用性；明细见下方各输入小节。其中 "
             f"{blocks['suppressed_analytics']} 条来自分析类 cookie"
             f"（_ga / _gid / _fbp / _hjid / _clck）的过期时间，不计入风险。</p>"
         )
+    else:
+        body.append("<p>（没有这一类）</p>")
+    body.append(f"<h2>有空再修（{len(split['optional_fine'])} 条）</h2>")
+    body.append("<p>（没有这一类）</p>" if not split["optional_fine"] else
+                "<p>共 %d 条，按规则分行说明为什么改了更好但非必须；明细见下方各输入小节。</p>"
+                % len(split["optional_fine"]))
+    body.append(f"<h2>可选加固（{len(split['hardening'])} 条）</h2>")
+    body.append("<p>（没有这一类）</p>" if not split["hardening"] else
+                "<p>这一组按「是否需要独立的整改排期」划分：通常是加固建议，"
+                "不构成立即被攻破的路径；明细见下方各输入小节。</p>")
 
     body.append("<h2>摘要</h2>")
     rows = [
