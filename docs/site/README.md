@@ -48,3 +48,17 @@ docs/site/
 - 不要在页面上写"保证发现所有问题""100% 覆盖"之类的词——工具本身明确不做这种承诺
 - 不要把未遮罩的真实报告放上去（会带出 Cookie 原文）
 - 不要把客户的报告（哪怕遮了罩）放到公开仓库
+
+## 已发布
+
+```
+https://stefarosco.github.io/cybermate-site/
+```
+
+- 仓库：`Stefarosco/cybermate-site`（Public，GitHub Pages，branch `main` / root）
+- 更新方式：改完 `docs/site/index.html` 后，复制到那个仓库再 push 即可
+  ```bash
+  cp docs/site/index.html /path/to/cybermate-site/index.html
+  cd /path/to/cybermate-site && git add -A && git commit -m "update" && git push
+  ```
+- 页面上写死的数字：**33 条规则 / 1736 条测试 / 91 份语料 / 样例 26 页**——规则或语料一变要同时改页面

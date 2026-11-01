@@ -68,6 +68,8 @@ Report    findings / skipped / counters / coverage / message_warnings
 - **coverage 四态**：`hit` 跑了且命中 / `clean` 跑了且干净 / `not-applicable` 规则不适用 / `skipped` 适用但条件不足
 - **message_warnings**：正文截断、chunked 不可解、头冲突等取证完整性问题，逐条传播到报告层
 
+**服务说明页（已发布）**：https://stefarosco.github.io/cybermate-site/
+
 ## 当前状态
 
 **3.0 结项**（封存点 = `tag v3.0`，见 `docs/3.0-结项.md` 开头「封存点」一节）：
