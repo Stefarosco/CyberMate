@@ -215,13 +215,13 @@ ACTIONS = {
     ),
     "header.csp-missing": Action(
         verdict="should-fix", who="后端",
-        how=("第一步：盘点页面的内联脚本与外链来源，把策略先以 "
-             "Content-Security-Policy-Report-Only 上线，看违规报告再修策略"
-             "（存量站不要预设能观察不到违规）；第二步：先在一个页面或一个路径上切成"
-             "强制 Content-Security-Policy 灰度，确认无白屏再扩大；"
-             "第三步：全量切换（全站启用强制版），并保留 Report-Only 继续收集新违规。"
-             "中间态只剩 Report-Only 时，本项会降档为「有空再修」——"
-             "这是正常的迁移中状态，不是问题已解决"),
+        how=("第一步：把策略先以 Content-Security-Policy-Report-Only 上线，观察并收集违规，"
+             "直到每条违规都能说出它来自哪个第三方脚本或哪段内联代码"
+             "（不需要清零，需要能解释来源）；第二步：按清单逐项修正后，"
+             "先在单个页面或路径切成强制 Content-Security-Policy；"
+             "第三步：单页稳定后再全量切换，并保留 Report-Only 继续收集新违规。"
+             "切到 Report-Only 后本项会变成「有空再修」（csp-report-only-only），"
+             "这是迁移中的正常状态，不是问题已解决"),
         verify="curl -sI https://<域名>/ | grep -i '^content-security-policy'",
         impact="没有任何来源限制，一旦页面存在注入点，脚本可直接从任意外部域加载执行。",
     ),
@@ -235,10 +235,10 @@ ACTIONS = {
     ),
     "header.csp-report-only-only": Action(
         verdict="optional", who="后端",
-        how=("第一步：把现有 Content-Security-Policy-Report-Only 的策略串原样复制成"
-             "强制版 Content-Security-Policy；第二步：先在一个页面或路径上启用灰度，"
-             "用浏览器控制台与违规报告确认无资源被拦；"
-             "第三步：全量切换（全站启用强制版），并保留 Report-Only 继续收集新违规"),
+        how=("第一步：现有 Report-Only 继续观察并收集违规，把每条违规对上来源"
+             "（哪个第三方脚本或哪段内联代码）；第二步：把这份策略串原样复制成强制版 "
+             "Content-Security-Policy，先在单个页面或路径灰度；"
+             "第三步：单页稳定后再全量切换，并保留 Report-Only 继续收集新违规"),
         verify=("curl -sI https://<域名>/ | grep -iE "
                 "'^content-security-policy(-report-only)?'"),
         impact="只有观察模式时违规只被记录、不被拦截，攻击载荷仍然照常执行。",

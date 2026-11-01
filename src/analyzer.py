@@ -1338,10 +1338,8 @@ def _rule_csp(ctx):
     line = ctx.line_of(raw_pairs[0][0], raw_pairs[0][1])
     hit_line = None
     # H4：逐个值评估（并集），evidence 取**真正命中**的那一行
-    only_report_only = True
+    hit_from_report = True
     for pair_name, pair_value, from_report_only in raw_pairs:
-        if not from_report_only:
-            only_report_only = False
         for directive in pair_value.split(";"):
             tokens = directive.split()
             if not tokens:
@@ -1358,19 +1356,22 @@ def _rule_csp(ctx):
                     mild_hits.append(mark)
                 if hit_line is None:
                     hit_line = ctx.line_of(pair_name, pair_value)
+                if not from_report_only:
+                    hit_from_report = False
 
     if not severe_hits and not mild_hits:
         return
     line = hit_line or line
     hits = severe_hits + mild_hits
     # Report-Only 里的弱来源只影响将来，不拦截当前页面 → 一律 info
-    severity = "info" if (only_report_only or not severe_hits) else "medium"
+    severity = "info" if (hit_from_report or not severe_hits) else "medium"
     ctx.emit(
         "header.weak-csp", evidence=line, where="response", header=raw_name,
         severity=severity,
         rationale=(
             "CSP 含弱来源：" + "、".join(hits)
-            + ("（高风险指令命中）" if severe_hits else "（仅非脚本类指令命中，影响较低）")
+            + ("（仅在 Report-Only 中出现，尚未强制生效，属将来风险）" if hit_from_report
+               else ("（高风险指令命中）" if severe_hits else "（仅非脚本类指令命中，影响较低）"))
             + "。只按指令名与来源标记匹配，未做完整 CSP 语法解析。"
         ),
     )
