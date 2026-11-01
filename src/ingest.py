@@ -803,6 +803,20 @@ def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
             payload["reconciled_input"] = None
             payload["summary"] = summary
             return payload
+        # 4 BOT：回环别名归一化会让 verified 的含义从"同一份输入我们也报了"
+        # 漂成"我们猜它是同一服务"。靠别名才对上的单独计数并写进 note——
+        # 不阻止匹配，但要求读者知道这个 true 是怎么来的。
+        aliased = [e for e in entries
+                   if e.get("verified_in_input")
+                   and host_from_uri(e.get("uri")).startswith("loopback")]
+        summary["alias_normalized_matches"] = len(aliased)
+        if aliased:
+            payload["note"] = (
+                f"其中 {len(aliased)} 条靠回环别名（127.0.0.1 / localhost / "
+                "host.docker.internal）才与输入对上：它们的 verified=true 意思是"
+                "「同一端口上的回环服务也报了同一规则」，不等于我们核过对方那台真实服务器。"
+                "端口不同不会合并。"
+            )
         payload["reconciled_input"] = "（按全部输入对账）"
     payload["sections"] = {
         "both": {"unit": "third-party-entry",
