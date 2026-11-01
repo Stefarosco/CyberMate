@@ -218,5 +218,20 @@ class TestSummaryAndGroups(unittest.TestCase):
         self.assertEqual(total, len(findings))
 
 
+class TestOptionalHardeningGuard(unittest.TestCase):
+    """B1 的红线：常量表里一旦混进 must-fix，就等于把它藏起来。"""
+
+    def test_optional_rules_never_hide_must_fix(self):
+        for rule_id in ac.OPTIONAL_HARDENING_RULES:
+            with self.subTest(rule_id=rule_id):
+                self.assertNotEqual(ac.ACTIONS[rule_id].verdict, "must-fix",
+                                    f"{rule_id} 是 must-fix，不许进「可选加固」分组")
+
+    def test_optional_rules_all_exist(self):
+        for rule_id in ac.OPTIONAL_HARDENING_RULES:
+            self.assertIn(rule_id, ac.ACTIONS)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1190,9 +1190,13 @@ def build_json_text(results, meta) -> str:
         "summary": meta["summary"],
         "decision": decision_payload,
         "top_actions": decision_payload["top_actions"],
+        # Y1（2.7.8）：静态登记表里的档位改名 verdict_default——
+        # 权威来源只有 findings[].verdict，同名会让"查哪儿得什么"必然分歧
         "actions": {
             rule_id: {
-                "verdict": action.verdict,
+                "verdict_default": action.verdict,
+                "verdict_note": ("该规则在默认前提下的档位；实际处置以 findings[].verdict 为准"
+                                 "（RO 降档、COEP+COOP 升档等按条变化）"),
                 "who": action.who,
                 "how": action.how,
                 "verify": action.verify,
