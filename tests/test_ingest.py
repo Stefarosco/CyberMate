@@ -142,6 +142,11 @@ class TestIngestPayload(unittest.TestCase):
                          + summary["in_scope"]["ours_matched_by_rule"],
                          summary["in_scope"]["ours_findings"])
         self.assertEqual(summary["ours_only"], summary["in_scope"]["ours_only"])
+        # 范围内 + 范围外 = 全部：out_of_scope 的数字必须是推出来的，不许随手写
+        self.assertEqual(
+            summary["in_scope"]["ours_findings"] + summary["out_of_scope"]["findings"],
+            summary["ours_findings"],
+            "B1：in_scope 的 finding 数 + out_of_scope 的 finding 数 必须等于全局 ours_findings")
         self.assertEqual(summary["mapped"] + summary["unmapped"], summary["entries"])
         self.assertEqual(summary["both"] + summary["third_party_only"],
                          summary["verified"] + summary["unverified"])
