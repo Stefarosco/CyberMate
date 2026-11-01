@@ -5,6 +5,10 @@ Cookie: sessionid=abc
 
 ========== RESPONSE ==========
 HTTP/1.1 200 OK
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+Cross-Origin-Resource-Policy: same-origin
+X-Permitted-Cross-Domain-Policies: none
 Content-Type: text/html
 Strict-Transport-Security: max-age=63072000; includeSubDomains
 Content-Security-Policy: default-src 'self'; frame-ancestors 'none'

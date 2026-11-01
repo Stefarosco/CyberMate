@@ -215,10 +215,13 @@ ACTIONS = {
     ),
     "header.csp-missing": Action(
         verdict="should-fix", who="后端",
-        how=("第一步：把策略以 Content-Security-Policy-Report-Only 上线，"
-             "观察 1–2 周零违规；第二步：再切成强制 Content-Security-Policy。"
-             "注意 default-src 'self' 这类模板只适合无内联资源的站，"
-             "存量站需按实际来源逐项放开"),
+        how=("第一步：盘点页面的内联脚本与外链来源，把策略先以 "
+             "Content-Security-Policy-Report-Only 上线，看违规报告再修策略"
+             "（存量站不要预设能观察不到违规）；第二步：先在一个页面或一个路径上切成"
+             "强制 Content-Security-Policy 灰度，确认无白屏再扩大；"
+             "第三步：全量切换（全站启用强制版），并保留 Report-Only 继续收集新违规。"
+             "中间态只剩 Report-Only 时，本项会降档为「有空再修」——"
+             "这是正常的迁移中状态，不是问题已解决"),
         verify="curl -sI https://<域名>/ | grep -i '^content-security-policy'",
         impact="没有任何来源限制，一旦页面存在注入点，脚本可直接从任意外部域加载执行。",
     ),
@@ -232,8 +235,10 @@ ACTIONS = {
     ),
     "header.csp-report-only-only": Action(
         verdict="optional", who="后端",
-        how=("把现有 Content-Security-Policy-Report-Only 的策略串原样复制成强制版"
-             " Content-Security-Policy，先在一个页面上启用"),
+        how=("第一步：把现有 Content-Security-Policy-Report-Only 的策略串原样复制成"
+             "强制版 Content-Security-Policy；第二步：先在一个页面或路径上启用灰度，"
+             "用浏览器控制台与违规报告确认无资源被拦；"
+             "第三步：全量切换（全站启用强制版），并保留 Report-Only 继续收集新违规"),
         verify=("curl -sI https://<域名>/ | grep -iE "
                 "'^content-security-policy(-report-only)?'"),
         impact="只有观察模式时违规只被记录、不被拦截，攻击载荷仍然照常执行。",
@@ -244,6 +249,43 @@ ACTIONS = {
              "geolocation=(self)，只允许本站使用，再按业务需要逐项放开"),
         verify="curl -sI https://<域名>/ | grep -i '^permissions-policy'",
         impact="页面及嵌入的 iframe 默认可申请摄像头、麦克风、定位等敏感能力。",
+    ),
+    # --- §2.7 新增（4 条） --------------------------------------------------
+    "header.missing-coop": Action(
+        verdict="should-fix", who="后端",
+        how=("响应头加 Cross-Origin-Opener-Policy: same-origin；"
+             "需要用别的站点开窗调用的页面（OAuth 回调、嵌入式登录）改用 "
+             "same-origin-allow-popups。不要退回到 unsafe-none："
+             "它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护"
+             "（与不设这个头等价）"),
+        verify="curl -sI https://<域名>/ | grep -i '^cross-origin-opener-policy'",
+        impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
+    ),
+    "header.missing-coep": Action(
+        verdict="should-fix", who="后端",
+        how=("先盘点页面上的第三方资源（图片/脚本/iframe）：逐一给它们加 CORP 或 CORS 头，"
+             "再给本页面加 Cross-Origin-Embedder-Policy: require-corp；"
+             "过渡期可用 credentialless，或先灰度到一个页面。"
+             "注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载"),
+        verify=("curl -sI https://<域名>/ | grep -i '^cross-origin-embedder-policy'；"
+                "同时用浏览器控制台看有无 CORP/CORS 报错"),
+        impact=("无法声明只加载明确授权的跨域资源，也就用不上依赖隔离的强特性"
+                "（如 SharedArrayBuffer）。"),
+    ),
+    "header.missing-corp": Action(
+        verdict="optional", who="后端",
+        how=("响应头加 Cross-Origin-Resource-Policy: same-origin；"
+             "需要被第三方站点引用的资源（CDN 图片/字体）改用 cross-origin"),
+        verify="curl -sI https://<域名>/ | grep -i '^cross-origin-resource-policy'",
+        impact="其它站点可以按浏览器默认行为直接引用本响应作为资源（图片、脚本、字体）。",
+    ),
+    "header.cross-domain-policies-not-none": Action(
+        verdict="optional", who="运维",
+        how=("把 X-Permitted-Cross-Domain-Policies 显式写成 none；"
+             "若确实有旧客户端（Flash/PDF）依赖跨域策略文件，先确认清单再加白名单值"),
+        verify=("curl -sI https://<域名>/ | grep -i "
+                "'^x-permitted-cross-domain-policies'"),
+        impact="旧客户端（Flash/PDF）可跨域读取本域文件，历史上是跨域数据读取的入口。",
     ),
 }
 

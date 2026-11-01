@@ -360,6 +360,19 @@ _RULE_SPECS = (
     _RuleSpec("header.missing-permissions-policy", "info", "response-header",
               "HTML 响应缺少 Permissions-Policy",
               ("MDN: Permissions-Policy",)),
+    # --- §2.7 新增（4 条，跨域策略） -----------------------------------------
+    _RuleSpec("header.missing-coop", "low", "response-header",
+              "HTML 响应缺少 Cross-Origin-Opener-Policy",
+              ("MDN: Cross-Origin-Opener-Policy",)),
+    _RuleSpec("header.missing-coep", "low", "response-header",
+              "HTML 响应缺少 Cross-Origin-Embedder-Policy",
+              ("MDN: Cross-Origin-Embedder-Policy",)),
+    _RuleSpec("header.missing-corp", "info", "response-header",
+              "HTML 响应缺少 Cross-Origin-Resource-Policy",
+              ("MDN: Cross-Origin-Resource-Policy",)),
+    _RuleSpec("header.cross-domain-policies-not-none", "info", "response-header",
+              "X-Permitted-Cross-Domain-Policies 存在但不是 none",
+              ("OWASP Secure Headers Project: X-Permitted-Cross-Domain-Policies",)),
 )
 
 RULE_SPECS = {spec.rule_id: spec for spec in _RULE_SPECS}
@@ -873,6 +886,11 @@ _RESPONSE_HEADER_RULES = (
     "header.csp-wildcard-allowlist",
     "header.csp-report-only-only",
     "header.missing-permissions-policy",
+    # §2.7 新增
+    "header.missing-coop",
+    "header.missing-coep",
+    "header.missing-corp",
+    "header.cross-domain-policies-not-none",
 )
 
 
@@ -892,6 +910,7 @@ def _rule_response_headers(ctx):
     _rule_csp_gap(ctx)            # §2.6-R2 / R4
     _rule_csp_wildcard(ctx)       # §2.6-R3
     _rule_permissions_policy(ctx)  # §2.6-R5
+    _rule_cross_origin(ctx)        # §2.7 四条
 
 
 def _rule_hsts(ctx):
@@ -1152,12 +1171,20 @@ def _rule_csp_wildcard(ctx):
     if not applicable:
         return
     values = _csp_values(response.headers, ctx.line_of)
-    if not values:
+    report_values = [
+        (value.strip(), name, ctx.line_of(name, value))
+        for name, value in
+        response.headers.get_all_raw("Content-Security-Policy-Report-Only")
+    ]
+    if not values and not report_values:
         return
+    only_report_only = not values
     ctx.checked("header.csp-wildcard-allowlist")
     severe, mild = [], []
     evidence_line = None
-    for value, _raw_name, line in values:
+    hit_from_report = False
+    for value, _raw_name, line in list(values) + list(report_values):
+        is_report_value = (value, _raw_name, line) in list(report_values)
         for directive in value.split(";"):
             tokens = directive.split()
             if not tokens:
@@ -1171,17 +1198,21 @@ def _rule_csp_wildcard(ctx):
                     severe.append(mark)
                 else:
                     mild.append(mark)
-                evidence_line = evidence_line or line
+                if evidence_line is None:
+                    evidence_line = line
+                    hit_from_report = is_report_value
     if not severe and not mild:
         return
     hits = severe + mild
     ctx.emit(
         "header.csp-wildcard-allowlist", evidence=evidence_line, where="response",
         header="Content-Security-Policy",
-        severity="medium" if severe else "info",
+        severity="info" if (hit_from_report or not severe) else "medium",
         rationale=(
             "CSP 里出现通配来源：" + "、".join(hits)
-            + ("（高风险指令命中）" if severe else "（仅非脚本类指令命中，影响较低）")
+            + ("（仅出现在 Content-Security-Policy-Report-Only 里，当前页面并未拦截，"
+               "属将来风险）" if hit_from_report
+               else ("（高风险指令命中）" if severe else "（仅非脚本类指令命中，影响较低）"))
             + "。`*` / `https://*` / `http://*` / `https:` 都等于放行任意主机；"
               "应改成具体主机名，或改用 nonce/hash。只按指令名与来源标记匹配，"
               "未做完整 CSP 语法解析。"
@@ -1212,11 +1243,92 @@ def _rule_permissions_policy(ctx):
     )
 
 
+_CROSS_ORIGIN_MISSING = (
+    ("Cross-Origin-Opener-Policy", "header.missing-coop",
+     "COOP 缺失：同源打开的窗口之间仍共享浏览上下文，攻击者可用窗口引用"
+     "（window.opener）做跨站脚本注入面。"),
+    ("Cross-Origin-Embedder-Policy", "header.missing-coep",
+     "COEP 缺失：页面无法声明「只加载明确授权的跨域资源」，"
+     "因此也用不上依赖隔离的强特性（如 SharedArrayBuffer）。"),
+    ("Cross-Origin-Resource-Policy", "header.missing-corp",
+     "CORP 缺失：其它站点可以按浏览器默认行为直接引用本响应作为资源。"),
+)
+
+
+def _rule_cross_origin(ctx):
+    """§2.7：四条跨域策略规则。前提沿用 G7 的 HTML + 2xx 门。"""
+    response = ctx.response
+    applicable, note = _csp_applicable(response)
+    if not applicable:
+        return                      # 非 HTML / 非 2xx → 不适用，不进 skipped
+
+    for header_name, rule_id, why in _CROSS_ORIGIN_MISSING:
+        pairs = response.headers.get_all_raw(header_name)
+        present = pairs and any(
+            value.strip() and value.strip().lower() != "unsafe-none"
+            for _name, value in pairs)
+        if present:
+            ctx.checked(rule_id)          # 正确配置 → clean
+            continue
+        ctx.checked(rule_id)              # 未命中才算 hit（coverage 由 emit 记 hit）
+        off_pair = None
+        for name, value in pairs:
+            if value.strip().lower() == "unsafe-none":
+                off_pair = (name, value)
+                break
+        if off_pair is not None:
+            ctx.emit(
+                rule_id, evidence=ctx.line_of(off_pair[0], off_pair[1]),
+                where="response", header=off_pair[0],
+                rationale=(
+                    why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
+                    "但语义上等于关闭这项保护（与不设这个头等价）。"
+                    "只按头名与值匹配，未做完整语义解析。"
+                ),
+            )
+            continue
+        empty_note = ("该头存在但值为空，等效于未设置。" if pairs else "")
+        ctx.emit(
+            rule_id, evidence=response.start_line, where="response",
+            header=header_name,
+            rationale=(
+                why + empty_note + "证据取本响应起始行。" + note
+                + "只按头名与值匹配，未做完整语义解析。"
+            ),
+        )
+
+    # R4：判"值不对"，缺失不报（与 humble 的刻意差异：缺失时默认值影响极小）
+    value_pairs = response.headers.get_all_raw(
+        "X-Permitted-Cross-Domain-Policies")
+    if not value_pairs:
+        return                      # not-applicable，不报
+    ctx.checked("header.cross-domain-policies-not-none")
+    raw_name, raw_value = value_pairs[0]
+    tokens = [item.strip().lower() for item in raw_value.split(",") if item.strip()]
+    if tokens and all(token == "none" for token in tokens):
+        return
+    ctx.emit(
+        "header.cross-domain-policies-not-none", evidence=ctx.line_of(raw_name, raw_value),
+        where="response", header=raw_name,
+        rationale=(
+            f"X-Permitted-Cross-Domain-Policies 的值是 {raw_value.strip()!r}，"
+            "不是 none：它允许 Adobe Flash / PDF 等旧客户端跨域读取本域的文件，"
+            "这些客户端的策略文件历史上是多起跨域数据读取的入口；"
+            "除非确有旧客户端需求，应显式写成 none。"
+            "只按头名与值匹配，未做完整语义解析。"
+        ),
+    )
+
+
 def _rule_csp(ctx):
     """header.weak-csp：按指令分级（裁决 §B-F6）。"""
     response = ctx.response
     # G9：遍历该头**全部**值，不再记「重复头只判第一条」的 skip
-    raw_pairs = response.headers.get_all_raw("Content-Security-Policy")
+    enforced_pairs = response.headers.get_all_raw("Content-Security-Policy")
+    report_pairs = response.headers.get_all_raw(
+        "Content-Security-Policy-Report-Only")
+    raw_pairs = [(name, value, False) for name, value in enforced_pairs] + [
+        (name, value, True) for name, value in report_pairs]
     if not raw_pairs:
         return                      # 不适用，不进 skipped
     ctx.checked("header.weak-csp")
@@ -1226,7 +1338,10 @@ def _rule_csp(ctx):
     line = ctx.line_of(raw_pairs[0][0], raw_pairs[0][1])
     hit_line = None
     # H4：逐个值评估（并集），evidence 取**真正命中**的那一行
-    for pair_name, pair_value in raw_pairs:
+    only_report_only = True
+    for pair_name, pair_value, from_report_only in raw_pairs:
+        if not from_report_only:
+            only_report_only = False
         for directive in pair_value.split(";"):
             tokens = directive.split()
             if not tokens:
@@ -1248,7 +1363,8 @@ def _rule_csp(ctx):
         return
     line = hit_line or line
     hits = severe_hits + mild_hits
-    severity = "medium" if severe_hits else "info"
+    # Report-Only 里的弱来源只影响将来，不拦截当前页面 → 一律 info
+    severity = "info" if (only_report_only or not severe_hits) else "medium"
     ctx.emit(
         "header.weak-csp", evidence=line, where="response", header=raw_name,
         severity=severity,
