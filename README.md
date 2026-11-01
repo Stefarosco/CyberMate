@@ -72,7 +72,7 @@ Report    findings / skipped / counters / coverage / message_warnings
 
 **3.0 结项**（封存点 = `tag v3.0`，见 `docs/3.0-结项.md` 开头「封存点」一节）：
 
-- 用例 **1708 条 OK**；冻结面（解析器 228 条）删除行 0；渲染基线 `--check` = 0
+- 用例 **1726 条 OK**；冻结面（解析器 228 条）删除行 0；渲染基线 `--check` = 0
 - 规则 **33 条**；真实语料 **190 条信号 / `failed=0`**
 - 三批语料：`data/real` 25 份（真实站点）+ `data/wire` 50 份 + `data/wire-tls` 16 份（受控真实往返）
 - 八条验收：真实 HAR 直通 / 报告可交付 / 可行动性 137/137 / 行动正确性例外 0 /
