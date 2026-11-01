@@ -13,6 +13,7 @@
 
 import ast
 import json
+import os
 import re
 import subprocess
 import sys
@@ -72,7 +73,7 @@ class TestGateSelfRegistration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # 上次运行被中断时可能留下探针脚本：它会被自动发现成门禁项，污染这一轮的口径。
-        for stale in TOOLS.glob("zz_*_probe.py"):
+        for stale in TOOLS.glob("zz_*probe*.py"):
             stale.unlink()
         cls.rc, cls.output = run_gate("--skip-slow")
         cls.executed = executed_labels(cls.output)
@@ -204,7 +205,7 @@ class TestGateSelfRegistration(unittest.TestCase):
 
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
-        probe = TOOLS / "zz_selfreg_probe.py"
+        probe = TOOLS / f"zz_selfreg_probe_{os.getpid()}.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "自注册探针（测试用）"\n'
@@ -222,7 +223,7 @@ class TestGateSelfRegistration(unittest.TestCase):
 
     def test_failing_guard_turns_gate_red(self):
         """变异验证：自注册项失败时门禁必须红（不能"调用了但忽略退出码"）。"""
-        probe = TOOLS / "zz_failing_probe.py"
+        probe = TOOLS / f"zz_failing_probe_{os.getpid()}.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "故意失败的探针（测试用）"\n'
