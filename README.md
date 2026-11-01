@@ -5,7 +5,7 @@
 ## 它做什么
 
 1. **解析** —— 把报文拆成请求行 / 请求头 / 正文 / 响应头，原始拼写、顺序、重复一律保留；畸形输入报错而不是猜
-2. **分析** —— 23 条规则过一遍：Cookie 属性、响应头安全项、请求侧信号
+2. **分析** —— **33 条规则**过一遍：Cookie 属性（8）/ 响应头安全项（21）/ 请求侧信号（4）
 3. **出报告** —— 每条信号带严重度、原因、**证据原文**，证据必须能在输入里逐字找到
 
 ## 它不做什么
@@ -13,7 +13,8 @@
 - 不联网、不扫描、不发请求 —— 你给它什么，它分析什么
 - 不宣称"存在漏洞"，只报"这里有信号 + 证据在这一行"
 - 不解压 gzip / 不解析 CSP 完整语法 / 不内置公共后缀表（纯标准库约束，见各阶段说明）
-- 不替代 Burp / OWASP ZAP，它是下面那层"看得懂、说得清"的解析与规则底座
+- 不替代 Burp / OWASP ZAP，它是下面那层"看得懂、说得清"的解析与规则底座；
+  但**可以把它们的 JSON 结果读进来对账**（`--third-party`），只做同主机、同规则的互证
 
 ## 支持的输入
 
@@ -41,6 +42,18 @@ python -m src.loader data/real/py_httpbin_post.raw --info
 
 # 真实样本批量回归
 python tools/regress_real.py --json
+
+# 出可交付报告（Markdown / HTML / JSON 由 -o 扩展名决定）
+python -m src.report data/real/ -o report.md
+python -m src.report data/real/ --format html -o report.html
+
+# 把第三方工具的结论并进来（只读它的结果，不替它扫）
+python -m src.ingest humble humble.json --input 抓包/ -o agree.json
+python -m src.ingest zap    zap.json    --input 抓包/ -o zap_agree.json
+python -m src.report 抓包/ --third-party agree.json -o report.md
+
+# 改完代码先跑这个（六项验收，一条命令）
+python tools/check_all.py
 ```
 
 ## 数据模型
@@ -57,14 +70,16 @@ Report    findings / skipped / counters / coverage / message_warnings
 
 ## 当前状态
 
-阶段 2.5 已结项（commit `a08fb60`）：
+**3.0 结项**（代码锚 `eaf41d5`，`docs/3.0-结项.md`）：
 
-- 用例 **1076+**，解析器 228 条冻结未动
-- 真实抓包 **24/24** 全部可分析，0 崩溃
-- 零假降级、零静默丢数据、零 evidence 违规
-- `body_kind` 分布：content-length 11 / truncated 3（HEAD，符合 RFC 9110 §9.3.2）/ chunked 3 / opaque 0
+- 用例 **1702 条 OK**；冻结面（解析器 228 条）删除行 0；渲染基线 `--check` = 0
+- 规则 **33 条**；真实语料 **190 条信号 / `failed=0`**
+- 三批语料：`data/real` 25 份（真实站点）+ `data/wire` 51 份 + `data/wire-tls` 16 份（受控真实往返）
+- 八条验收：真实 HAR 直通 / 报告可交付 / 可行动性 137/137 / 行动正确性例外 0 /
+  零假信号 / 零静默丢失 / 回归干净 / 使用手册
+- 第三方接入：humble 与 ZAP 均按**同一主机 + 同一规则**对账（`docs/3.1-ZAP-结项.md`）
 
-下一阶段：2.4 报告层（Markdown / 单文件 HTML / 批量 / CI 门禁）。见 `docs/ROADMAP.md`。
+已知边界见 `docs/3.0-结项.md` §五（不联网不扫描、不解压正文、不支持 HTTP/2、无公共后缀表）。
 
 ## 文档索引
 
@@ -76,7 +91,14 @@ Report    findings / skipped / counters / coverage / message_warnings
 | `docs/2.5-规格.md` / `2.5.1`–`2.5.10` 裁决 / `2.5-结项.md` | 真实输入接入与十轮整改 |
 | `docs/2.5-真实样本.md` | 24 份真实样本来源、三点对照、误报漏报人工复核 |
 | `docs/2.3-审查报告.md` / `2.5-审查报告.md` | 独立黑盒审查（2 BOT） |
-| `docs/2.4-规格.md` | 报告层规格（进行中） |
+| `docs/2.4-规格.md` / `2.4-结项.md` | 报告层：分组 / 聚合 / 折叠 / 退场清单 |
+| `docs/2.6-结项.md` / `2.7-结项.md` | CSP 族 + 安全头四规则（含九份裁决修正） |
+| `docs/3.0-A-结项.md` | humble 对账（三节同分母 / 按节取 / 整串匹配） |
+| `docs/3.0-B-结项.md` | 报告收口（可选加固分组 / 第三方同构 / 字段去重） |
+| `docs/3.1-语料扩充.md` | 受控真实往返语料与覆盖状态（`[x]`/`[!]`/`[ ]`） |
+| `docs/3.1-ZAP-规格.md` / `3.1-ZAP-真实字段校准.md` / `3.1-ZAP-结项.md` | 接入 ZAP：字段校准与主机口径 |
+| `docs/3.0-结项.md` | **八条验收逐条实测 + 这个数测不到什么** |
+| `docs/裁决索引.md` | 全部规格与裁决的索引（带 commit 锚，编号大者覆盖小者） |
 
 ## 项目里的三个执行体
 
@@ -86,5 +108,6 @@ Report    findings / skipped / counters / coverage / message_warnings
 | 1 BOT | 实现代码与单测 |
 | 2 BOT | 只读规格写黑盒测试与审查报告（不看实现） |
 | 3BOT | 采真实样本、跑回归、人工复核误报漏报 |
+| 4 BOT | 红队：只挑主管的错（阈值武断 / 误报面 / 照做更糟 / 没想到的边界）|
 
 双轨的意义：1 BOT 自测全绿之后，2 BOT 仍在前三轮各抓出 2–3 个真缺陷（带引号 CSP 关键字认不出、多事务只判第一个、`sidebar` 误报、`% ` 进度行污染正文）。自审看不见的东西，黑盒看得见。
