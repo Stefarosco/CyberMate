@@ -526,21 +526,25 @@ def render_third_party(meta) -> list[str]:
     if hidden:
         lines.append(f"> 另有 {hidden} 条被 min-severity 隐藏。")
     if unmapped_n:
-        lines.append(f"> 其中 {unmapped_n} 条映射不到本工具规则（标「未映射」），"
-                     "处理方式见 `src.ingest` 输出的「未映射条目」节。")
+        lines.append(f"> 其中 {unmapped_n} 条本工具没有对应规则，"
+                     "标「来源建议，本工具未覆盖」（这类不是漏报：我们没有这条判据）。")
     lines.append("")
     lines.append("| 第三方条目 | 本工具对应规则 | 复核状态 |")
     lines.append("| --- | --- | --- |")
     for entry in visible:
         flag = entry.get("verified_in_input")
-        if flag is True:
+        if not entry.get("rule_id"):
+            status = "来源建议，本工具未覆盖"
+        elif flag is True:
             status = "本工具同一规则也报了（不等于已核实为真）"
         elif flag is False:
             status = "本工具在提供的抓包中未复现"
         else:
-            status = "本工具没有对应规则（未映射）" if not entry.get("rule_id") else "未与输入对账"
+            status = "来源建议，本工具未覆盖" if not entry.get("rule_id") else "未与输入对账"
         if not entry.get("rule_id"):
-            same = "无（本工具不判该头）"
+            key = (entry.get("evidence_normalized") or "").strip()
+            same = ("无（语义不同：我们判「值不是 none」）"
+                    if "x-permitted" in key else "无（本工具不判该头）")
         else:
             same = f"`{entry['rule_id']}`"
         # 3.0-B.1：条目列放来源工具的原文头名（含 (*) 前缀），
