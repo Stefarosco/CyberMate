@@ -11,6 +11,7 @@
 """
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -116,16 +117,40 @@ class TestG3CompressedBody(unittest.TestCase):
         body = self.loaded.exchange.response.raw_body_bytes
         self.assertTrue(body.startswith(b"\x1f\x8b"), "正文必须保持 gzip 原始字节")
 
-    def test_coverage_is_skipped_after_s3(self):
-        """S1/S3 之后：压缩响应的 cache-on-sensitive 是 **skipped**（判不了），不是 not-applicable。
+    def test_gzip_body_is_now_checked_not_skipped(self):
+        """gzip 正文现在会被解压后检查：查不到字面量记 checked（不再 skipped）。
 
-        S3 把压缩豁免收窄到"正文字面量"这一个触发点：该触发点判不了 → skipped；
-        而"会话 Cookie 名 / 带 Cookie 的 GET"两个触发点不受压缩影响，照常判。
+        旧契约（压缩 → skipped）已废弃：那等于对一份能解开的正文放弃检查。
         """
         coverage = self.report.coverage.get("header.cache-on-sensitive")
-        self.assertEqual(coverage, "skipped",
-                         f"S3：压缩响应应是 skipped（判不了），实际 {coverage}")
-        self.assertNotEqual(coverage, "clean", "S3：绝不能记 clean（会被读成已受保护）")
+        self.assertIn(coverage, ("checked", "clean"),
+                      f"gzip 正文应已检查（checked/clean），实际 {coverage}")
+
+    def test_unsupported_encoding_still_skipped(self):
+        """br / zstd 没有标准库实现 → 仍 skipped，但原因要写清是哪种编码。
+
+        用真实 gzip 样本改头部编码名（等长替换，不动 Content-Length 与正文），
+        这样 body_kind 仍是 content-length，走到"解压"这一支。
+        """
+        import analyzer as az
+        import loader as ld
+        source = (Path(__file__).resolve().parent.parent
+                  / "data" / "real" / "py_httpbin_gzip.raw")
+        data = source.read_bytes()
+        marker = b"content-encoding: gzip"
+        pos = data.lower().find(marker)
+        self.assertGreater(pos, 0, "前置：样本里应有 content-encoding: gzip")
+        for encoding in (b"br  ", b"zstd"):
+            patched = data[:pos] + b"content-encoding: " + encoding + data[pos + len(marker):]
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td) / "x.raw"
+                path.write_bytes(patched)
+                loaded = ld.load_exchange(path)
+            report = az.analyze(loaded.exchange, https_hint=True)
+            self.assertEqual(report.coverage.get("header.cache-on-sensitive"), "skipped")
+            reasons = " ".join(str(item) for item in getattr(report, "skipped", ()))
+            self.assertIn(encoding.strip().decode(), reasons,
+                          f"跳过原因必须写清是哪种编码：{reasons}")
 
     def _legacy_coverage_is_not_applicable_not_clean(self):
         self.assertEqual(

@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import zlib
 import sys
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -1777,6 +1778,61 @@ _BODY_SECRET_RE = re.compile(
 _TAG_RE = re.compile(r"<[^>]*>")
 
 
+_SUPPORTED_ENCODINGS = ("gzip", "x-gzip", "deflate")
+
+
+def _decompress_body(response):
+    """按 Content-Encoding 解压正文，返回 (text, None) 或 (None, 原因)。
+
+    只支持 gzip / deflate（标准库有）；`br` / `zstd` 没有标准库实现 → 返回原因，
+    由调用方记 skipped（判不了 ≠ 不适用）。
+
+    正文取 ``body_bytes``（**原始字节**），不能走 ``trailing_lines`` 的文本重建：
+    CR/LF 拆分再拼回去会改字节，实测 gzip 流因此 CRC 校验失败。
+    """
+    encodings = " ".join(response.headers.get_all("Content-Encoding")).lower()
+    tokens = [tok.strip() for tok in encodings.split(",") if tok.strip()]
+    usable = [tok for tok in tokens if tok in _SUPPORTED_ENCODINGS]
+    if not usable:
+        unsupported = [tok for tok in tokens if tok not in _SUPPORTED_ENCODINGS]
+        return None, f"不支持的压缩编码 {'/'.join(unsupported) or '（未知）'}"
+    data = getattr(response, "body_bytes", b"") or b""
+    if not data:
+        return None, "压缩正文为空"
+    try:
+        if usable[-1] in ("gzip", "x-gzip"):
+            out = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(data)
+        else:                                   # deflate：先按 zlib 头，再按裸 deflate
+            try:
+                out = zlib.decompressobj(zlib.MAX_WBITS).decompress(data)
+            except zlib.error:
+                out = zlib.decompressobj(-zlib.MAX_WBITS).decompress(data)
+    except zlib.error as exc:
+        return None, f"解压失败（{exc}）"
+    if not out:
+        return None, "解压后为空"
+    return out.decode("utf-8", "replace"), None
+
+
+def _raw_header_line(response, name):
+    """取**输入里那一行**原文（evidence 必须是输入子串）。"""
+    lowered = name.lower()
+    for line in response.headers.raw_lines:
+        if line.split(":", 1)[0].strip().lower() == lowered:
+            return line
+    return response.start_line
+
+
+def _secret_in_text(text):
+    """在一段文本里找非空 name=value 形式的敏感字面量。"""
+    for line in text.splitlines():
+        stripped = _TAG_RE.sub(" ", line)
+        match = _BODY_SECRET_RE.search(stripped)
+        if match and match.group(2).strip():
+            return match.group(1)
+    return None
+
+
 def _sensitive_body_line(response):
     """X4：正文里出现**非空 name=value** 的敏感字段才算。
 
@@ -1859,11 +1915,31 @@ def _rule_cache_on_sensitive(ctx):
             "正文不完整（truncated/opaque），无法检查正文内容",
         )
     elif compressed:
-        # 判不了 ≠ 不适用：压缩响应里的正文内容没检查过
-        ctx.skip(
-            "header.cache-on-sensitive",
-            "压缩正文不解压，无法检查正文中的敏感字面量（Cookie 类触发点不受影响）",
-        )
+        decoded, reason = _decompress_body(response)
+        if decoded is None:
+            # 判不了 ≠ 不适用：仍记 skipped，但原因具体到"为什么解不开"
+            ctx.skip(
+                "header.cache-on-sensitive",
+                f"压缩正文未检查：{reason}（Cookie 类触发点不受影响）",
+            )
+        else:
+            hit = _secret_in_text(decoded)
+            if hit is None:
+                ctx.checked("header.cache-on-sensitive")   # 解压后查过，干净
+            else:
+                # 证据必须是输入子串：解压后的内容不在输入里，
+                # 所以证据取 Content-Encoding 那行原文，理由里说明解压后发现了什么。
+                ctx.emit(
+                    "header.cache-on-sensitive",
+                    evidence=_raw_header_line(response, "Content-Encoding"),
+                    where="response", header="Content-Encoding", severity="low",
+                    rationale=(
+                        f"响应正文经 {response.headers.get_all('Content-Encoding')[0].strip()} "
+                        f"解压后发现敏感字面量（{hit}=…），但 Cache-Control 里没有 "
+                        "no-store，可能被共享缓存留存。（解压后的正文不在输入里，"
+                        "故证据取 Content-Encoding 这一行原文。）"
+                    ),
+                )
     elif body_line is not None:
         # 裁决 2.5.2-D12：证据优先级 Set-Cookie 行 → 响应起始行 → 请求 Cookie 行，
         # 禁止取正文行——复核者只看到正文那一行时看不到 Cache-Control 上下文。
