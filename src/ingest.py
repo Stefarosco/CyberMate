@@ -43,6 +43,19 @@ HUMBLE_HEADER_MAP = {
 }
 
 # §四 明确不映射（保留条目，标「来源建议，本工具未覆盖」）
+# B2：这些条目**当前不映射，但将来会**——不许一律写"本工具未覆盖"
+KNOWN_UNMAPPED = {
+    "content-security-policy (unsafe inline)": (
+        "将来映射到 header.weak-csp：本工具有这条规则，但 humble 的这条来自"
+        " Deprecated 节（「有 CSP 但含 unsafe-inline」），与 Missing 节的语义不同"
+    ),
+    "content-security-policy (too permissive sources)": (
+        "将来映射到 header.csp-wildcard-allowlist：同上，来自 Deprecated 节"
+    ),
+    "trusted types": "本工具不查 Trusted Types（未建规则）",
+    "require-trusted-types-for": "本工具不查 Trusted Types（未建规则）",
+}
+
 UNMAPPED_NOTE = {
     "clear-site-data": (
         "本工具不判定该头：Clear-Site-Data 是代理信号且不唯一（浏览器支持度与作用范围都受限），"
@@ -142,7 +155,15 @@ def severity_for(rule_id: str | None) -> str:
 
 
 def unmapped_note(header: str) -> str:
-    return UNMAPPED_NOTE.get(normalize_header(header), "本工具没有对应规则")
+    key = normalize_header(header)
+    if key in UNMAPPED_NOTE:
+        return UNMAPPED_NOTE[key]
+    if key in KNOWN_UNMAPPED:
+        return KNOWN_UNMAPPED[key]
+    for known, note in KNOWN_UNMAPPED.items():
+        if key.startswith(known) or known in key:
+            return note
+    return "本工具没有对应规则"
 
 
 def build_entry(entry: HumbleEntry) -> dict:
@@ -154,7 +175,8 @@ def build_entry(entry: HumbleEntry) -> dict:
         "title": (f"缺少 {entry.header}（来自 humble）" if rule_id
                   else f"{entry.header}（来源建议，本工具未覆盖）"),
         "severity": severity_for(rule_id),
-        "evidence": entry.header,        # 来源原文，不改写
+        "evidence": entry.header,        # N3：来源原文整串，保留 (*) 前缀
+        "evidence_normalized": normalize_header(entry.header),  # 匹配键
         "evidence_source": "third-party",
         "verified_in_input": None,
         "agreement": None,
@@ -195,7 +217,8 @@ def analyze_inputs(inputs: list[str]) -> tuple[dict, list[dict]]:
     return summary, findings
 
 
-def pick_reconciled_input(info: dict, ours: list[dict]) -> tuple[str | None, list[dict]]:
+def pick_reconciled_input(info: dict, ours: list[dict]):
+    """返回 ``(name, matched, reason)``；**找不到就返回 None，绝不回退到全部输入**。"""
     """humble 的 ``Input`` 指向它实际分析的那份抓包；只在那一份上对账。
 
     否则用 25 份语料去对一份文件的结论，会把"别的文件里有这条规则"算成互证（假一致）。
@@ -203,9 +226,17 @@ def pick_reconciled_input(info: dict, ours: list[dict]) -> tuple[str | None, lis
     raw = str(info.get("Input", "")).replace("\\", "/")
     name = raw.split("/")[-1]
     if not name:
-        return None, ours
+        # 没有 Input 字段时，只有"本次恰好一份输入"才无歧义地按它对账
+        labels = {str(item.get("input", "")) for item in ours}
+        if len(labels) == 1:
+            only = next(iter(labels))
+            return only.split("/")[-1], ours, "humble 输出缺 [0. Info].Input，按唯一输入对账"
+        return None, [], "humble 输出里没有 [0. Info].Input 字段，无法确定对账范围"
     matched = [item for item in ours if str(item.get("input", "")).endswith(name)]
-    return (name, matched) if matched else (None, ours)
+    if not matched:
+        return None, [], (f"humble 分析的输入 {name!r} 不在本次 --input 里，"
+                          "无法对账（不回退到全部输入）")
+    return name, matched, ""
 
 
 def reconcile(entries: list[dict], ours: list[dict],
@@ -232,6 +263,12 @@ def reconcile(entries: list[dict], ours: list[dict],
         else:
             entry["verified_in_input"] = False
             entry["agreement"] = "third-party-only"
+            # N1：只给一个原因等于替人下结论，至少给两个候选
+            entry["unverified_causes"] = [
+                "ours-did-not-report",
+                "maybe-precondition-differs",
+                "maybe-third-party-false-positive",
+            ]
             third_only.append(entry)
 
     matched_rules = {entry["rule_id"] for entry in both}
@@ -286,7 +323,17 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         payload["summary"] = summary
         return payload
     info = load_humble_info(humble_path)
-    scope_name, scoped = pick_reconciled_input(info, ours)
+    scope_name, scoped, scope_reason = pick_reconciled_input(info, ours)
+    if scope_name is None:
+        summary.update({"reconciled": False, "scope_missing": scope_reason,
+                        "inputs": input_summary["inputs"],
+                        "inputs_ok": input_summary["ok"],
+                        "inputs_failed": input_summary["failed"],
+                        "ours_findings": input_summary["findings"]})
+        payload["summary"] = summary
+        payload["note"] = ("未对账：" + scope_reason
+                           + "。verified_in_input / agreement 保持 null")
+        return payload
     payload["reconciled_input"] = scope_name or "（未定位到 humble 分析的那份输入，按全部输入对账）"
     sections = reconcile(mapped, scoped, ours)
     # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
@@ -298,17 +345,48 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     matched_rule_ids = {entry["rule_id"] for entry in sections["both"]}
     ours_matched = sum(1 for finding in ours
                        if finding["rule_id"] in matched_rule_ids)
+    in_scope_findings = len(scoped)
+    in_scope_matched = sum(1 for finding in scoped
+                           if finding["rule_id"] in matched_rule_ids)
+    in_scope_ours_only = in_scope_findings - in_scope_matched
     summary.update({
         "both": len(sections["both"]),
         "third_party_only": len(sections["third_party_only"]),
-        "ours_only": len(sections["ours_only"]),
+        "ours_only": in_scope_ours_only,   # B1：同分母（= in_scope.ours_only）
         "verified": len(sections["both"]),
         "unverified": len(sections["third_party_only"]),
         "inputs": input_summary["inputs"],
         "inputs_ok": input_summary["ok"],
         "inputs_failed": input_summary["failed"],
         "ours_findings": input_summary["findings"],
-        "ours_matched_by_rule": ours_matched,
+        "ours_matched_by_rule": in_scope_matched,
+        # B1：同一分母。in_scope 只算 humble 实际分析的那份输入
+        "scope": {
+            "input": scope_name,
+            "found": scope_name is not None,
+            "reason": scope_reason,
+        },
+        "in_scope": {
+            "unit": "humble-entry / our-finding（各自标注）",
+            "entries": len(mapped),
+            "both": len(sections["both"]),
+            "third_party_only": len(sections["third_party_only"]),
+            "ours_findings": in_scope_findings,
+            "ours_matched_by_rule": in_scope_matched,
+            "ours_only": in_scope_ours_only,
+        },
+        "out_of_scope": {
+            "files": max(0, input_summary["ok"] - 1) if scope_name else input_summary["ok"],
+            "findings": max(0, input_summary["findings"] - in_scope_findings),
+            "note": ("这些文件未被 humble 分析，任何与 humble 的比较都不成立"
+                     "（既不算漏报，也不算误报）"),
+        },
+        # N2：两个数不能相比
+        "not_a_rate": {
+            "both_over_mapped": None,
+            "note": ("both / mapped 不是一致率：humble 条目是「建议」、我们的 finding 是「信号」，"
+                     "口径与分母都不同；要看一致与否请逐条读 sections"),
+        },
         "units": {
             "both": "humble-entry",
             "third_party_only": "humble-entry",

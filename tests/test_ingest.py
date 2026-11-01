@@ -137,8 +137,11 @@ class TestIngestPayload(unittest.TestCase):
         summary = payload["summary"]
         self.assertIn("units", summary)
         self.assertIn("ours_matched_by_rule", summary)
-        self.assertEqual(summary["ours_only"] + summary["ours_matched_by_rule"],
-                         summary["ours_findings"])
+        # B1：同分母——in_scope 的两个数相加等于 in_scope.ours_findings
+        self.assertEqual(summary["in_scope"]["ours_only"]
+                         + summary["in_scope"]["ours_matched_by_rule"],
+                         summary["in_scope"]["ours_findings"])
+        self.assertEqual(summary["ours_only"], summary["in_scope"]["ours_only"])
         self.assertEqual(summary["mapped"] + summary["unmapped"], summary["entries"])
         self.assertEqual(summary["both"] + summary["third_party_only"],
                          summary["verified"] + summary["unverified"])
@@ -182,7 +185,7 @@ class TestHttpsHintFromScheme(unittest.TestCase):
 
     def test_ingest_reports_hsts_on_that_input(self):
         """对账里 HSTS 不许因为少传参数而落进 third_party_only。"""
-        payload = ig.ingest(str(SAMPLE), ["data/real/har_httpbin_post.har"])
+        payload = ig.ingest(str(SAMPLE), ["data/real/har_multi_2entries.har"])
         rules = {item["rule_id"] for item in payload["sections"]["ours_only"]["items"]}
         both = {item["rule_id"] for item in payload["sections"]["both"]["items"]}
         self.assertIn("header.missing-hsts", rules | both,
