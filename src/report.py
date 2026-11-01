@@ -529,7 +529,7 @@ def render_third_party(meta) -> list[str]:
         lines.append(f"> 其中 {unmapped_n} 条映射不到本工具规则（标「未映射」），"
                      "处理方式见 `src.ingest` 输出的「未映射条目」节。")
     lines.append("")
-    lines.append("| 条目 | 我们同一规则 | 复核状态 |")
+    lines.append("| 第三方条目 | 本工具对应规则 | 复核状态 |")
     lines.append("| --- | --- | --- |")
     for entry in visible:
         flag = entry.get("verified_in_input")
@@ -540,14 +540,13 @@ def render_third_party(meta) -> list[str]:
         else:
             status = "本工具没有对应规则（未映射）" if not entry.get("rule_id") else "未与输入对账"
         if not entry.get("rule_id"):
-            same = "未映射"
+            same = "无（本工具不判该头）"
         else:
-            same = "已报" if flag is True else "未报"
-        lines.append(
-            f"| `{entry.get('rule_id') or '（未映射）'}`"
-            f"（{markdown_cell(entry.get('evidence', ''))}）"
-            f" | {same} | {status} |"
-        )
+            same = f"`{entry['rule_id']}`"
+        # 3.0-B.1：条目列放来源工具的原文头名（含 (*) 前缀），
+        # 未映射时也不能把 "（未映射）" 塞进名字位——读者得能一眼分清名字与状态
+        name = markdown_cell(entry.get("evidence", ""))
+        lines.append(f"| `{name}` | {same} | {status} |")
     lines.append("")
     if equivalents:
         lines += ["### 同义异节（不套 rule_id，不参与 both 计数）", ""]
@@ -665,6 +664,29 @@ def render_markdown(results, *, meta) -> str:
             lines.append(f"| {markdown_code(rule_id)} | {len(grouped[rule_id])}"
                          f" | {markdown_cell(reason)} |")
         lines.append("")
+
+        # 动手表只列前 N 条规则：把截断量算出来并明示（不许硬编码）
+        shown_counts = sum(entry.get("count", 0) for entry in visible_top)
+        actionable = [finding for finding in gathered_all
+                      if ac.effective_action(finding) is not None
+                      and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
+                      and not ac.is_optional_hardening(finding)]
+        actionable_total = len(actionable)
+        remainder = actionable_total - shown_counts
+        if remainder > 0:
+            shown_ids = {entry["rule_id"] for entry in visible_top}
+            rest = {}
+            for finding in actionable:
+                if finding.rule_id in shown_ids:
+                    continue
+                rest[finding.rule_id] = rest.get(finding.rule_id, 0) + 1
+            rest_txt = "、".join(f"{markdown_code(rule)}（{count}）"
+                                for rule, count in sorted(rest.items(),
+                                                          key=lambda item: -item[1]))
+            lines.append(
+                f"> 本表按命中数列出前 {len(visible_top)} 条规则（共 {shown_counts} 条）；"
+                f"其余 {remainder} 条分属以下规则，逐条见 `--json`：{rest_txt}")
+            lines.append("")
 
     # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
     # 注意：report.py 里已有同名函数 all_findings()，这里不抢它的名字
