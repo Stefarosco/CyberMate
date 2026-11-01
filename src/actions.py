@@ -561,6 +561,16 @@ def csrf_cookie_name(finding) -> str | None:
 # 同一个句子里既说"会出问题"又放在"不用管"的表里，等于自我矛盾。
 # ---------------------------------------------------------------------------
 IGNORE_REASONS = {
+    # 2.6：可选桶的理由也要回答"为什么可以晚点"，不能放"该修的论证"（2.4.8-Y2 第 4 条）
+    "header.x-xss-protection-legacy":
+        "该头已被现代浏览器忽略，差异只出现在极低占比的旧内核上；可以晚点改，"
+        "但不要用删除代替（删除不等于关闭）。",
+    "header.csp-report-only-only":
+        "已有 Report-Only 说明策略本身写好了，切成强制只是换一个头名，"
+        "风险已在观察期内被量化；择期切换即可。",
+    "header.missing-permissions-policy":
+        "默认行为只是「页面可以申请」这些能力，能否拿到还取决于用户授权，"
+        "不涉及数据外泄；按业务需要逐项收紧即可。",
     "cookie.missing-httponly":
         "这批都是 CSRF token cookie（_xsrf / __Host-js_csrf）：加了 HttpOnly 前端读不到 "
         "token，表单/接口调用会失败；其它 cookie 缺 HttpOnly 仍应补。",
