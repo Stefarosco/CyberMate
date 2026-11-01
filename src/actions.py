@@ -537,8 +537,14 @@ def aggregate(findings, *, files_by_rule=None):
                 row["severity"] = finding.severity
 
     rows = list(buckets.values())
+    rank = {"must-fix": 0, "should-fix": 1, "optional": 2, "ignore": 3}
     for row in rows:
         row["files"] = files_by_rule.get(row["rule_id"], 1)
+        # 3.0-B.5：主档位必须与构成一致——取条数最多的那个，同级按 must>should>optional>ignore。
+        # 先到先得会把"1 条 optional + 3 条 should-fix"标成 optional（渲染与语义都错）。
+        if row.get("verdicts"):
+            row["verdict"] = max(row["verdicts"].items(),
+                                 key=lambda kv: (kv[1], -rank.get(kv[0], 9)))[0]
     rows.sort(key=lambda item: (sort_key(item["rule_id"]),
                                 -SEVERITY_RANK[item["severity"]],
                                 -item["count"], item["target"]))
