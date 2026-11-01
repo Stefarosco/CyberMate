@@ -32,7 +32,7 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 </head>
 <body>
 <h1>示例客户 —— 响应头配置体检报告</h1>
-<p class="meta">生成时间：2026-11-01T11:23:50Z ｜ 工具版本：unknown ｜ https_hint：auto ｜ 输入：3 项（成功 3 / 失败 0）</p>
+<p class="meta">生成时间：2026-11-01T11:56:15Z ｜ 工具版本：unknown ｜ https_hint：auto ｜ 输入：3 项（成功 3 / 失败 0）</p>
 <h2>结论</h2>
 <p>3 份报文共 35 条信号：2 条要立刻处理、14 条尽快修、8 条可选加固、9 条加固建议（有空再修）、2 条可忽略。五项相加等于总数（8 + 9 = 17 条 optional）；下面按影响排序列出该动手的部分。</p>
 <h2>现在就要动手（16 条）</h2>
@@ -57,6 +57,7 @@ td>有空再修</td><td>后端</td><td>注意 require-corp 会打断未声明 CO
 <p>聚合只是索引：下面「输入明细」保留全部 35 条 finding 与逐条证据，未删除任何一条。</p>
 <h2>输入明细</h2>
 <h3>1. <code>py_github_head.raw</code></h3>
+<p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
 <p class="meta">格式：raw ｜ 事务数：1 ｜ 本文件全部信号 8 条（high 0 / medium 0 / low 4 / info 4）</p>
 <h4><code>cookie.expires-too-long</code> <span class="sev-low">low</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>Set-Cookie</code></td></tr><tr><td>证据</td><td><mark>Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax</mark></td></tr><tr><td>处置</td><td>optional（有空再修）</td></tr><tr><td>谁改</td><td>后端</td></tr><tr><td>改什么</td><td>把 Max-Age 收到 30 天以内，或改为会话 Cookie（不写 Max-Age/Expires）</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -iE &#x27;max-age|expires&#x27;</code></td></tr><tr><td>不改会怎样</td><td>长期有效会放大被窃取后的窗口，但不属必须动。</td></tr><tr><td>依据</td><td>「_octo」的 Expires=Sun, 31 Oct 2027 13:58:42 GMT 距固定基准 2026-01-01 超过 400 天（基准固定，保证隔天重跑结论一致）。</td></tr><tr><td>参考</td><td>RFC 6265bis §4.1.2.2, OWASP WSTG-SESS-02</td></tr></tbody></table>
@@ -79,6 +80,8 @@ ndows.net productionresultssa32.blob.core.windows.net github-production-reposito
 content.com www.youtube-nocookie.com; img-src &#x27;self&#x27; data: blob: github.githubassets.com media.githubusercontent.com camo.githubusercontent.com identicons.github.com avatars.githubusercontent.com private-avatars.githubusercontent.com github-cloud.s3.amazonaws.com objects.githubusercontent.com release-assets.githubusercontent.com secured-user-images.githubusercontent.com user-images.githubusercontent.com private-user-images.githubusercontent.com opengraph.githubassets.com repository-images.githubusercontent.com marketplace-screenshots.githubusercontent.com copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/ github-production-user-asset-6210df.s3.amazonaws.com customer-stories-feed.github.com spotlights-feed.github.com explore-feed.github.com *.googleusercontent.com objects-origin.githubusercontent.com *.githubusercontent.com images.ctfassets.net/8aevphvgewt
 8/; manifest-src &#x27;self&#x27;; media-src github.com user-images.githubusercontent.com secured-user-images.githubusercontent.com private-user-images.githubusercontent.com github-production-user-asset-6210df.s3.amazonaws.com gist.github.com github.githubassets.com assets.ctfassets.net/8aevphvgewt8/ videos.ctfassets.net/8aevphvgewt8/; script-src github.githubassets.com &#x27;sha256-6AKuI+cDd1MoUL1u4eqrA9PXmnPAkOB4h7421hPUUm0=&#x27;; style-src &#x27;unsafe-inline&#x27; github.githubassets.com; upgrade-insecure-requests; worker-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/</pre></details></td></tr><tr><td>处置</td><td>should-fix（尽快修）</td></tr><tr><td>谁改</td><td>后端</td></tr><tr><td>改什么</td><td>把 CSP 里的 `&#x27;unsafe-inline&#x27;` 换成 nonce/hash（如 `script-src &#x27;nonce-&lt;随机串&gt;&#x27;`），把 `&#x27;unsafe-eval&#x27;` 去掉，把单独的 `*` 收窄成明确来源</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i content-security-policy</code></td></tr><tr><td>不改会怎样</td><td>CSP 对注入脚本基本不起拦截作用，XSS 一旦出现就等于没有防线。</td></tr><tr><td>依据</td><td>CSP 含弱来源：style-src:unsafe-inline（仅非脚本类指令命中，影响较低）。只按指令名与来源标记匹配，未做完整 CSP 语法解析。</td></tr><tr><td>参考</td><td>CSP Level 3 §6.1, CWE-79</td></tr></tbody></table>
 <h3>2. <code>py_dropbox_home.raw</code></h3>
+<p class="meta">输入注记：规范化文本含 latin-1 之外的字符，改用 utf-8 编码</p>
+<p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
 <p class="meta">格式：raw ｜ 事务数：1 ｜ 本文件全部信号 14 条（high 0 / medium 1 / low 9 / info 4）</p>
 <h4><code>header.weak-csp</code> <span class="sev-medium">medium</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>Content-Security-Policy</code></td></tr><tr><td>证据</td><td><details><summary>证据（2272 字符，点击展开）</summary><pre>Content-Security-Policy: base-uri &#x27;self&#x27;; child-src https://www.dropbox.com/static/serviceworker/ blob:; connect-src https://* ws://127.0.0.1:*/ws blob: wss://dsimports.dropbox.com/; default-src &#x27;none&#x27;; font-src &#x27;self&#x27; data: https://*; form-action &#x27;self&#x27; https://www.dropbox.com/ https://dl-web.dropbox.com/ https://photos.dropbox.com/ https://paper.dropbox.com/ https://showcase.dropbox.com/ https://www.hellofax.com/ https://app.hellofax.com/ https://www.hellosign.com/ https://app.hellosign.com/ https://docsend.com/ https://www.docsend.com/ https://help.dropbox.com/ https://navi.dropbox.jp/ https://a.sprig.com/ https://selfguidedlearning.dropboxbusiness.com/ https://instructorledlearning.dropboxbusiness.com/ https://sales.dropboxbusiness.com/ https://accounts.google.com/ https://api.login.yahoo.com/ https://login.yahoo.com/ https://experience.dropbox.com/ https://pal-test.adyen.com https:/
@@ -113,6 +116,9 @@ tps://applepay.cdn-apple.com https://snippet.meticulous.ai/record/ https://edge.
 <h4><code>header.x-xss-protection-legacy</code> <span class="sev-info">info</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>X-Xss-Protection</code></td></tr><tr><td>证据</td><td><mark>X-Xss-Protection: 1; mode=block</mark></td></tr><tr><td>处置</td><td>optional（有空再修）</td></tr><tr><td>谁改</td><td>运维</td></tr><tr><td>改什么</td><td>显式写成 X-XSS-Protection: 0（不要用删除代替关闭：删除不等于关闭，旧内核仍默认启用）</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^x-xss-protection&#x27;</code></td></tr><tr><td>不改会怎样</td><td>旧版 XSS 过滤器已被现代浏览器移除或忽略，留着不会增加防护，反而在某些旧内核上可被用来放大 XSS。</td></tr><tr><td>依据</td><td>X-XSS-Protection 处于启用态（值 1）。该头已被现代浏览器移除或忽略，旧版 XSS 过滤器本身可被用于绕过 CSP 或放大 XSS；正确的处理是显式写成 X-XSS-Protection: 0。删除该头不等于关闭（旧内核仍默认启用），因此不把删除当推荐动作。</td></tr><tr><td>参考</td><td>OWASP Secure Headers Project: X-XSS-Protection</td></tr></tbody></table>
 <h3>3. <code>wire_gzip-session.raw</code></h3>
+<p class="meta">输入注记：源文件不是合法 UTF-8，按 latin-1 解码（保留字节）</p>
+<p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
+<p class="meta">输入注记：事务 0：正文为 gzip 压缩，未解压（证据保持原样，正文类判据不适用）</p>
 <p class="meta">格式：raw ｜ 事务数：1 ｜ 本文件全部信号 13 条（high 0 / medium 4 / low 4 / info 5）</p>
 <h4><code>cookie.missing-httponly</code> <span class="sev-medium">medium</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>Set-Cookie</code></td></tr><tr><td>证据</td><td><mark>Set-Cookie: sid=REDACTED; Path=/</mark></td></tr><tr><td>处置</td><td>should-fix（尽快修）</td></tr><tr><td>谁改</td><td>后端</td></tr><tr><td>改什么</td><td>在 Set-Cookie 里补 HttpOnly 属性，例如 `Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax`</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -i httponly</code></td></tr><tr><td>不改会怎样</td><td>脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。</td></tr><tr><td>依据</td><td>会话类 Cookie（显式名单）「sid」没有 HttpOnly 属性，脚本可读；名字属会话凭据，一旦被脚本读取影响更大。</td></tr><tr><td>参考</td><td>RFC 6265bis §4.1.3, CWE-1004</td></tr></tbody></table>
@@ -156,7 +162,7 @@ tps://applepay.cdn-apple.com https://snippet.meticulous.ai/record/ https://edge.
 <li>curl -v 不承载正文：适配器按「无正文」处理，并把 [data not shown] 记进 notes。</li>
 <li>raw 的请求/响应分界按声明长度消费后再找状态行；正文里恰有一行以 HTTP/ 开头且声明长度不可用时，可能误判分界。</li>
 <li>HAR 不补 Content-Length：源报文没有定界信息时正文只存在于原始字节里，因此依赖定界的规则（如请求带正文）不会触发。</li>
-<li>HTTP/2、HTTP/3 的版本串补齐为 x.0 才能通过请求行校验；本工具不实现长连接与帧层语义。</li>
+<li>HTTP/2、HTTP/3 的版本串会被归一（`h2`/`h3`/`h2c`/`HTTP/2` → `HTTP/2.0` 等）才能通过请求行校验；本工具不实现长连接与帧层语义（HAR 里的 h2 头已经是解码后的明文头）。</li>
 <li>Burp 的 &lt;url&gt;/&lt;host&gt;/&lt;mimetype&gt;/&lt;extension&gt;/&lt;comment&gt; 只进 notes，不参与判定。</li>
 <li>正文为 gzip/deflate/br/zstd 压缩时不解压，正文相关判据记 not-applicable。</li>
 <li>证据以规范化文本（canonical_text）为基准，不是原始文件；HAR 等格式的原文里找不到头行原文属正常。</li>
