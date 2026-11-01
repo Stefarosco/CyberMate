@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -1408,6 +1409,79 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
     return bound_line_lengths(render_markdown(results, meta=meta))
 
 
+# ── 遮罩（3.0-C）────────────────────────────────────────────────────────────
+# 报告是要发给客户的。原样带出 `Set-Cookie: sess=TOPSECRET` 等于把凭据散出去
+# （实测一份 3 输入的报告里，会话值在 md 出现 5 次、json 13 次）。
+# 本项目判的是 Cookie 的**名字与属性**（HttpOnly / Secure / SameSite / 前缀），
+# 从不判值，所以遮值对任何规则都没有影响。
+_REDACT_HEADERS = ("set-cookie:", "cookie:", "authorization:", "proxy-authorization:")
+_COOKIE_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_.\-])([A-Za-z0-9_.\-]{1,64})=([^;\s,]{1,512})")
+# Cookie 的**属性**不是值：Path=/、Domain=.x.com、Max-Age=3600 必须原样保留，
+# 否则报告里的"属性是否设置"就没法复核了（而本项目判的正是属性）。
+_COOKIE_ATTRIBUTES = frozenset({
+    "path", "domain", "expires", "max-age", "samesite", "secure", "httponly",
+    "priority", "partitioned", "version", "comment", "samesite=lax",
+})
+
+
+_REDACT_HEADER_RE = re.compile(
+    r"(?i)\b(set-cookie|cookie|proxy-authorization|authorization)\s*:\s*([^|\n\r`]+)")
+
+
+def _redact_pairs(text: str) -> str:
+    """把一段 `name=value; attr=attr` 里的值遮掉，属性保留。"""
+    def _sub(m):
+        name = m.group(1)
+        value = m.group(2)
+        if name.lower() in _COOKIE_ATTRIBUTES:
+            return m.group(0)                     # 属性不是值，保留
+        # 模板里的占位值（`sid=...` / `sid=<值>`）不是真凭据：遮了会把
+        # 「例如 Set-Cookie: sid=...; Secure」这种可以照抄的示例也毁掉。
+        if set(value) <= {".", "<", ">", "*", "x", "X"}:
+            return m.group(0)
+        return name + "=REDACTED"
+
+    return _COOKIE_TOKEN_RE.sub(_sub, text)
+
+
+def _redact_match(m) -> str:
+    name = m.group(1)
+    body = m.group(2)
+    low = name.lower()
+    if low.endswith("authorization"):
+        parts = body.split()
+        if len(parts) >= 2:
+            return f"{name}: {parts[0]} REDACTED"
+        return f"{name}: REDACTED"
+    return f"{name}: " + _redact_pairs(body)
+
+
+def redact_text(text: str) -> str:
+    """遮掉 Cookie / 凭据的**值**，保留名字与属性。
+
+    **必须全篇搜，不能只看行首**：报告里的证据长这样——
+    `| 3 | cookie.missing-httponly | 后端 | … Set-Cookie: sess=TOPSECRET … |`，
+    行首是表格序号，按行首判会一条都遮不到（第一版就是这么错的）。
+    """
+    return _REDACT_HEADER_RE.sub(_redact_match, text)
+
+
+def count_sensitive_values(results) -> int:
+    """统计输出里**会出现**的 cookie/凭据值条数（用于"要不要遮"的告警）。"""
+    count = 0
+    for item in results:
+        if not item.ok:
+            continue
+        for finding in item.findings:
+            for text in (finding.evidence or "", finding.rationale or ""):
+                for line in text.split("\n"):
+                    head = line.partition(":")[0].strip().lower()
+                    if head in ("set-cookie", "cookie", "authorization",
+                                "proxy-authorization"):
+                        count += max(1, len(_COOKIE_TOKEN_RE.findall(line)))
+    return count
+
+
 def build_json_text(results, meta) -> str:
     """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。"""
     findings = []
@@ -1537,6 +1611,9 @@ def main(argv=None) -> int:
                         help="并入第三方对账结果（src.ingest 输出的 agree.json）")
     parser.add_argument("--no-aggregate", action="store_true",
                         help="关闭聚合视图（明细始终保留）")
+    parser.add_argument("--redact", action="store_true",
+                        help="把 Set-Cookie / Cookie / Authorization 的**值**替换为 "
+                             "REDACTED（保留 cookie 名与属性）；不加会在含原文时告警")
     parser.add_argument("--json", action="store_true",
                         help="输出 JSON（含 actions 映射、top_actions、aggregates、findings）")
     args = parser.parse_args(argv)
@@ -1598,6 +1675,17 @@ def main(argv=None) -> int:
         text = bound_line_lengths(render_html(results, meta=meta))
     else:
         text = bound_line_lengths(render_markdown(results, meta=meta))
+
+    # 3.0-C：报告是要发出去的，原样带 Cookie 值等于散凭据。
+    # 不默认改写（会破坏"证据是输入原样子串"这条铁律），但**默认必须告警**——
+    # 静默带出去才是问题，"我知道并选择了"不是。
+    sensitive = count_sensitive_values(results)
+    if getattr(args, "redact", False):
+        text = redact_text(text)
+        print(f"已遮罩 Cookie/凭据值（{sensitive} 处；名字与属性保留）", file=sys.stderr)
+    elif sensitive:
+        print(f"提示：本报告含 {sensitive} 处 Cookie/凭据原文。"
+              f"对外发送请加 --redact（只遮值，保留名字与属性）", file=sys.stderr)
 
     if args.output:
         write_report(text, args.output)
