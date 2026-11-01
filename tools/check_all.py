@@ -102,10 +102,13 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
                           encoding="utf-8", errors="replace")
     ok = proc.returncode in ok_codes
     RESULTS.append((name, ok, proc))
-    if not ok:
-        PRINTED_FAILURES.append(name)
     tail = (proc.stdout or proc.stderr or "").strip().splitlines()
-    print(f"[{'PASS' if ok else 'FAIL'}] {name}")
+    line = f"[{'PASS' if ok else 'FAIL'}] {name}"
+    print(line)
+    # 判决依据是**打印出来的那行**，不是 ok 变量：否则显示逻辑被改坏时会出现
+    # "打印 FAIL、判决通过"，而这个清单的名字还叫 PRINTED_FAILURES。
+    if line.startswith("[FAIL]"):
+        PRINTED_FAILURES.append(name)
     for line in tail[-2:]:
         print(f"        {line}")
     return proc
@@ -113,9 +116,10 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
 
 def record(name, ok, detail):
     RESULTS.append((name, ok, None))
-    if not ok:
+    line = f"[{'PASS' if ok else 'FAIL'}] {name}"
+    print(f"{line}\n        {detail}")
+    if line.startswith("[FAIL]"):
         PRINTED_FAILURES.append(name)
-    print(f"[{'PASS' if ok else 'FAIL'}] {name}\n        {detail}")
 
 
 def main():
