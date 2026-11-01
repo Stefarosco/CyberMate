@@ -101,10 +101,12 @@ ACTIONS = {
         impact="Chrome 等浏览器会直接丢弃这枚 Cookie，登录态时有时无。",
     ),
     "cookie.domain-too-wide": Action(
-        verdict="should-fix", who="后端",
-        how="把 Domain 收窄到具体主机或去掉 Domain 属性（默认只作用于当前主机）",
+        verdict="optional", who="后端",
+        how=("把 Domain 改成站点自己的具体域（如 example.com）或整条去掉 Domain 属性；"
+             "公共后缀（.com / .co.uk 这类）浏览器会直接丢弃该 Cookie"),
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i domain",
-        impact="同一主域下的任意子域（包括别人托管的一个子域）都能收到这枚 Cookie。",
+        impact=("这枚 Cookie 的 Domain 是公共后缀，浏览器会直接丢弃它，登录态根本不会保存——"
+                "这是配置错误，不是安全风险。"),
     ),
     "cookie.expires-too-long": Action(
         verdict="optional", who="后端",
@@ -275,7 +277,9 @@ ACTIONS = {
         how=("响应头加 Permissions-Policy: camera=(self), microphone=(self), "
              "geolocation=(self)，只允许本站使用，再按业务需要逐项放开"),
         verify="curl -sI https://<域名>/ | grep -i '^permissions-policy'",
-        impact="页面及嵌入的 iframe 默认可申请摄像头、麦克风、定位等敏感能力。",
+        impact=("缺这个头不会让跨源 iframe 获得这些能力（camera/microphone/geolocation 的"
+                "默认允许列表本来就是 self）；真正后果是**无法进一步收紧**——"
+                "不能用 () 彻底关掉，也不能只放给某个合作方。"),
     ),
     # --- §2.7 新增（4 条） --------------------------------------------------
     "header.missing-coop": Action(

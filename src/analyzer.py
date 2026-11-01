@@ -782,14 +782,17 @@ def _judge_cookie_domain(ctx, cookie: Cookie, evidence: str):
         ctx.skip("cookie.domain-too-wide", "Domain=localhost 本地场景不判定")
         return
     if "." in normalized:
+        # X2：真正过宽但合法的 .example.com 需要 PSL，本项目不判（已知局限）
         return
     ctx.emit(
         "cookie.domain-too-wide", evidence=evidence, where="response",
-        header="Set-Cookie",
+        header="Set-Cookie", severity="info",
         rationale=(
             f"「{cookie.name}」的 Domain={value} 去掉前导点后只剩一段"
-            f"「{normalized}」；本工具无公共后缀表，内网单标签域无法与顶级域区分，"
-            "按标签数量判为过宽信号。"
+            f"「{normalized}」——这是公共后缀形态：RFC 6265bis 要求浏览器**直接丢弃**"
+            "这类 Cookie，登录态根本不会保存。所以它是配置错误（功能失效），"
+            "不是「任意子域都能收到」的安全风险。"
+            "本工具无公共后缀表，真正过宽但合法的 .example.com 不判。"
         ),
     )
 
@@ -928,6 +931,12 @@ def _rule_hsts(ctx):
     response = ctx.response
     if ctx.https_hint is False:
         return                      # 明文：两条都 not-applicable，不标 checked
+    if ctx.https_hint is None:
+        # X1：未知 ≠ 检查过。clean 会让覆盖审计把没查过的算成查过了
+        reason = "传输方式未知（https_hint=None），无法判断 HSTS 是否生效"
+        ctx.skip("header.missing-hsts", reason)
+        ctx.skip("header.hsts-short-max-age", reason)
+        return
     pairs = response.headers.get_all_raw("Strict-Transport-Security")
     if not pairs:
         if ctx.https_hint is True:
@@ -1714,11 +1723,23 @@ def _has_no_store(headers) -> bool:
     return False
 
 
+# X4：认 `key=value` 与 JSON 的 `"key": "value"` 两种形态，值必须非空
+_BODY_SECRET_RE = re.compile(
+    r"(password|passwd|token|secret)['\"]?\s*[:=]\s*['\"]?([^\s&\"',<>}]+)",
+    re.IGNORECASE)
+_TAG_RE = re.compile(r"<[^>]*>")
+
+
 def _sensitive_body_line(response):
-    """响应正文里第一条含敏感字面量的行（证据用）；没有返回 None。"""
+    """X4：正文里出现**非空 name=value** 的敏感字段才算。
+
+    登录页里写 `<input type="password" name="password">` 只是字段名，不是泄露；
+    所以先剥掉 HTML 标签与属性，再要求 `password=...` 形式且值非空。
+    """
     for line in response.headers.trailing_lines:
-        lowered = line.lower()
-        if any(keyword in lowered for keyword in SENSITIVE_BODY_KEYWORDS):
+        text = _TAG_RE.sub(" ", line)
+        match = _BODY_SECRET_RE.search(text)
+        if match and match.group(2).strip():
             return line
     return None
 
@@ -1818,14 +1839,25 @@ def _rule_cache_on_sensitive(ctx):
         return
     if not _response_has_body(response):
         return
+    # X5：只有会话类 Cookie 才算「已认证」——分析类（_ga/_gid/_fbp/cfz_*）每个请求都有，
+    # 认了就会把规则稀释成背景噪声
     raw_name, raw_value = cookie_pairs[0]
+    session_cookie = None
+    for pair in re.split(r";\s*", raw_value):
+        name = pair.split("=", 1)[0].strip()
+        if name and is_explicit_session_name(name):
+            session_cookie = name
+            break
+    if session_cookie is None:
+        return
     ctx.emit(
         # 裁决 §E-S1：where = evidence 的来源侧。这条的判定对象是响应（缺 no-store），
         # 但证据取自请求的 Cookie 行，所以 where="request"，并在 rationale 里说清两者关系。
         "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
         where="request", header=raw_name, severity="info",
         rationale=(
-            "带 Cookie 的 GET 未禁缓存：判定针对响应缺 Cache-Control: no-store，"
+            f"带会话类 Cookie「{session_cookie}」的 GET 未禁缓存："
+            "判定针对响应缺 Cache-Control: no-store，"
             "证据取自请求的 Cookie 行；请求携带凭据、响应有正文，"
             "可能被共享缓存留存（CWE-525）。"
         ),

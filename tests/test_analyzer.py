@@ -353,7 +353,7 @@ class TestCoverage(unittest.TestCase):
 
     def test_skipped_only_holds_evidence_shortage(self):
         allowed = {
-            "未知是否 HTTPS",
+            "传输方式未知",
             "重复头只判第一条",
             "Domain=localhost 本地场景不判定",
             "Domain 值为空，无法判定",
@@ -453,8 +453,8 @@ class TestHttpsHint(unittest.TestCase):
 
     def test_none_puts_hsts_in_skipped(self):
         report = analyze_sample("headers_missing.txt", https_hint=None)
-        self.assertIn("未知是否 HTTPS",
-                      skipped_reasons(report, "header.missing-hsts"))
+        self.assertTrue(any("传输方式未知" in reason
+                            for reason in skipped_reasons(report, "header.missing-hsts")))
         self.assertNotIn("header.missing-hsts", ids_of(report))
 
     def test_true_reports_missing_hsts(self):
@@ -485,8 +485,9 @@ class TestHttpsHint(unittest.TestCase):
 
     def test_cookie_over_http_skipped_when_unknown(self):
         report = analyze_sample("request_side.txt", https_hint=None)
-        self.assertIn("未知是否 HTTPS",
-                      skipped_reasons(report, "request.cookie-over-http"))
+        # request.cookie-over-http 的 skip 原因没改（仍是「未知是否 HTTPS」）
+        self.assertTrue(any("未知是否 HTTPS" in reason
+                            for reason in skipped_reasons(report, "request.cookie-over-http")))
 
     def test_missing_secure_reported_on_plain_http(self):
         report = analyze_text(make_doc(resp_headers=[("Set-Cookie", " a=1")]),
@@ -675,10 +676,11 @@ class TestCookieRules(unittest.TestCase):
         self.assertNotIn("cookie.samesite-none-without-secure",
                          ids_of(self.cookie_report([" sid=1; SameSite=None; Secure"])))
 
-    def test_domain_single_label_is_medium(self):
+    def test_domain_single_label_is_info(self):
+        # X2（2.7.7）：公共后缀形态的 Cookie 会被浏览器直接丢弃 → 配置错误（功能失效），降 info
         report = self.cookie_report([" a=1; Domain=com; Secure; HttpOnly; SameSite=Lax"])
         finding = only(report, "cookie.domain-too-wide")[0]
-        self.assertEqual(finding.severity, "medium")
+        self.assertEqual(finding.severity, "info")
         self.assertIn("公共后缀表", finding.rationale)
 
     def test_domain_leading_dot_single_label_fires(self):
@@ -1459,7 +1461,7 @@ class TestCli(unittest.TestCase):
         payload = json.loads(self.run_cli([
             str(SAMPLES_DIR / "headers_missing.txt"), "--json",
         ])[1])
-        self.assertIn(["header.missing-hsts", "未知是否 HTTPS"], payload["skipped"])
+        self.assertIn(["header.missing-hsts", "传输方式未知（https_hint=None），无法判断 HSTS 是否生效"], payload["skipped"])
 
     def test_cli_unknown_rule_exit_two(self):
         self.assertEqual(self.run_cli([str(SAMPLE_FILE), "--rules", "nope.nope"])[0], 2)
@@ -1685,7 +1687,7 @@ class TestCacheOnSensitiveGetTrigger(unittest.TestCase):
         self.assertEqual([f.severity for f in found], ["info"])
 
     def test_rationale_mentions_authenticated_get(self):
-        self.assertIn("带 Cookie 的 GET 未禁缓存", self.findings(self.doc())[0].rationale)
+        self.assertIn("带会话类 Cookie", self.findings(self.doc())[0].rationale)
 
     def test_evidence_is_request_cookie_line(self):
         self.assertEqual(self.findings(self.doc())[0].evidence, "Cookie: sid=1")

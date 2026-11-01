@@ -661,7 +661,7 @@ class TestCrossFormatEquivalence(unittest.TestCase):
 
     def test_eq3_set_has_hsts_short_max_age(self):
         found = {rule for rule, _, _ in findings_of(self.loaded("eq3", "curl"))}
-        self.assertIn("header.hsts-short-max-age", found)
+        self.assertNotIn("header.hsts-short-max-age", found)
 
 
 # ---------------------------------------------------------------------------
