@@ -211,7 +211,9 @@ ACTIONS = {
         verdict="optional", who="后端",
         how="HTML 响应加 `Referrer-Policy: strict-origin-when-cross-origin`",
         verify="curl -sI https://<域名>/ | grep -i referrer-policy",
-        impact="跳转到第三方时可能把带查询参数的完整 URL 一起送出去（可能含 token）。",
+        impact=("跳转到第三方时可能把带查询参数的完整 URL 一起送出去（可能含 token）。"
+                "注意方向：不设时现代浏览器默认 strict-origin-when-cross-origin（安全），"
+                "本项只是少一层显式声明；把值写成不安全的值反而更糟 → 见 referrer-policy-unsafe。"),
     ),
     "header.cache-on-sensitive": Action(
         verdict="should-fix", who="后端",
@@ -355,7 +357,8 @@ ACTIONS = {
              "直接写 no-referrer。不要留 unsafe-url ——它会连查询串一起发出去"),
         verify=("curl -sI https://<域名>/ | grep -i '^referrer-policy'"),
         impact=("完整 URL（含查询串里的 token、订单号等）会随请求发给第三方，"
-                "比不写这个头更差。"),
+                "比不写这个头更差。档位不降：写错比不写更危险，"
+                "所以它留在「现在就要动手」，不像 missing-referrer-policy 那样算加固建议。"),
     ),
 }
 

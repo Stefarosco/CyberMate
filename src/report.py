@@ -1447,6 +1447,18 @@ def main(argv=None) -> int:
         except (OSError, json.JSONDecodeError) as exc:
             print(f"错误：读取第三方结果失败：{exc}", file=sys.stderr)
             return 2
+        # D5（3.0-B.3）：文件格式不对不许静默成「0 条」——那看起来像「对账结果为空」
+        _tp = meta["third_party"]
+        if not isinstance(_tp, dict) or "entries" not in _tp:
+            looks_raw = isinstance(_tp, dict) and ({"alerts", "site", "@version"} & set(_tp))
+            print("错误：--third-party 需要 src.ingest 的输出（含 entries / sections 键）。",
+                  file=sys.stderr)
+            if looks_raw:
+                print("你给的文件看起来是第三方工具的原始报告（含 alerts / site 等键）。",
+                      file=sys.stderr)
+            print("先跑：python -m src.ingest humble <原始文件> --input <抓包目录> -o agree.json",
+                  file=sys.stderr)
+            return 2
     if args.format == "json":
         text = build_json_text(results, meta)
     elif args.format == "html":
