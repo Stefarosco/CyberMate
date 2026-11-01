@@ -3,13 +3,12 @@
 # 比对：  python tools/gen_baseline.py --check
 
 === python tools/check_review.py ===
-本文件通过 137/137
-137/137 = 100.0%   （门槛 ≥80% → 需 ≥110 条）
+本文件通过 156/156
+156/156 = 100.0%   （门槛 ≥80% → 需 ≥125 条）
 
 === python tools/exc_check.py ===
-[VACUOUS] E5 X-XSS-Protection: 0 不得建议改 1（语料未触发 → 无从验证（空过，不算证据））
-已核对 44 条聚合行的 how、7 条忽略理由；例外命中 0 条
-例外类别 8 类：真触发 7 类，空过 1 类
+已核对 50 条聚合行的 how、10 条忽略理由；例外命中 0 条
+例外类别 8 类：真触发 8 类，空过 0 类
 
 === python tools/m94_check.py ===
 合计 7 项，PASS 7，FAIL 0
