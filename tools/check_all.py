@@ -97,6 +97,40 @@ def discover_gates():
     return gates
 
 
+def check_inline_items(self_path=None):
+    """内联项形态自检：INLINE_LABELS 的每一项都必须在源码里真的出现，
+    且「真实语料 failed==0」必须带 verify=（独立复算）。
+
+    为什么要 AST 而不是 grep：`verify=None` 也能被 grep 到 —— AST 节点恒为真，
+    只有判断"它指向 Name/Attribute/Call"才挡得住"钩子被摘掉却没人发现"。
+    `--skip-slow` 时全量用例不跑，这一项仍然跑，所以它是那种场景下的兜底。
+    """
+    path = Path(self_path or __file__)
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    constants = {node.value for node in ast.walk(tree)
+                 if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    record_calls = {}
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "record"):
+            continue
+        if node.args and isinstance(node.args[0], ast.Constant):
+            record_calls[node.args[0].value] = node
+    problems = []
+    for label in INLINE_LABELS:
+        if label not in constants:
+            problems.append(f"「{label}」没有出现在源码里")
+    corpus = record_calls.get("真实语料 failed==0")
+    if corpus is None:
+        problems.append("「真实语料 failed==0」不是一条 record(...) 调用")
+    else:
+        hooks = [kw.value for kw in corpus.keywords if kw.arg == "verify"]
+        if not hooks:
+            problems.append("「真实语料 failed==0」没声明 verify=（独立复算）")
+        elif not isinstance(hooks[0], (ast.Name, ast.Attribute, ast.Call)):
+            problems.append("「真实语料 failed==0」的 verify 不是可调用对象（被置空？）")
+    return problems
+
+
 def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
     proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
@@ -182,6 +216,9 @@ def main():
     print()
 
     gates = discover_gates()
+    inline_problems = check_inline_items()
+    if inline_problems:
+        record("内联项形态自检", False, "；".join(inline_problems))
     if BROKEN_GUARDS:
         record("门禁脚本可解析", False,
                "这些守卫脚本语法错误，等于从门禁里消失了：" +
