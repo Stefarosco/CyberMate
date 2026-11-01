@@ -2256,9 +2256,14 @@ class TestCompressedBodyG3(LoaderCase):
                 self.assertTrue(any("压缩" in note for note in loaded.notes),
                                 f"G3：notes 必须记压缩未解压，实际 {loaded.notes!r}")
                 report = analyze(loaded.exchange, https_hint=True)
+                # 裁决 2.7.3-S3 把两件事拆开了：
+                #   not-applicable = 这条规则对这个响应根本不适用
+                #   skipped        = 规则适用，但某一部分（这里是正文）判不了
+                # 压缩只影响触发点①「正文含敏感字面量」，所以记 skipped；
+                # 记 not-applicable 会把「判不了」说成「不适用」，正好是漏报的掩护。
                 self.assertEqual(report.coverage.get("header.cache-on-sensitive"),
-                                 "not-applicable",
-                                 "G3：依赖正文的规则在压缩正文上必须记 not-applicable")
+                                 "skipped",
+                                 "S3：规则适用、仅正文触发点判不了 -> skipped（不是 not-applicable）")
 
 
 # ===========================================================================

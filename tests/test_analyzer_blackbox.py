@@ -2300,9 +2300,11 @@ JSON_TYPE = "Content-Type: application/json"
 class Rule26Case(BlackboxCase):
     """2.6 公共脚手架。"""
 
-    def report_for(self, *headers, status_line="HTTP/1.1 200 OK", **kwargs):
+    def report_for(self, *headers, status_line="HTTP/1.1 200 OK", https_hint=True, **kwargs):
+        # https_hint 必须可覆盖：S1/S5 这类"明文 vs HTTPS"判据全靠它，
+        # 写死 True 会让用例在错误的场景里跑（我第一次就把 S1 跑成了 HTTPS）。
         document = make_document(status_line=status_line, response_headers=list(headers))
-        return document, self.analyze(document, https_hint=True, **kwargs)
+        return document, self.analyze(document, https_hint=https_hint, **kwargs)
 
     def coverage_of(self, report, rule_id):
         self.assertIn(rule_id, report.coverage, f"{rule_id} 必须出现在 coverage 里")
@@ -3512,3 +3514,182 @@ class TestHowOrderingAndExplanation(Rule26Case):
         self.assertIn("unsafe-none", how, f"C4：how 必须提到 unsafe-none，实际 {how!r}")
         self.assertTrue(any(word in how for word in ("等于关闭", "等于没设", "和没设", "与不设", "关闭保护")),
                         f"C4：how 必须解释 unsafe-none 等于关闭，实际 {how!r}")
+
+
+# ===========================================================================
+# 2.7.3 裁决（`9ba188b`，S1–S5）—— 明文 HSTS / max-age=0 / gzip 误豁免 / private 误报 / Secure 顺序
+#
+# S1 明文响应上 HSTS 不适用（RFC 6797 §8）→ missing-hsts 与 hsts-short-max-age 都 not-applicable，
+#    **不许记 clean**（clean = 检查过且正确，而这里根本没生效）
+# S2 max-age=0 是删除策略 → 等同关闭 → missing-hsts low
+# S3 gzip 只影响触发点①（正文含敏感字面量 → skipped），②（会话 Cookie 名）③（带 Cookie 的 GET）不受影响
+# S4 Cache-Control: private 已禁止共享缓存 → cache-on-sensitive 记 clean
+# S5 明文站上 cookie.missing-secure 的 how 必须"先切 HTTPS 再加 Secure"
+#
+# 纪律：`skipped` 与 `not-applicable` 现在有语义区别 ——
+#   not-applicable = 这条规则对这个响应不适用
+#   skipped        = 规则适用，但某一部分判不了
+# 混用会让"漏报"看起来像"不适用"。
+# ===========================================================================
+CACHE_ON_SENSITIVE = "header.cache-on-sensitive"
+MISSING_HSTS = "header.missing-hsts"
+SHORT_HSTS = "header.hsts-short-max-age"
+MISSING_SECURE = "cookie.missing-secure"
+
+
+class TestPlaintextHstsNotApplicable(Rule26Case):
+    """S1：明文响应上的 HSTS 头，浏览器会忽略（RFC 6797 §8），因此两条 HSTS 规则都不适用。"""
+
+    def test_plaintext_hsts_is_not_applicable_not_clean(self):
+        # 明文场景必须显式 https_hint=False（Rule26Case.report_for 默认按 HTTPS 分析）
+        document, report = self.report_for(
+            HTML, "Strict-Transport-Security: max-age=60", https_hint=False)
+        self.assertIn("Strict-Transport-Security: max-age=60", document,
+                      "前置：样本必须含 HSTS 头（否则测的是「缺头」不是「明文不适用」）")
+        self.assert_absent(report, SHORT_HSTS)
+        self.assert_absent(report, MISSING_HSTS)
+        for rule_id in (SHORT_HSTS, MISSING_HSTS):
+            self.assertEqual(self.coverage_of(report, rule_id), "not-applicable",
+                             f"S1：明文时 {rule_id} 必须 not-applicable —— "
+                             f"记 clean 会被读成「检查过且正确」，而这个头根本没生效")
+            self.assertNotEqual(self.coverage_of(report, rule_id), "clean",
+                                f"S1：{rule_id} 不得记 clean")
+
+    def test_https_hsts_short_is_still_reported(self):
+        """反向：HTTPS 上同样的 max-age=60 仍要报 short-max-age（S1 只针对明文）。"""
+        _, report = self.report_for(HTML, "Strict-Transport-Security: max-age=60")
+        report = self.analyze(
+            make_document(response_headers=[HTML, "Strict-Transport-Security: max-age=60"]),
+            https_hint=True)
+        self.assert_single(report, SHORT_HSTS)
+
+
+class TestMaxAgeZeroIsMissing(Rule26Case):
+    """S2：`max-age=0` 是删除已下发策略，与不设该头等价（同 2.7.1-C1 的原则）。"""
+
+    def test_max_age_zero_reports_missing_hsts(self):
+        document, report = self.report_for(
+            HTML, "Strict-Transport-Security: max-age=0")
+        self.assertIn("max-age=0", document, "前置：样本必须含 max-age=0")
+        finding = self.assert_single(report, MISSING_HSTS, "low")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("max-age=0", "删除", "等同", "等价")),
+            f"S2：rationale 必须说明 max-age=0 等于删除策略，实际 {finding.rationale!r}")
+
+    def test_reasonable_max_age_is_silent(self):
+        _, report = self.report_for(
+            HTML, "Strict-Transport-Security: max-age=31536000")
+        self.assert_absent(report, MISSING_HSTS)
+        self.assert_absent(report, SHORT_HSTS)
+
+
+class TestGzipOnlySkipsBodyTrigger(Rule26Case):
+    """S3：压缩只让触发点①判不了，②③不受影响。"""
+
+    def test_gzip_with_session_cookie_still_reports(self):
+        """② 会话类 Cookie 名不需要正文 —— 压缩时照常报 low。"""
+        document, report = self.report_for(
+            HTML, "Content-Encoding: gzip", "Set-Cookie: sid=abc")
+        self.assertIn("Content-Encoding: gzip", document, "前置：样本必须是压缩响应")
+        self.assertIn("Set-Cookie: sid=abc", document, "前置：样本必须含会话类 Cookie")
+        finding = self.assert_single(report, CACHE_ON_SENSITIVE, "low")
+        self.assertIn("sid=abc", finding.evidence,
+                      f"S3：证据应指向会话 Cookie，实际 {finding.evidence!r}")
+        self.assertEqual(self.coverage_of(report, CACHE_ON_SENSITIVE), "hit",
+                         "S3：命中时 coverage 必须是 hit")
+
+    def test_gzip_authenticated_get_still_reports(self):
+        """③ 带 Cookie 的 GET 也不需要正文 —— 压缩时照常报（2.3-裁决 R3 要求 body 非空）。
+
+        这条是我先漏掉的一条：③ 的触发条件是"请求带 Cookie + 响应缺 no-store +
+        **响应体非空**"，我第一次探针没给正文，看到零信号差点报成"③ 未实现"。
+        """
+        body = "hello"
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=abc"],
+            response_headers=[HTML, "Content-Encoding: gzip",
+                              f"Content-Length: {len(body)}"],
+            response_body=body)
+        report = self.analyze(document, https_hint=True)
+        self.assertIn("Cookie: sid=abc", document, "前置：请求必须带 Cookie")
+        self.assertIn("Content-Encoding: gzip", document, "前置：响应必须是压缩的")
+        self.assertGreater(len(body), 0, "前置：响应体必须非空（R3 的触发条件）")
+        self.assert_single(report, CACHE_ON_SENSITIVE, "info")
+        self.assertEqual(self.coverage_of(report, CACHE_ON_SENSITIVE), "hit",
+                         "S3：③ 在压缩响应上照常命中，不得被一并豁免")
+
+    def test_authenticated_get_without_body_is_silent(self):
+        """反向：响应体为空时 ③ 不触发（2.3-R3 明确要求 body_length > 0）。"""
+        document = make_document(
+            request_line="GET /profile HTTP/1.1",
+            request_headers=["Host: example.com", "Cookie: sid=abc"],
+            response_headers=[HTML])
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, CACHE_ON_SENSITIVE)
+
+    def test_gzip_body_literal_is_skipped_not_not_applicable(self):
+        """① 正文触发点判不了 → **skipped**（规则适用，只是这部分判不了）。"""
+        body = "password=abc"
+        document = make_document(
+            response_headers=[HTML, "Content-Encoding: gzip",
+                              f"Content-Length: {len(body)}"],
+            response_body=body)
+        report = self.analyze(document, https_hint=True)
+        self.assertIn("Content-Encoding: gzip", document, "前置：样本必须是压缩响应")
+        self.assert_absent(report, CACHE_ON_SENSITIVE)
+        self.assertEqual(self.coverage_of(report, CACHE_ON_SENSITIVE), "skipped",
+                         "S3：压缩正文里的敏感字面量判不了 -> skipped，"
+                         "记 not-applicable 会把「判不了」说成「不适用」")
+
+    def test_uncompressed_body_literal_is_reported(self):
+        """反向：不压缩时同一份正文必须报（证明 skipped 只发生在压缩场景）。"""
+        body = "password=abc"
+        document = make_document(
+            response_headers=[HTML, f"Content-Length: {len(body)}"],
+            response_body=body)
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, CACHE_ON_SENSITIVE, "low")
+
+
+class TestPrivateCacheControlIsClean(Rule26Case):
+    """S4：`Cache-Control: private` 已禁止共享缓存存储（RFC 9111 §5.2.2.7）→ 不报。"""
+
+    def test_private_with_session_cookie_is_clean(self):
+        document, report = self.report_for(
+            HTML, "Cache-Control: private, max-age=60", "Set-Cookie: sid=abc")
+        self.assertIn("private", document, "前置：样本必须含 private")
+        self.assertIn("Set-Cookie: sid=abc", document,
+                      "前置：样本必须含本会触发规则的会话 Cookie（否则测不到误报）")
+        self.assert_absent(report, CACHE_ON_SENSITIVE)
+        self.assertEqual(self.coverage_of(report, CACHE_ON_SENSITIVE), "clean",
+                         "S4：private 已禁止共享缓存 -> clean")
+
+    def test_no_cache_control_with_session_cookie_still_reports(self):
+        """反向：没有 Cache-Control 时同一枚 Cookie 必须报（证明是 private 起了作用）。"""
+        _, report = self.report_for(HTML, "Set-Cookie: sid=abc")
+        self.assert_single(report, CACHE_ON_SENSITIVE, "low")
+
+
+class TestPlaintextSecureCookieOrder(Rule26Case):
+    """S5：明文站上"补 Secure"是执行不了的 —— 非安全源会被浏览器拒绝，先切 HTTPS。"""
+
+    def test_how_starts_with_switching_to_https(self):
+        how = (public_action_for(MISSING_SECURE).how or "").strip()
+        head = how[:60]
+        self.assertTrue(any(token in head for token in ("先切", "先把站点切", "第一步", "先升级")),
+                        f"S5：how 首句必须先是「切到 HTTPS」，实际开头 {head!r}")
+        self.assertIn("HTTPS", how, f"S5：how 必须提到 HTTPS，实际 {how!r}")
+
+    def test_how_explains_dropping_cookie_risk(self):
+        """理由必须说清：照做会直接丢登录态（否则读者不理解为什么不能直接加）。"""
+        how = (public_action_for(MISSING_SECURE).how or "")
+        self.assertTrue(
+            any(word in how for word in ("丢登录态", "丢 cookie", "会被浏览器拒绝", "直接丢", "丢登录")),
+            f"S5：how 必须说明「照做会丢 Cookie」，实际 {how!r}")
+
+    def test_finding_still_reported_on_plaintext(self):
+        """结论不变：明文上的会话 Cookie 仍报 missing-secure（只是执行有前置条件）。"""
+        document, report = self.report_for(HTML, "Set-Cookie: sid=abc")
+        self.assertIn("Set-Cookie: sid=abc", document, "前置：样本必须含会话 Cookie")
+        self.assert_single(report, MISSING_SECURE)
