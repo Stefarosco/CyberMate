@@ -132,6 +132,12 @@ class TestGateSelfRegistration(unittest.TestCase):
 
         这条不看标签表——**删掉 ZAP 那一层的 tuple 条目，这里会从 2 变 1**。
         """
+        # 只数次数不够：还要确认两层各自身份与关键内容（wire 那层必须给出跨视角端口）
+        self.assertIn("[PASS] ZAP 跨视角（data/wire）", self.output)
+        self.assertIn("[PASS] ZAP 无交集（data/real）", self.output)
+        wire_line = next(line for line in self.output.splitlines()
+                         if "cross=" in line and "cross=None" not in line)
+        self.assertIn("cross=[", wire_line, "wire 那层必须给出 cross_viewpoint_ports 列表，而不是空")
         occurrences = len(re.findall(r"reconciled=", self.output))
         self.assertEqual(occurrences, 2,
                          f"ZAP 只跑了 {occurrences} 层（应为 data/wire + data/real 各一次）")
