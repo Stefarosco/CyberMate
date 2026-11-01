@@ -30,7 +30,19 @@ def test_files():
 
 
 def parsed(path):
-    return ast.parse(path.read_text(encoding="utf-8"))
+    """解析一个测试文件；语法错误时给出**指得准**的失败，而不是三条 ERROR。
+
+    真发生过：有人在编辑某个测试文件的中途跑了全量，这一函数抛 SyntaxError，
+    `test_collection_integrity` 的三条用例一起变成 ERROR——看起来像"守卫坏了"，
+    实际是"被检查的文件正在被写"。所以这里把文件名与行列带出来。
+    """
+    try:
+        return ast.parse(path.read_text(encoding="utf-8"))
+    except SyntaxError as exc:
+        raise AssertionError(
+            f"{path.name} 语法错误（{exc.msg}，第 {exc.lineno} 行）——"
+            "若这是编辑中途跑的，请在保存后重跑"
+        ) from exc
 
 
 def is_main_guard(node):
