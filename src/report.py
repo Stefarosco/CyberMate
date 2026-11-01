@@ -546,15 +546,11 @@ def render_third_party(meta) -> list[str]:
     if not entries and not equivalents:
         return []
 
-    min_severity = meta.get("min_severity")
+    # C7-3：`--min-severity` 只管我们自己的条目，**不适用于第三方分组**。
+    # 之前这里按 severity 过滤，结果标题写 8 条、提示"另有 8 条被隐藏"、表里 0 行——
+    # 一个自相矛盾的"空壳节"，比不显示更让人困惑。
+    visible = entries
     hidden = 0
-    visible = []
-    for entry in entries:
-        if min_severity and _SEVERITY_RANK.get(entry.get("severity", "info"), 0) < \
-                _SEVERITY_RANK.get(min_severity, 0):
-            hidden += 1
-            continue
-        visible.append(entry)
 
     verified = sum(1 for entry in entries if entry.get("verified_in_input") is True)
     mapped_n = sum(1 for entry in entries if entry.get("rule_id"))
@@ -568,8 +564,8 @@ def render_third_party(meta) -> list[str]:
         + (f" / 另有 {eq_n} 条同义异节单列" if eq_n else "")
         + "。"
     )
-    constraint = ("> 这批条目不进结论计数、不进「现在就要动手」、"
-                  "不参与 --fail-on 与退出码")
+    constraint = ("> 这批条目不进结论计数、不进「现在就要动手」、不参与 --fail-on 与退出码；"
+                  "「本工具无对应规则」不是漏报，是我们没有这条判据")
     if hidden:
         constraint += f"；另有 {hidden} 条被 min-severity 隐藏"
     lines.append(constraint + "。")

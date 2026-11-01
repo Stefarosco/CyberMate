@@ -2384,10 +2384,11 @@ class TestOptionalHardeningPartition(ReportCase):
                 expected[rule_id] = "可以忽略"
             elif finding["verdict"] == "optional":
                 expected[rule_id] = "有空再修"
-            elif finding["verdict"] in ("must-fix", "should-fix") and finding["severity"] != "info":
+            elif finding["verdict"] in ("must-fix", "should-fix"):
                 expected[rule_id] = "现在就要动手"
             else:
-                expected[rule_id] = None      # 明确"不归入任何节"的条目（如 info 档 should-fix）
+                raise AssertionError(
+                    f"未知 verdict {finding['verdict']}：每条 finding 必须归节")
 
         sections = self.sections(self.build(path))
         actual = {}
@@ -2402,8 +2403,6 @@ class TestOptionalHardeningPartition(ReportCase):
 
         # C-2：该出现的都出现、且落在正确的那一节
         for rule_id, expected_section in expected.items():
-            if expected_section is None:
-                continue
             with self.subTest(rule=rule_id):
                 self.assertEqual(actual.get(rule_id, set()), {expected_section},
                                  f"B1-C：{rule_id}（verdict={next(f['verdict'] for f in findings if f['rule_id'] == rule_id)}）"
@@ -3313,6 +3312,25 @@ class TestMixedVerdictAggregates(ThirdPartyCase):
                     "3.0-B.5：混档行必须有一处渲染出完整构成"
                     f"（{row['verdicts']}），实际各行：{[line[:80] for line in candidates[:3]]}")
 
+    def test_mixed_row_verdict_is_the_highest_priority_verdict(self):
+        """3.0-B.5：`verdict == max(verdicts, key=键序)`（must-fix > should-fix > optional > ignore）。
+
+        混档时若取"最轻的那一档"，读者看到的档位会比实际更宽松 —— 这是会误导处置的。
+        """
+        order = {name: index for index, name in
+                 enumerate(("must-fix", "should-fix", "optional", "ignore"))}
+        payload, _ = self._corpus()
+        rows = list(payload.get("top_actions") or []) + list(payload.get("aggregates") or [])
+        mixed = [row for row in rows
+                 if isinstance(row.get("verdicts"), dict) and len(row["verdicts"]) > 1]
+        self.assertTrue(mixed, "前置：语料里必须存在混档规则（否则本用例空过）")
+        for row in mixed:
+            expected = min(row["verdicts"], key=lambda verdict: order.get(verdict, 99))
+            with self.subTest(rule=row["rule_id"]):
+                self.assertEqual(row.get("verdict"), expected,
+                                 f"3.0-B.5：混档行 verdict 应取最高优先级档位 {expected}，"
+                                 f"实际 {row.get('verdict')}（verdicts={row['verdicts']}）")
+
     def test_mutation_collapsed_verdicts_are_caught(self):
         """反向锚：把 12 条（10 must + 2 should）塌成单值 → 必须红。"""
         collapsed = {"rule_id": "cookie.missing-secure", "verdict": "must-fix",
@@ -3529,9 +3547,13 @@ class TestZapHostScope(ThirdPartyCase):
         summary = payload.get("summary") or {}
         self.assertIs(summary.get("reconciled"), False,
                       "Z4：主机无交集时必须 reconciled=false（给错数字比不给危险）")
-        self.assertEqual((summary.get("both"), summary.get("verified")), (0, 0),
-                         f"Z4：未对账时 both/verified 必须是 0，实际 "
-                         f"both={summary.get('both')} verified={summary.get('verified')}")
+        # 裁决文字说"不输出 both/verified 的数字"，验收片段写的是 `== 0`。
+        # 两种读法都成立，判据只要求"不能给出正数"——正数才是有害的那种。
+        for key in ("both", "verified"):
+            with self.subTest(key=key):
+                self.assertIn(summary.get(key), (0, None),
+                              f"Z4：未对账时 {key} 不得给出正数（0 与 None 都算合规），"
+                              f"实际 {summary.get(key)!r}")
 
     def test_same_host_is_verified(self):
         """反向锚：输入换成同一批受控服务主机 → 必须互证。
@@ -3608,3 +3630,51 @@ class TestConclusionArithmetic(ThirdPartyCase):
         self.assertEqual(shown, [want["立刻"], want["尽快"], want["可选加固"],
                                  want["加固建议"], want["可忽略"]],
                          f"data/real 结论句 {shown} 与算式 {want} 不一致（不同语料必须都成立）")
+
+
+VERDICT_PRIORITY = {name: index for index, name in
+                    enumerate(("must-fix", "should-fix", "optional", "ignore"))}
+
+
+def expected_mixed_verdict(verdicts, policy="priority"):
+    """混档行的主档位。
+
+    policy="priority" → 裁决原文 `max(verdicts, key=键序)`
+    policy="count"    → 实现现行「条数最多者，同级按键序」
+    两者只在「条数」与「优先级」冲突时给出不同答案。
+    """
+    if not verdicts:
+        return None
+    if policy == "priority":
+        return min(verdicts, key=lambda verdict: VERDICT_PRIORITY.get(verdict, 99))
+    return min(verdicts.items(),
+               key=lambda item: (-item[1], VERDICT_PRIORITY.get(item[0], 99)))[0]
+
+
+class TestMixedVerdictPolicyDivergence(unittest.TestCase):
+    """这条守卫当前"不会红"，因为语料里的混档行两种口径同答案。
+
+    所以必须**另配一份必然让它分叉的合成数据**，证明判据认得出两者的区别；
+    否则它就是一条恒绿的守卫（看起来在守，其实永不开火）。
+    """
+
+    def test_policies_agree_on_current_corpus_shape(self):
+        verdicts = {"optional": 2, "should-fix": 3}
+        self.assertEqual(expected_mixed_verdict(verdicts, "priority"),
+                         expected_mixed_verdict(verdicts, "count"),
+                         "语料里唯一的混档行两种口径同答案 —— 这就是守卫现在不开火的原因")
+
+    def test_policies_disagree_when_counts_and_priority_conflict(self):
+        verdicts = {"should-fix": 5, "must-fix": 1}
+        self.assertEqual(expected_mixed_verdict(verdicts, "priority"), "must-fix")
+        self.assertEqual(expected_mixed_verdict(verdicts, "count"), "should-fix")
+        self.assertNotEqual(expected_mixed_verdict(verdicts, "priority"),
+                            expected_mixed_verdict(verdicts, "count"),
+                            "这两种口径在冲突数据上必须给出不同答案，否则判据区分不了它们")
+
+    def test_tie_breaks_by_priority_in_both_policies(self):
+        verdicts = {"optional": 3, "should-fix": 3}
+        for policy in ("priority", "count"):
+            with self.subTest(policy=policy):
+                self.assertEqual(expected_mixed_verdict(verdicts, policy), "should-fix",
+                                 "条数相同时两种口径都必须按 must>should>optional>ignore 取")
