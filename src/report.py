@@ -78,7 +78,8 @@ KNOWN_LIMITATIONS = (
     "且声明长度不可用时，可能误判分界。",
     "HAR 不补 Content-Length：源报文没有定界信息时正文只存在于原始字节里，"
     "因此依赖定界的规则（如请求带正文）不会触发。",
-    "HTTP/2、HTTP/3 的版本串补齐为 x.0 才能通过请求行校验；本工具不实现长连接与帧层语义。",
+    "HTTP/2、HTTP/3 的版本串会被归一（`h2`/`h3`/`h2c`/`HTTP/2` → `HTTP/2.0` 等）才能通过"
+    "请求行校验；本工具不实现长连接与帧层语义（HAR 里的 h2 头已经是解码后的明文头）。",
     "Burp 的 <url>/<host>/<mimetype>/<extension>/<comment> 只进 notes，不参与判定。",
     "正文为 gzip/deflate/br/zstd 压缩时不解压，正文相关判据记 not-applicable。",
     "证据以规范化文本（canonical_text）为基准，不是原始文件；HAR 等格式的原文里"
