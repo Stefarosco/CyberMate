@@ -971,11 +971,18 @@ class TestResponseHeaderRules(unittest.TestCase):
                          [s.get("rule_id") for s in getattr(report, "skipped", [])])
 
     def test_empty_frame_options_without_csp_fires(self):
-        headers = [("Content-Type", "text/html"), ("X-Frame-Options", "")]
-        report = self.report_with(headers)
-        finding = only(report, "header.missing-frame-options")[0]
-        self.assertEqual(finding.evidence.rstrip(), "X-Frame-Options:")
-        self.assertIn("值为空", finding.rationale)
+        """空 XFO 与 ALLOWALL 的读者动作相同（都该写 DENY/SAMEORIGIN），所以合并成"无效值"一支。
+
+        断言断语义不断措辞：空值必须按"无保护"处理（hit），理由是"不是合法值/fail open"这一类。
+        """
+        report = self.report_with([("X-Frame-Options", "")])
+        findings = only(report, "header.missing-frame-options")
+        self.assertEqual(len(findings), 1, "空 X-Frame-Options 必须报")
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "hit")
+        self.assertTrue(
+            any(word in findings[0].rationale
+                for word in ("不是合法值", "无保护", "fail open", "值为空", "丢弃")),
+            f"空值必须说明「等于没有帧保护」，实际 {findings[0].rationale!r}")
 
     def test_frame_options_present_does_not_fire(self):
         self.assertNotIn("header.missing-frame-options",

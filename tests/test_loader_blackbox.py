@@ -1528,7 +1528,11 @@ class TestSchemeD9(LoaderCase):
         reasons = [reason for rule_id, reason in report.skipped
                    if rule_id == "header.missing-hsts"]
         self.assertTrue(reasons, f"D9：应进 skipped，实际 {report.skipped!r}")
-        self.assertIn("未知是否 HTTPS", " | ".join(reasons))
+        # 2.7.7-X1 统一了原因措辞（「传输方式未知（https_hint=None），无法判断 HSTS 是否生效」），
+        # 这里断语义不断整句，避免下次统一措辞又假红。
+        joined = " | ".join(reasons)
+        self.assertTrue("传输方式未知" in joined or "未知是否 HTTPS" in joined,
+                        f"D9：skipped 原因必须说明传输方式未知，实际 {joined!r}")
 
 
 class TestHttpsHintCli(LoaderCase):

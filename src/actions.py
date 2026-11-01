@@ -412,6 +412,9 @@ def top_actions(findings, *, limit: int = 10):
     for finding in findings:
         if not actionable(finding.rule_id):
             continue
+        # 3.0-B（B1）：可选加固分组的规则不进「现在就要动手」，JSON 的 top_actions 也不含它们
+        if finding.rule_id in OPTIONAL_HARDENING_RULES:
+            continue
         entry = grouped.get(finding.rule_id)
         if entry is None:
             action = ACTIONS[finding.rule_id]

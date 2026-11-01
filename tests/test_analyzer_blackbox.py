@@ -478,7 +478,10 @@ class TestCookieDomainBoundary(BlackboxCase):
         self.assert_absent(report, "cookie.domain-too-wide")
 
     def test_leading_dot_single_label_is_medium(self):
-        """去掉前导 . 后只剩一段 -> 仍算过宽，同为 medium。"""
+        """去掉前导 `.` 后只剩一段（`.com`）仍是公共后缀。
+
+        2.7.7-X2：浏览器会直接丢弃该 Cookie → 配置错误（info/optional），不是安全风险。
+        """
         document = make_document(
             response_headers=["Set-Cookie: a=1; Domain=.com; Path=/"],
         )

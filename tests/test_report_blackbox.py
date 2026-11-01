@@ -2274,3 +2274,136 @@ class TestExceptionListReverseAnchors(ReportCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ===========================================================================
+# 3.0-B B1：报告分组（「可选加固」独立出来）
+#
+# 口径（规格 §B1）：
+#   现在就要动手 = must-fix / should-fix 且 severity >= low
+#   可选加固     = OPTIONAL_RULES（无论 severity / verdict）
+#   有空再修     = verdict = optional（且不在 OPTIONAL_RULES）
+#   可以忽略     = verdict = ignore
+#
+# 三条不变量（比"两条修补"值钱）：
+#   A 不重复：OPTIONAL_RULES 不得出现在其它任何节
+#   B 不漏：该输入下真有 finding 的 OPTIONAL_RULES 必须出现在「可选加固」
+#   C 守恒：四节并集 == 全部 finding（按"归入哪一节"计，
+#           **不是**把表格里的数字相加 —— 「动手」表是按规则聚合的）
+# ===========================================================================
+PARTITION_SECTIONS = ("现在就要动手", "可选加固", "有空再修", "可以忽略")
+
+
+class TestOptionalHardeningPartition(ReportCase):
+    """B1：四节互不重叠，并集 = 全部 finding。"""
+
+    RULE_PATTERN = re.compile(r"`([a-z][a-z0-9]*(?:\.[a-z0-9\-]+)+)`")
+
+    def _sample(self):
+        """一份 HTML：既有 must/should（cookie/header），也有 OPTIONAL_RULES 成员（coop/coep/PP/RP）。"""
+        return self.write("partition.raw", raw_document(
+            response_headers=[("Content-Type", "text/html"),
+                              ("Server", "nginx/1.2.3")]))
+
+    def sections(self, markdown):
+        found = {}
+        current = None
+        for line in markdown.splitlines():
+            if line.startswith("## "):
+                current = next((title for title in PARTITION_SECTIONS if title in line), None)
+                if current:
+                    found[current] = []
+                continue
+            if current:
+                found[current].append(line)
+        return {title: chr(10).join(lines) for title, lines in found.items()}
+
+    def rules_in(self, text):
+        return set(self.RULE_PATTERN.findall(text))
+
+    def test_all_four_sections_rendered(self):
+        markdown = self.build(self._sample())
+        sections = self.sections(markdown)
+        for title in PARTITION_SECTIONS:
+            with self.subTest(section=title):
+                self.assertIn(title, sections,
+                              f"B1：四节之一「{title}」没有渲染，实际节={sorted(sections)}")
+
+    def test_optional_rules_do_not_appear_in_other_sections(self):
+        """A. 不重复：OPTIONAL_RULES 不得出现在其它任何节。"""
+        sections = self.sections(self.build(self._sample()))
+        for title in PARTITION_SECTIONS:
+            if title == "可选加固":
+                continue
+            leaked = self.rules_in(sections.get(title, "")) & OPTIONAL_RULES
+            with self.subTest(section=title):
+                self.assertEqual(leaked, set(),
+                                 f"B1-A：{sorted(leaked)} 属于可选加固，不该出现在「{title}」")
+
+    def test_optional_rules_with_findings_are_all_present(self):
+        """B. 不漏：该输入下真有 finding 的 OPTIONAL_RULES 必须出现在「可选加固」。"""
+        path = self._sample()
+        payload = json_report(self, path)
+        present = {f["rule_id"] for f in payload.get("findings") or []} & OPTIONAL_RULES
+        self.assertTrue(present, "前置：样本必须触发至少一条 OPTIONAL_RULES（否则本用例是空过）")
+        shown = self.rules_in(self.sections(self.build(path)).get("可选加固", ""))
+        missing = present - shown
+        self.assertEqual(missing, set(),
+                         f"B1-B：这些可选加固规则有 finding 却没进「可选加固」：{sorted(missing)}")
+
+    def test_four_sections_partition_all_findings(self):
+        """C. 守恒：四节并集 == 全部 finding 归入的规则集合。
+
+        **按"归入哪一节"算，不按表内数字相加** —— 「动手」表按规则聚合，
+        表内数字之和本来就 ≠ findings 总数，拿它做守恒判据必然算错。
+        """
+        path = self._sample()
+        payload = json_report(self, path)
+        findings = payload.get("findings") or []
+        expected = {}
+        for finding in findings:
+            rule_id = finding["rule_id"]
+            if rule_id in OPTIONAL_RULES:
+                expected[rule_id] = "可选加固"
+            elif finding["verdict"] == "ignore":
+                expected[rule_id] = "可以忽略"
+            elif finding["verdict"] == "optional":
+                expected[rule_id] = "有空再修"
+            elif finding["verdict"] in ("must-fix", "should-fix") and finding["severity"] != "info":
+                expected[rule_id] = "现在就要动手"
+            else:
+                expected[rule_id] = None      # 明确"不归入任何节"的条目（如 info 档 should-fix）
+
+        sections = self.sections(self.build(path))
+        actual = {}
+        for title, text in sections.items():
+            for rule_id in self.rules_in(text):
+                actual.setdefault(rule_id, set()).add(title)
+
+        # C-1：不该重复出现
+        duplicated = {rule: titles for rule, titles in actual.items() if len(titles) > 1}
+        self.assertEqual(duplicated, {},
+                         f"B1-C：这些规则同时出现在多节：{duplicated}")
+
+        # C-2：该出现的都出现、且落在正确的那一节
+        for rule_id, expected_section in expected.items():
+            if expected_section is None:
+                continue
+            with self.subTest(rule=rule_id):
+                self.assertEqual(actual.get(rule_id, set()), {expected_section},
+                                 f"B1-C：{rule_id}（verdict={next(f['verdict'] for f in findings if f['rule_id'] == rule_id)}）"
+                                 f"应只在「{expected_section}」，实际 {sorted(actual.get(rule_id, set()))}")
+
+        # C-3：四节并集里不该有"根本没出现在 findings 里"的规则
+        self.assertEqual(set(actual) - set(expected), set(),
+                         f"B1-C：这些规则出现在节里但不在 findings 中（凭空造条目）："
+                         f"{sorted(set(actual) - set(expected))}")
+
+    def test_optional_section_shows_severity_and_count(self):
+        """规格 §B1 硬要求：被移动的规则在「可选加固」组内仍要显示 severity 与命中数。"""
+        text = self.sections(self.build(self._sample())).get("可选加固", "")
+        self.assertTrue(text.strip(), "前置：「可选加固」节必须有内容")
+        self.assertRegex(text, r"(?i)(info|low|medium|high)",
+                         f"B1：可选加固节内每条仍要显示 severity，实际 {text[:300]!r}")
+        self.assertRegex(text, r"\|\s*\d+\s*\|",
+                         f"B1：可选加固节内仍要显示命中数，实际 {text[:300]!r}")

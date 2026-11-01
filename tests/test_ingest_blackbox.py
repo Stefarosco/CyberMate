@@ -489,6 +489,10 @@ class TestFailedIsNotUnverified(IngestCase):
 REQUIRED_TOP_LEVEL = (
     "source", "humble_file", "entries", "deprecated_known", "reconciled_input",
     "sections", "out_of_scope_section", "summary",
+    # 3.0-A.3-W2：`contradictions` 永远存在（可以为空数组），不是可选键
+    "contradictions",
+    # 未对账/读失败时的说明键；要求它在**所有**情形都在（内容可空）
+    "note",
 )
 REQUIRED_SECTIONS = ("both", "third_party_only", "ours_only")
 
@@ -623,26 +627,66 @@ class TestOutputStructureIsFixed(IngestV2Case):
                         self.assertIn("unit", section,
                                       f"V3：sections[{name!r}] 必须带 unit 字段")
 
-    def test_markdown_says_no_input_read(self):
-        """V3：未对账/读不到时要有一句人话，防止读者把「仅第三方 0 条」读成"我们没有漏报"。"""
+    # V3 要求的是**逐字**判据（裁决 3.0-A.2 原文），不是"意思到了就行"：
+    #   本次 0 份输入被读取，本节不代表我们漏报
+    # 放在「仅第三方」节标题下面第一行；对账成功时这句**不出现**。
+    # 主管明确：如果实现给的字不一样，报上去让一边改，不要自己改断言。
+    NO_INPUT_SENTENCE = "本次 0 份输入被读取，本节不代表我们漏报"
+    REQUIRED_MD_SECTIONS = ("双方一致", "仅第三方", "仅我们自己", "范围外")
+
+    def unreconciled_markdown(self):
         proc = self.run_cli("humble", self.humble_path(), "--input", self.missing_dir(),
                             expect_rc=None)
-        text = proc.stdout
-        # 断语义不断措辞：要同时表达「没有输入被读取」和「本次未对账/不代表我们漏报」。
-        # 实现写成「提供了 --input 但没有任何输入可读（failed=1），未做对账」同样满足，
-        # 硬绑"0 份输入被读取"这句原文只会让下次改文案时假红。
-        # 只认"表达了零输入"这个事实，不认具体句式：
-        #   实现先后用过「0 份输入」「没有任何输入可读」「可读的输入文件数 0」三种写法，
-        #   每次改文案都让断言假红一次 —— 这正是不该绑措辞的理由。
-        said_no_input = bool(re.search(
-            r"(0\s*份|文件数\s*0|没有输入|没有任何输入|未读取|全部读取失败|无输入)", text))
-        said_not_reconciled = any(word in text for word in
-                                  ("未做对账", "未与输入对账", "不代表我们漏报", "未对账"))
-        self.assertTrue(said_no_input,
-                        f"V3：读不到输入时必须写明「没有输入被读取」，实际输出 {text[:500]!r}")
-        self.assertTrue(said_not_reconciled,
-                        f"V3：还必须说明本次未对账/不代表我们漏报，实际输出 {text[:500]!r}")
+        return proc.stdout
 
+    def section_body(self, markdown, title):
+        """取某个 `## 标题` 下的正文（到下一个 `## ` 为止）。"""
+        lines = markdown.splitlines()
+        start = None
+        for index, line in enumerate(lines):
+            if line.startswith("## ") and title in line:
+                start = index + 1
+                break
+        self.assertIsNotNone(start, f"V3：Markdown 缺「{title}」这一节，实际输出：{markdown[:600]}")
+        body = []
+        for line in lines[start:]:
+            if line.startswith("## "):
+                break
+            body.append(line)
+        return chr(10).join(body)
+
+    def test_four_sections_rendered_when_unreconciled(self):
+        """未对账时四节都要渲染（不是整段消失）——JSON 键集合修好不代表人读输出也修好。"""
+        markdown = self.unreconciled_markdown()
+        for title in self.REQUIRED_MD_SECTIONS:
+            with self.subTest(section=title):
+                # 只要求“以某一级标题渲染”，不绑 # 的层数 —— 绑层数会在改版时假红
+                self.assertRegex(markdown, rf'(?m)^#{{2,4}}\s*{title}',
+                                 f"V3：未对账时「{title}」节必须仍然渲染，实际输出 {markdown[:600]!r}")
+
+    def test_verbatim_no_input_sentence_under_third_party_section(self):
+        """逐字断言：该句必须在「仅第三方」节标题下面（节体内）。"""
+        markdown = self.unreconciled_markdown()
+        body = self.section_body(markdown, "仅第三方")
+        self.assertIn(self.NO_INPUT_SENTENCE, body,
+                      f"V3：该句必须逐字出现在「仅第三方」节内，实际节内容 {body[:300]!r}")
+
+    def test_header_line_reports_zero_inputs(self):
+        """表头要有一行 `- 我们的输入：0 份（ok 0 / failed 1）` 的等价事实。"""
+        markdown = self.unreconciled_markdown()
+        self.assertRegex(markdown, r"我们的输入[:：]\s*0\s*份",
+                         f"V3：表头必须写明我们的输入为 0 份，实际输出 {markdown[:400]!r}")
+        self.assertRegex(markdown, r"ok\s*0",
+                         f"V3：表头必须给出 ok 计数，实际输出 {markdown[:400]!r}")
+        self.assertRegex(markdown, r"failed\s*1",
+                         f"V3：表头必须给出 failed 计数，实际输出 {markdown[:400]!r}")
+
+    def test_sentence_absent_when_reconciled(self):
+        """反向：对账成功时不得出现该句（否则读者会以为又没读到输入）。"""
+        proc = self.run_cli("humble", self.humble_path(), "--input", self.good_dir(),
+                            expect_rc=None)
+        self.assertNotIn(self.NO_INPUT_SENTENCE, proc.stdout,
+                         "V3 反向：对账成功时该句不应出现")
 
 class TestReadFailureIsNotThirdPartyOnly(IngestV2Case):
     """V1：`inputs_ok==0` 时不得记 `third-party-only`，也不得声称已对账。"""
