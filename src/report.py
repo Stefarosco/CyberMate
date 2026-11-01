@@ -538,6 +538,10 @@ def render_markdown(results, *, meta) -> str:
         lines.append("- 未找到任何可分析文件（检查路径与后缀）")
     lines.append("")
 
+    # 3.0-B（B1）：分组是**划分**不是叠加——命中可选加固的规则必须从其他节移出
+    gathered_all = [finding for item in results if item.ok for finding in item.findings]
+    optional_rules = {finding.rule_id for finding in gathered_all
+                      if ac.is_optional_hardening(finding)}
     blocks = decision_blocks(results, meta)
     lines.append("## 结论")
     lines.append("")
@@ -555,7 +559,12 @@ def render_markdown(results, *, meta) -> str:
         lines.append("")
         lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
-        for index, entry in enumerate(blocks["top"], start=1):
+        visible_top = [entry for entry in blocks["top"]
+                       if entry["rule_id"] not in optional_rules]
+        if not visible_top:
+            lines.append("（没有必须立刻处理的项；下方「可选加固」另列）")
+            lines.append("")
+        for index, entry in enumerate(visible_top, start=1):
             lines.append(
                 f"| {index} | {markdown_code(entry['rule_id'])}"
                 f" | {entry['who']} | {markdown_cell(entry['how'])}"
@@ -573,7 +582,8 @@ def render_markdown(results, *, meta) -> str:
         ("ignore", "## 可以忽略", "为什么不必做"),
         ("optional", "## 有空再修", "为什么改了更好但非必须"),
     ):
-        group = by_verdict.get(verdict, [])
+        group = [finding for finding in by_verdict.get(verdict, [])
+                 if finding.rule_id not in optional_rules]
         lines.append(f"{heading}（{len(group)} 条）")
         lines.append("")
         if not group:
@@ -596,9 +606,8 @@ def render_markdown(results, *, meta) -> str:
 
     # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
     # 注意：report.py 里已有同名函数 all_findings()，这里不抢它的名字
-    gathered = [finding for item in results if item.ok for finding in item.findings]
-    optional_items = [finding for finding in gathered
-                      if ac.is_optional_hardening(finding)]
+    optional_items = [finding for finding in gathered_all
+                      if finding.rule_id in optional_rules]
     lines.append(f"## 可选加固（{len(optional_items)} 条）")
     lines.append("")
     if not optional_items:
