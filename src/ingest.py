@@ -472,7 +472,23 @@ def build_markdown(payload: dict) -> str:
         f"- humble 条目：{summary['entries']}（可映射 {summary['mapped']} / 未映射 {summary['unmapped']}）",
     ]
     if not summary["reconciled"]:
-        lines += ["", payload.get("note", "未与输入对账"), ""]
+        # V3（3.0-A.2 裁决）：输出结构不随情形变形——未对账时也渲染四节，条数为 0
+        lines += [
+            "",
+            f"- 我们的输入：0 份（ok 0 / failed {summary.get('inputs_failed', 0)}）",
+            "",
+            payload.get("note", "未与输入对账"),
+            "",
+            "## 双方一致（0 条 humble 条目）",
+            "",
+            "## 仅第三方（0 条 humble 条目）",
+            "> 本次 0 份输入被读取，本节不代表我们漏报",
+            "",
+            "## 仅我们自己（0 条我们的 finding）",
+            "",
+            "## 范围外：0 份输入 / 0 条信号",
+            "",
+        ]
     else:
         lines += [
             f"- 我们的输入：{summary['inputs']} 份（ok {summary['inputs_ok']} / failed {summary['inputs_failed']}）",
