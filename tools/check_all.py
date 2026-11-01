@@ -53,6 +53,7 @@ PRINTED_FAILURES = []
 # 由本文件自己执行、不在 tools/ 里的检查项（也要登记，才能与"实际跑了什么"对账）
 INLINE_LABELS = (
     "全量用例",
+    "内联项形态自检",
     "真实语料 failed==0",
     "ZAP 跨视角（data/wire）",
     "ZAP 无交集（data/real）",
@@ -222,9 +223,12 @@ def main():
     print()
 
     gates = discover_gates()
+    # 这一项**总是**记录：只在失败时记录的守卫在健康树上不可见，
+    # 不可见 ⇒ 可以被静默删除 ⇒ 它保护的洞重新打开（3BOT 在 2688a4a 之后指出）。
     inline_problems = check_inline_items()
-    if inline_problems:
-        record("内联项形态自检", False, "；".join(inline_problems))
+    record("内联项形态自检", not inline_problems,
+           "；".join(inline_problems) or
+           f"{len(INLINE_LABELS)} 项形态正确（含独立复核登记表）")
     if BROKEN_GUARDS:
         record("门禁脚本可解析", False,
                "这些守卫脚本语法错误，等于从门禁里消失了：" +

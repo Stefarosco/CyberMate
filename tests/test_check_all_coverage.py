@@ -276,6 +276,15 @@ class TestGateSelfRegistration(unittest.TestCase):
         self.assertTrue(callable(check_all.RECOUNT_MAP.get("真实语料 failed==0")),
                         "登记表里没有语料项的复核函数（被删或被置空）")
 
+    def test_inline_self_check_is_visible_when_healthy(self):
+        """守卫必须以"通过"的形态出现在输出里，不能只在坏的时候说话。
+
+        3BOT：原来 `if inline_problems: record(...)` —— 健康树上一个字都不打印，
+        于是整段可以删掉而无人察觉，删掉后 --skip-slow 又失去兜底。
+        """
+        self.assertIn("[PASS] 内联项形态自检", self.output,
+                      "健康树上必须能看到这项自检（否则它可被静默删除）")
+
     def test_recount_count_is_printed(self):
         """门禁输出必须出现 "复核 N 项（独立复算）"，且 N >= 1。
 
