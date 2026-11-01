@@ -542,9 +542,15 @@ def render_third_party(meta) -> list[str]:
         else:
             status = "来源建议，本工具未覆盖" if not entry.get("rule_id") else "未与输入对账"
         if not entry.get("rule_id"):
-            key = (entry.get("evidence_normalized") or "").strip()
-            same = ("无（语义不同：我们判「值不是 none」）"
-                    if "x-permitted" in key else "无（本工具不判该头）")
+            key = (entry.get("evidence_normalized") or "").lower()
+            if "x-permitted" in key:
+                same = "语义不同（我们判值≠none）"
+            elif "nel" in key:
+                same = "无（不在规则集内）"
+            elif "integrity-policy" in key:
+                same = "无（实验性标准，未建规则）"
+            else:
+                same = "无（本工具不判该头）"
         else:
             same = f"`{entry['rule_id']}`"
         # 3.0-B.1：条目列放来源工具的原文头名（含 (*) 前缀），
