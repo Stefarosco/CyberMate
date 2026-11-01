@@ -161,5 +161,33 @@ class TestIngestPayload(unittest.TestCase):
         self.assertGreaterEqual(payload["summary"]["inputs_failed"], 1)
 
 
+class TestHttpsHintFromScheme(unittest.TestCase):
+    """3.0-A 对账的正确性依赖 https_hint：HAR/curl 必须由 scheme 推出，否则 HSTS 全 skip。"""
+
+    def test_hsts_is_not_skipped_on_https_har(self):
+        from src import loader as ld, analyzer as az
+
+        path = "data/real/har_httpbin_post.har"
+        loaded = ld.load_exchange(path)
+        self.assertEqual(loaded.scheme, "https")
+        # 裸 analyze 会 skip（没有 scheme 信息）——这就是必须走 collect_results 的原因
+        self.assertEqual(az.analyze(loaded.exchange).coverage.get("header.missing-hsts"),
+                         "skipped")
+        # ingest 走的路径（collect_results + https_hint=auto）必须真的判
+        from src import report as rp
+        results, _roots = rp.collect_results([path], https_hint="auto")
+        rules = {finding.rule_id for finding in results[0].findings}
+        self.assertIn("header.missing-hsts", rules,
+                      "3.0-A：HAR 的 scheme=https 必须转成 https_hint，HSTS 不能被 skip")
+
+    def test_ingest_reports_hsts_on_that_input(self):
+        """对账里 HSTS 不许因为少传参数而落进 third_party_only。"""
+        payload = ig.ingest(str(SAMPLE), ["data/real/har_httpbin_post.har"])
+        rules = {item["rule_id"] for item in payload["sections"]["ours_only"]["items"]}
+        both = {item["rule_id"] for item in payload["sections"]["both"]["items"]}
+        self.assertIn("header.missing-hsts", rules | both,
+                      "HSTS 必须在我们的结果里出现（否则对账会把它误判成仅第三方）")
+
+
 if __name__ == "__main__":
     unittest.main()
