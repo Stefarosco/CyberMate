@@ -387,9 +387,14 @@ def extra_rule_ids() -> list:
     return [rule_id for rule_id in ACTIONS if rule_id not in az.RULE_SPECS]
 
 
-def sort_key(rule_id: str):
-    """M1 排序：按影响（verdict 权重）降序，再按 who，再按 rule_id。"""
-    action = ACTIONS.get(rule_id)
+def sort_key(rule_id: str, finding=None):
+    """M1 排序：按影响（verdict 权重）降序，再按 who，再按 rule_id。
+
+    4 BOT：排序也读静态表时，`missing-corp`（COEP 下逐条已升 should-fix）
+    会按 optional 的权重排到最后——**展示顺序与它自己的档位不一致**。
+    给了 finding 就按逐条判。
+    """
+    action = effective_action(finding) if finding is not None else ACTIONS.get(rule_id)
     if action is None:
         return (-1, 9, rule_id)
     who_rank = WHO_ORDER.index(action.who) if action.who in WHO_ORDER else 9
@@ -420,7 +425,7 @@ def group_findings(findings):
         verdict = action.verdict if action is not None else "optional"
         groups.setdefault(verdict, []).append(finding)
     for verdict in VERDICTS:
-        groups[verdict].sort(key=lambda item: sort_key(item.rule_id))
+        groups[verdict].sort(key=lambda item: sort_key(item.rule_id, item))
     return groups
 
 
@@ -459,7 +464,9 @@ def top_actions(findings, *, limit: int = 10):
             continue
         entry = grouped.get(finding.rule_id)
         if entry is None:
-            action = ACTIONS[finding.rule_id]
+            # 4 BOT：行内 verdict 也必须按逐条取——否则 JSON 里 top_actions 说 optional，
+            # 而它下面的 findings[] 说 should-fix，**同一份 JSON 两处答案**。
+            action = effective_action(finding) or ACTIONS[finding.rule_id]
             grouped[finding.rule_id] = {
                 "rule_id": finding.rule_id,
                 "verdict": action.verdict,

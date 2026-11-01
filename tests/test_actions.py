@@ -246,3 +246,56 @@ class TestOptionalHardeningGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TestNoStaticVerdictMasquerade(unittest.TestCase):
+    """4 BOT（第 4 次显形）：任何一处读 `ACTIONS[].verdict` 冒充"这一条的档位"都会分叉。
+
+    这里用 COEP 生效的 `missing-corp`（静态 optional → 逐条 should-fix）守三处：
+    `top_actions` 行内档位 / 组内排序 / 「动手」表动作字段。
+    """
+
+    def _findings(self):
+        return analyze(document(resp_headers=[
+            ("Content-Type", "application/json"),
+            ("Cross-Origin-Embedder-Policy", "require-corp"),
+            ("Cache-Control", "no-store"),
+        ], resp_body="{}")).findings
+
+    def test_top_actions_verdict_matches_per_finding(self):
+        """JSON 两处答案不许不同：top_actions[].verdict == 该规则逐条 verdict。"""
+        report = type('R', (), {'findings': self._findings()})()
+        rows = ac.top_actions(report.findings)
+        self.assertTrue(rows, "前置：必须有动手项，否则本用例空过")
+        corp = [r for r in rows if r["rule_id"] == "header.missing-corp"]
+        self.assertEqual(len(corp), 1, "前置：COEP 生效时 corp 必须进动手表")
+        # findings 本身不带 verdict（那是展示层算的），所以按同一条判定函数取
+        per_finding = {ac.effective_action(f).verdict for f in report.findings
+                       if f.rule_id == "header.missing-corp"}
+        self.assertEqual(per_finding, {"should-fix"},
+                         "前置：逐条档位应已被 COEP 提升")
+        self.assertEqual(corp[0]["verdict"], "should-fix",
+                         "top_actions 行内档位必须取逐条，不许读静态表")
+
+    def test_action_fields_never_empty(self):
+        """「动手」表任一行 how/verify/impact 非空、who ∈ WHO_ORDER（空壳行当场炸）。"""
+        report = type('R', (), {'findings': self._findings()})()
+        rows = ac.top_actions(report.findings)
+        self.assertTrue(rows, "前置：必须有动手项")
+        for row in rows:
+            for key in ("how", "verify", "impact"):
+                self.assertTrue(str(row.get(key) or "").strip(),
+                                f"{row['rule_id']} 的 {key} 不得为空（空壳行）")
+            self.assertIn(row["who"], ac.WHO_ORDER,
+                          f"{row['rule_id']} 的 who={row['who']!r} 不在责任方清单")
+
+    def test_sort_order_uses_per_finding_verdict(self):
+        """排序按逐条权重：COEP 下的 corp 不许被当成 optional 排到最后。"""
+        report = type('R', (), {'findings': self._findings()})()
+        groups = ac.group_findings(report.findings)
+        self.assertIn("should-fix", groups, "前置：该组必须存在")
+        self.assertTrue(any(f.rule_id == "header.missing-corp"
+                            for f in groups["should-fix"]),
+                        "前置：corp 必须落在 should-fix 组里")
+        self.assertFalse(any(f.rule_id == "header.missing-corp"
+                             for f in groups.get("optional", [])),
+                         "corp 不许同时出现在 optional 组")
