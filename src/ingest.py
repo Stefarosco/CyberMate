@@ -226,26 +226,33 @@ _LOOPBACK_ALIASES = {"127.0.0.1", "localhost", "host.docker.internal", "::1"}
 
 
 def normalize_host(value: str) -> str:
-    """把 ``Host`` / ``uri`` 里的主机归一化：去端口、小写、回环别名统一。
+    """把 ``Host`` / ``uri`` 里的主机归一化：小写 + 回环别名统一，**但保留端口**。
 
-    回环别名（``127.0.0.1`` / ``localhost`` / ``host.docker.internal`` / ``::1``）
-    合并成一个 ``loopback``——同一个受控服务在抓包里和扫描器里会写成不同名字，
-    不归一化就永远对不上。**这条归一化会在输出的 note 里显式写明**（3.1-Z.1）。
+    回环别名（``127.0.0.1`` / ``localhost`` / ``host.docker.internal`` / ``::1``）合并成
+    ``loopback``——同一个受控服务在抓包里和扫描器里会写成不同名字，不归一化就永远对不上。
+
+    **端口必须保留**：`127.0.0.1:18080` 与 `127.0.0.1:18443` 是两台不同的服务
+    （我们的 `cm-srv` / `cm-tls` 就是），把端口抹掉会把它俩并成一个主机，
+    那是最难发现的假互证——两边"对上了"，其实是两个站。
     """
     text = str(value or "").strip().lower()
     if not text:
         return ""
-    if text.startswith("["):                       # [::1]:8080
-        host = text.split("]")[0][1:]
-    elif text.count(":") == 1:                     # host:port
-        host = text.split(":")[0]
+    port = ""
+    if text.startswith("["):                        # [::1]:8080
+        host, _, rest = text[1:].partition("]")
+        port = rest.lstrip(":")
+    elif text.count(":") == 1:                      # host:port
+        host, port = text.split(":")
     else:
         host = text
-    return "loopback" if host in _LOOPBACK_ALIASES else host
+    if host in _LOOPBACK_ALIASES:
+        host = "loopback"
+    return f"{host}:{port}" if port else host
 
 
 def host_from_uri(uri: str) -> str:
-    """``http://host:port/path`` → 归一化主机。"""
+    """``http://host:port/path`` → 归一化主机（含端口）。"""
     text = str(uri or "")
     if "://" in text:
         text = text.split("://", 1)[1]
