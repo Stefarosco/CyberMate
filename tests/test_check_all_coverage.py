@@ -264,6 +264,56 @@ class TestGateSelfRegistration(unittest.TestCase):
         hits = sorted(strings & gate_labels)
         self.assertEqual(hits, [], f"本文件里出现了门禁标签的字面量（等于手写清单）：{hits}")
 
+    def test_corpus_item_declares_verify_hook(self):
+        """形态断言：语料那一项必须声明 verify=（独立复算）。
+
+        3BOT：把 `, verify=recount_corpus)` 删掉、数字不改 → 门禁 rc=0、meta 全绿。
+        而 `--skip-slow` 时正需要这个钩子（那时 meta 不在场），所以要钉"它在不在"。
+        """
+        tree = ast.parse((TOOLS / "check_all.py").read_text(encoding="utf-8"))
+        calls = [node for node in ast.walk(tree)
+                 if isinstance(node, ast.Call)
+                 and getattr(node.func, "id", "") == "record"
+                 and node.args
+                 and isinstance(node.args[0], ast.Constant)
+                 and node.args[0].value == "真实语料 failed==0"]
+        self.assertTrue(calls, "check_all 里找不到「真实语料 failed==0」这一项")
+        hooks = [kw.value for kw in calls[0].keywords if kw.arg == "verify"]
+        self.assertTrue(hooks, "语料项必须声明 verify=（独立复算），否则摘掉钩子无人察觉")
+        # `verify=None` 也算"摘掉"：AST 节点本身永远为真，必须看它是不是一个名字/调用
+        self.assertTrue(isinstance(hooks[0], (ast.Name, ast.Attribute, ast.Call)),
+                        f"verify 必须指向一个可调用的复核函数，实际是 {ast.dump(hooks[0])[:60]}")
+
+    def test_verify_hook_actually_executes(self):
+        """反向锚：钩子返回不一致时必须产生 [FAIL]·复核；一致时不许误报。
+
+        直接 import check_all 调 record()，证明钩子没有因为 `if verify is not None and ok`
+        或别的短路而形同虚设。
+        """
+        sys.path.insert(0, str(TOOLS))
+        import check_all
+        check_all.RESULTS.clear()
+        check_all.PRINTED_FAILURES.clear()
+        check_all.record("探针项", True, "x=1", verify=lambda declared: "x=2")
+        failed = [name for name, ok, _ in check_all.RESULTS if not ok]
+        self.assertIn("探针项·复核", failed, "钩子没有真的跑（不一致却没人红）")
+
+        check_all.RESULTS.clear()
+        check_all.PRINTED_FAILURES.clear()
+        check_all.record("探针项", True, "x=1", verify=lambda declared: "x=1")
+        failed = [name for name, ok, _ in check_all.RESULTS if not ok]
+        self.assertEqual(failed, [], "钩子一致时不该误报")
+        check_all.RESULTS.clear()
+        check_all.PRINTED_FAILURES.clear()
+
+    def test_recount_agrees_with_what_gate_printed(self):
+        """正例：recount_corpus() 在正常树上必须与门禁印出来的数字一致，否则钩子永远红。"""
+        sys.path.insert(0, str(TOOLS))
+        import check_all
+        recounted = check_all.recount_corpus()
+        self.assertIn(recounted, self.output,
+                      f"复算结果「{recounted}」没出现在门禁输出里——钩子会误报")
+
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
         sandbox = tempfile.TemporaryDirectory()
