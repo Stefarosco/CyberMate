@@ -581,14 +581,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     summary = payload.get("summary", {})
-    inputs_ok = summary.get("inputs_ok")
+    inputs_ok = summary.get("inputs_ok") or 0
     inputs_failed = summary.get("inputs_failed") or summary.get("failed") or 0
-    code = 0
-    if args.input:
-        if inputs_ok == 0:
-            code = 2                  # 一份都没读进来：不算"检查过"
-        elif inputs_failed:
-            code = 1                  # 部分失败（有 ok 也有 failed）
+    # rc 是 CLI 唯一能被脚本依赖的契约，所以每个分支都显式赋值（不留"默认 0"的隐式路径）
+    if args.input and inputs_ok == 0:
+        code = 2                      # 一份都没读进来：不算"检查过"
+    elif args.input and inputs_failed:
+        code = 1                      # 部分失败
+    else:
+        code = 0                      # 全成功，或本来就没对账
     text = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
             if args.format == "json" else build_markdown(payload))
     if args.output:
