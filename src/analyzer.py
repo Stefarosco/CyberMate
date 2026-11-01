@@ -106,7 +106,8 @@ HIGH_RISK_CSP_DIRECTIVES = frozenset({
 })
 
 # §B-F6 弱来源标记（大小写敏感：'UNSAFE-INLINE' 不算）
-WEAK_CSP_KEYWORDS = ("unsafe-inline", "unsafe-eval", "*")
+# §2.6-R3：裸 `*` 已移出本元组，改由 header.csp-wildcard-allowlist 专管
+WEAK_CSP_KEYWORDS = ("unsafe-inline", "unsafe-eval")
 
 # §B-F5 判定 HTML 响应用的媒体类型（无 Content-Type 时按 HTML 档处理）
 HTML_MEDIA_TYPES = frozenset({"text/html", "application/xhtml+xml"})
@@ -343,6 +344,22 @@ _RULE_SPECS = (
     _RuleSpec("request.duplicate-param", "info", "request",
               "同名查询参数重复且值不同",
               ("OWASP WSTG-INPV-04", "CWE-235")),
+    # --- §2.6 新增（5 条） -------------------------------------------------
+    _RuleSpec("header.x-xss-protection-legacy", "info", "response-header",
+              "X-XSS-Protection 处于启用态（该头已被现代浏览器废弃）",
+              ("OWASP Secure Headers Project: X-XSS-Protection",)),
+    _RuleSpec("header.csp-missing", "low", "response-header",
+              "HTML 响应完全没有 CSP",
+              ("MDN: Content-Security-Policy",)),
+    _RuleSpec("header.csp-wildcard-allowlist", "medium", "response-header",
+              "CSP 的关键指令里出现裸 *（无方案限制）",
+              ("MDN: CSP source values（* 通配）",)),
+    _RuleSpec("header.csp-report-only-only", "low", "response-header",
+              "只有 Report-Only，没有强制生效的 CSP",
+              ("MDN: Content-Security-Policy-Report-Only",)),
+    _RuleSpec("header.missing-permissions-policy", "info", "response-header",
+              "HTML 响应缺少 Permissions-Policy",
+              ("MDN: Permissions-Policy",)),
 )
 
 RULE_SPECS = {spec.rule_id: spec for spec in _RULE_SPECS}
@@ -850,6 +867,12 @@ _RESPONSE_HEADER_RULES = (
     "header.server-version-leak",
     "header.missing-referrer-policy",
     "header.cache-on-sensitive",
+    # §2.6 新增
+    "header.x-xss-protection-legacy",
+    "header.csp-missing",
+    "header.csp-wildcard-allowlist",
+    "header.csp-report-only-only",
+    "header.missing-permissions-policy",
 )
 
 
@@ -865,6 +888,10 @@ def _rule_response_headers(ctx):
     _rule_server_version(ctx)
     _rule_referrer_policy(ctx)
     _rule_cache_on_sensitive(ctx)
+    _rule_xss_protection(ctx)      # §2.6-R1
+    _rule_csp_gap(ctx)            # §2.6-R2 / R4
+    _rule_csp_wildcard(ctx)       # §2.6-R3
+    _rule_permissions_policy(ctx)  # §2.6-R5
 
 
 def _rule_hsts(ctx):
@@ -995,6 +1022,144 @@ def _rule_frame_options(ctx):
         rationale=(
             "X-Frame-Options 头存在但值为空（§4.3 视为存在但无效），"
             "等效于没有帧保护。" + low_reason
+        ),
+    )
+
+
+def _rule_xss_protection(ctx):
+    """§2.6-R1 header.x-xss-protection-legacy：启用态才报，``0`` 是正确写法。"""
+    response = ctx.response
+    pairs = response.headers.get_all_raw("X-XSS-Protection")
+    if not pairs:
+        return                      # 缺它不算问题 → 不适用，不进 skipped
+    found = ctx.first_value(response.headers, "X-XSS-Protection",
+                            "header.x-xss-protection-legacy")
+    if found is None:
+        return
+    ctx.checked("header.x-xss-protection-legacy")
+    value, raw_name, line = found
+    switch = value.split(";", 1)[0].strip()
+    if switch == "0":
+        return                      # 推荐值，不报
+    unknown = switch != "1"
+    ctx.emit(
+        "header.x-xss-protection-legacy", evidence=line, where="response",
+        header=raw_name,
+        rationale=(
+            f"X-XSS-Protection 处于启用态（值 {value!r}）"
+            + ("：值无法识别，按启用态处理" if unknown else "")
+            + "。该头已被现代浏览器移除或忽略，旧版 XSS 过滤器本身可被用于"
+              "绕过 CSP 或放大 XSS；建议改为 X-XSS-Protection: 0，或直接删除该头。"
+        ),
+    )
+
+
+def _rule_csp_gap(ctx):
+    """§2.6-R2/R4：HTML 响应没有强制 CSP 时的两种情形。"""
+    response = ctx.response
+    if not _response_is_html(response.headers):
+        return                      # 非 HTML → 不适用，不进 skipped
+    enforced = ctx.first_value(response.headers, "Content-Security-Policy",
+                               "header.csp-missing")
+    report_only = ctx.first_value(response.headers,
+                                  "Content-Security-Policy-Report-Only",
+                                  "header.csp-report-only-only")
+    has_enforced = enforced is not None and enforced[0] != ""
+    if has_enforced:
+        ctx.checked("header.csp-missing")
+        # 有强制策略 → R4 不适用（不标 checked，覆盖率里落 not-applicable）
+        return
+    # 规格 §2.6-R2：只缺强制版但有 Report-Only → **不算 R2**，交给 R4
+    if enforced is None and report_only is not None:
+        ctx.checked("header.csp-missing")
+        ctx.checked("header.csp-report-only-only")
+        ctx.emit(
+            "header.csp-report-only-only", evidence=report_only[2],
+            where="response", header=report_only[1],
+            rationale=(
+                "只有 Content-Security-Policy-Report-Only：该头只上报违规、"
+                "不拦截任何请求，等于长期停在「观察模式」，不能替代强制策略。"
+            ),
+        )
+        return
+    ctx.checked("header.csp-missing")
+    empty_note = ("头存在但值为空，等效于没有策略。" if enforced is not None else "")
+    ctx.emit(
+        "header.csp-missing", evidence=response.start_line, where="response",
+        header="Content-Security-Policy",
+        rationale=(
+            "该 HTML 响应既没有 Content-Security-Policy，也没有 "
+            "Content-Security-Policy-Report-Only。" + empty_note
+            + "浏览器不会限制任何脚本/样式/框架来源。证据取本响应起始行。"
+        ),
+    )
+    if report_only is not None:
+        ctx.checked("header.csp-report-only-only")
+        ctx.emit(
+            "header.csp-report-only-only", evidence=report_only[2],
+            where="response", header=report_only[1],
+            rationale=(
+                "只有 Content-Security-Policy-Report-Only：该头只上报违规、"
+                "不拦截任何请求，等于长期停在「观察模式」，不能替代强制策略。"
+            ),
+        )
+
+
+_CSP_WILDCARD_DIRECTIVES = ("default-src", "script-src", "object-src")
+
+
+def _rule_csp_wildcard(ctx):
+    """§2.6-R3：CSP 的 default-src/script-src/object-src 出现裸 ``*``。"""
+    response = ctx.response
+    found = ctx.first_value(response.headers, "Content-Security-Policy",
+                            "header.csp-wildcard-allowlist")
+    if found is None:
+        return
+    value, raw_name, line = found
+    if value == "":
+        return
+    ctx.checked("header.csp-wildcard-allowlist")
+    hits = []
+    for directive in value.split(";"):
+        tokens = directive.split()
+        if not tokens:
+            continue
+        name = tokens[0].lower()
+        if name not in _CSP_WILDCARD_DIRECTIVES:
+            continue
+        if any(token.strip() == "*" for token in tokens[1:]):
+            hits.append(name)
+    if not hits:
+        return
+    ctx.emit(
+        "header.csp-wildcard-allowlist", evidence=line, where="response",
+        header=raw_name,
+        rationale=(
+            "CSP 在关键指令里使用裸 *（" + "、".join(f"{name}:*" for name in hits)
+            + "）：* 允许任意来源（含任意主机与方案），等于放弃白名单。"
+              "请改成具体来源列表，或至少限定方案（如 https:）。"
+              "只按指令名与来源标记匹配，未做完整 CSP 语法解析。"
+        ),
+    )
+
+
+def _rule_permissions_policy(ctx):
+    """§2.6-R5 header.missing-permissions-policy：只看有无，不判允许列表。"""
+    response = ctx.response
+    if not _response_is_html(response.headers):
+        return
+    pairs = response.headers.get_all_raw("Permissions-Policy")
+    ctx.checked("header.missing-permissions-policy")
+    if pairs and pairs[0][1].strip() != "":
+        return
+    ctx.emit(
+        "header.missing-permissions-policy", evidence=response.start_line,
+        where="response", header="Permissions-Policy",
+        rationale=(
+            "该 HTML 响应没有 Permissions-Policy"
+            + ("（头存在但值为空）" if pairs else "")
+            + "：无法限制摄像头、麦克风、地理位置等浏览器特性。"
+              "本轮只看有无，不校验允许列表内容。证据取本响应起始行。"
         ),
     )
 

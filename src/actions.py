@@ -204,7 +204,48 @@ ACTIONS = {
         verify="grep -oE '[?&]([a-z_]+)=[^&]*' <抓包文件> | sort | uniq -d",
         impact="不同环节（WAF、框架、业务代码）取到的值可能不同，容易造成越权或参数污染。",
     ),
+    # --- §2.6 新增（5 条） -------------------------------------------------
+    "header.x-xss-protection-legacy": Action(
+        verdict="optional", who="运维",
+        how=("删掉 X-XSS-Protection 这一行响应头；若必须保留，显式写成 "
+             "X-XSS-Protection: 0"),
+        verify="curl -sI https://<域名>/ | grep -i '^x-xss-protection'",
+        impact=("旧版 XSS 过滤器已被现代浏览器移除或忽略，留着不会增加防护，"
+                "反而在某些旧内核上可被用来放大 XSS。"),
+    ),
+    "header.csp-missing": Action(
+        verdict="should-fix", who="后端",
+        how=("响应头加 `Content-Security-Policy: default-src 'self'; "
+             "script-src 'self'; object-src 'none'`，再按实际外链来源逐项放开"),
+        verify="curl -sI https://<域名>/ | grep -i '^content-security-policy'",
+        impact="没有任何来源限制，一旦页面存在注入点，脚本可直接从任意外部域加载执行。",
+    ),
+    "header.csp-wildcard-allowlist": Action(
+        verdict="should-fix", who="后端",
+        how=("把 default-src / script-src / object-src 里的裸 `*` 换成具体来源列表；"
+             "临时过渡可至少限定方案（如 `https:`）"),
+        verify=("curl -sI https://<域名>/ | grep -i '^content-security-policy' "
+                "| grep -E '(default-src|script-src|object-src)[^;]*\*'"),
+        impact="`*` 允许任意来源，白名单形同虚设，XSS 的外部载入通道仍然是通的。",
+    ),
+    "header.csp-report-only-only": Action(
+        verdict="optional", who="后端",
+        how=("先把同一个策略用 Content-Security-Policy-Report-Only 观察一段时间，"
+             "确认无正常业务被拦后，改成强制生效的 `Content-Security-Policy`"),
+        verify=("curl -sI https://<域名>/ | grep -iE "
+                "'^content-security-policy(-report-only)?'"),
+        impact="只有观察模式时违规只被记录、不被拦截，攻击载荷仍然照常执行。",
+    ),
+    "header.missing-permissions-policy": Action(
+        verdict="optional", who="后端",
+        how=("响应头加 Permissions-Policy: camera=(), microphone=(), geolocation=()，"
+             "按业务需要再逐项放开"),
+        verify="curl -sI https://<域名>/ | grep -i '^permissions-policy'",
+        impact="页面及嵌入的 iframe 默认可申请摄像头、麦克风、定位等敏感能力。",
+    ),
 }
+
+
 
 
 def action_for(rule_id: str) -> Action | None:

@@ -314,7 +314,7 @@ class TestCoverage(unittest.TestCase):
     def test_coverage_covers_all_rules(self):
         coverage = analyze_sample("clean.txt").coverage
         self.assertEqual(set(coverage), set(az.RULE_IDS))
-        self.assertEqual(len(coverage), 23)
+        self.assertEqual(len(coverage), 28)
 
     def test_coverage_states_are_known(self):
         for name in ALL_SAMPLES:
@@ -390,9 +390,9 @@ class TestRuleSelection(unittest.TestCase):
     def test_default_runs_all_rules(self):
         self.assertEqual(az.resolve_rules(None), frozenset(az.RULE_IDS))
 
-    def test_rule_count_is_23(self):
-        self.assertEqual(len(az.RULE_IDS), 23)
-        self.assertEqual(len(set(az.RULE_IDS)), 23)
+    def test_rule_count_is_28(self):
+        self.assertEqual(len(az.RULE_IDS), 28)
+        self.assertEqual(len(set(az.RULE_IDS)), 28)
 
     def test_empty_whitelist_means_zero_findings(self):
         self.assertEqual(az.resolve_rules([]), frozenset())
@@ -843,6 +843,9 @@ class TestResponseHeaderRules(unittest.TestCase):
         ("X-Frame-Options", "DENY"),
         ("Referrer-Policy", "no-referrer"),
         ("Cache-Control", "no-store"),
+        # 2.6 新增的头：good 样本必须满足新规则，否则「无信号」类用例会被新规则打破
+        ("X-XSS-Protection", "0"),
+        ("Permissions-Policy", "camera=(), microphone=(), geolocation=()"),
     ]
 
     def report_with(self, headers, **kwargs):
@@ -972,7 +975,8 @@ class TestResponseHeaderRules(unittest.TestCase):
 
     def test_weak_csp_default_src_star_is_medium(self):
         report = self.report_with([("Content-Security-Policy", "default-src *")])
-        self.assertEqual(only(report, "header.weak-csp")[0].severity, "medium")
+        self.assertEqual(only(report, "header.csp-wildcard-allowlist")[0].severity, "medium")
+        self.assertEqual(only(report, "header.weak-csp"), [])
 
     def test_weak_csp_object_src_eval_is_medium(self):
         report = self.report_with([("Content-Security-Policy",
@@ -980,8 +984,11 @@ class TestResponseHeaderRules(unittest.TestCase):
         self.assertEqual(only(report, "header.weak-csp")[0].severity, "medium")
 
     def test_weak_csp_base_uri_star_is_medium(self):
+        # 2.6：裸 * 只由 csp-wildcard-allowlist 管，且只限 default-src/script-src/object-src；
+        # base-uri 里的 * 两条规则都不报（规格 §2.6-R3 的指令范围）
         report = self.report_with([("Content-Security-Policy", "base-uri *")])
-        self.assertEqual(only(report, "header.weak-csp")[0].severity, "medium")
+        self.assertEqual(only(report, "header.csp-wildcard-allowlist"), [])
+        self.assertEqual(only(report, "header.weak-csp"), [])
 
     def test_weak_csp_img_src_inline_is_info(self):
         report = self.report_with([("Content-Security-Policy",
@@ -991,8 +998,10 @@ class TestResponseHeaderRules(unittest.TestCase):
         self.assertIn("img-src", finding.rationale)
 
     def test_weak_csp_img_src_star_is_info(self):
+        # 2.6：img-src 不在 R3 的三条指令里，且 weak-csp 不再把 * 当弱来源 → 两条都不报
         report = self.report_with([("Content-Security-Policy", "img-src *")])
-        self.assertEqual(only(report, "header.weak-csp")[0].severity, "info")
+        self.assertEqual(only(report, "header.weak-csp"), [])
+        self.assertEqual(only(report, "header.csp-wildcard-allowlist"), [])
 
     def test_weak_csp_unquoted_keyword_recognized(self):
         report = self.report_with([("Content-Security-Policy",
@@ -1357,7 +1366,7 @@ class TestRendering(unittest.TestCase):
     def test_json_coverage_is_object(self):
         payload = json.loads(analyze_sample("clean.txt").to_json())
         self.assertIsInstance(payload["coverage"], dict)
-        self.assertEqual(len(payload["coverage"]), 23)
+        self.assertEqual(len(payload["coverage"]), 28)
 
     def test_json_line_count_is_compact(self):
         self.assertLessEqual(len(analyze_sample("clean.txt").to_json().splitlines()), 60)
@@ -1420,7 +1429,7 @@ class TestCli(unittest.TestCase):
             str(SAMPLES_DIR / "cookie_session.txt"), "--json",
             "--min-severity", "high",
         ])[1])
-        self.assertEqual(len(payload["coverage"]), 23)
+        self.assertEqual(len(payload["coverage"]), 28)
 
     def test_cli_rules_whitelist(self):
         payload = json.loads(self.run_cli([
