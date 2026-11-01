@@ -749,6 +749,15 @@ def render_markdown(results, *, meta) -> str:
             action_now = ac.effective_action(finding)
             verdict_now = action_now.verdict if action_now else "optional"
             entry["verdicts"][verdict_now] = entry["verdicts"].get(verdict_now, 0) + 1
+        # 4 BOT：行内只写 18，读者会以为整条规则只要修 18 条了事。
+        # 落在其它节的条数点出来，读者才知道「另有 N 条是例外」。
+        extra = {v: n for v, n in (rule_verdicts.get(rule_id) or {}).items()
+                 if v in ("ignore", "optional")}
+        if extra:
+            _label = {"ignore": "可忽略", "optional": "非必须"}
+            where = "「可以忽略」" if "ignore" in extra else "「有空再修」"
+            entry["other_note"] = (f"（另有 {sum(extra.values())} 条"
+                                   f"{' / '.join(_label[v] for v in sorted(extra))}，见{where}）")
         visible_top.append(entry)
     lines.append(f"## 现在就要动手（{len(actionable)} 条）")
     lines.append("")
@@ -774,7 +783,7 @@ def render_markdown(results, *, meta) -> str:
                 f" | {entry['who']} | {markdown_cell(entry['how'])}"
                 f" | {markdown_code(entry['verify'])}"
                 f" | {markdown_cell(entry['impact'])}{_mixed_suffix(entry)} | "
-                f"{entry['count']} |"
+                f"{entry['count']}{entry.get('other_note', '')} |"
             )
     lines.append("")
     # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
