@@ -148,7 +148,15 @@ def main():
         if args.skip_slow and gate["slow"]:
             skipped.append(gate["label"])
             continue
-        run(gate["label"], [sys.executable, str(TOOLS / gate["script"]), *gate["args"]])
+        script = TOOLS / gate["script"]
+        if not script.exists():
+            # 发现与执行之间隔着一整套用例的时间：文件可能已被别的进程删掉。
+            # 「文件消失」不是「守卫失败」，但也不能算绿——单列 [SKIP] 并说清原因。
+            print(f"[SKIP] {gate['label']}")
+            print(f"        脚本在发现后消失：{script}")
+            skipped.append(gate["label"])
+            continue
+        run(gate["label"], [sys.executable, str(script), *gate["args"]])
 
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:
