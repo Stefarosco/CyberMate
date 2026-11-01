@@ -66,7 +66,7 @@ def row_counts(block):
         if not line.startswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 3:
+        if len(cells) < 2:
             continue
         # 两种表形态都认：`| 序号 | 规则 | … | 条数 |` 与 `| 规则 | 条数 | severity |`
         rule = None
@@ -135,18 +135,42 @@ def main():
         else:
             print(f"✓ D {name}：节头 {n} == 明细 {detail}")
 
-    # 每条 finding 的档位应当只落一节
-    verdict_of = {s: set() for s in SECTIONS}
+    # A′/B′：按 (节, 规则) 核对条数——渲染是规则级的，所以核对也只能在这一级做
+    #     must-fix / should-fix → 现在就要动手 ；ignore → 可以忽略
+    #     optional → 可选加固（若该规则出现在那一节）否则 有空再修
+    rendered = {name: {**row_counts(b), **folded_counts(b)} for name, (_, b) in blocks.items()}
+    optional_rules = set(rendered.get("可选加固", {}))
+
+    def section_of(f):
+        v = f["verdict"]
+        if v in ("must-fix", "should-fix"):
+            return "现在就要动手"
+        if v == "ignore":
+            return "可以忽略"
+        if v == "optional":
+            return "可选加固" if f["rule_id"] in optional_rules else "有空再修"
+        return None
+
+    expected = {}
     for f in findings:
-        rule = f["rule_id"]
-        hit = [s for s, (_, block) in blocks.items()
-               if rule in row_counts(block) or rule in folded_counts(block)]
-        if len(hit) > 1:
-            fails.append(f"B：{rule}（{f['input']}）同时出现在 {hit}")
-        elif not hit:
-            fails.append(f"A：{rule}（{f['input']}）不在任何一节")
-        else:
-            verdict_of[hit[0]].add((f["input"], rule, f.get("transaction"), f["evidence"]))
+        sec = section_of(f)
+        if sec is None:
+            fails.append(f"A：{f['rule_id']} 的 verdict={f['verdict']} 不属于任何一节")
+            continue
+        expected.setdefault(sec, {})
+        expected[sec][f["rule_id"]] = expected[sec].get(f["rule_id"], 0) + 1
+
+    for sec in SECTIONS:
+        exp, got = expected.get(sec, {}), rendered.get(sec, {})
+        for rule in sorted(set(exp) | set(got)):
+            e, g = exp.get(rule, 0), got.get(rule, 0)
+            if e != g:
+                fails.append(f"B：{sec} / {rule} 渲染 {g} 条，实际 {e} 条")
+
+    # A″：findings 里出现的规则必须至少在某一节出现（防整类被藏）
+    placed = set().union(*[set(v) for v in rendered.values()]) if rendered else set()
+    for rule in sorted({f["rule_id"] for f in findings} - placed):
+        fails.append(f"A：{rule} 不在任何一节（整类被藏）")
 
     if fails:
         print(f"\n{fails.__len__()} 条失败：")
