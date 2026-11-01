@@ -241,8 +241,9 @@ ACTIONS = {
         how=("第一步：现有 Report-Only 继续观察并收集违规，把每条违规对上来源"
              "（哪个第三方脚本或哪段内联代码）；"
              "第二步：把这份策略串原样复制成强制版 Content-Security-Policy，"
-             "先在单个页面或路径灰度；第三步：单页稳定后再全量切换，"
-             "并保留 Report-Only 继续收集新违规。"
+             "先在单个页面或路径灰度；"
+             "第三步：该页面连续 3 天（或一个完整业务周期）没有出现「无法解释来源」的新违规后，"
+             "再全量切换，并保留 Report-Only 继续收集新违规。"
              "若观察期内违规已收敛到每条都能解释来源，可跳过观察直接切强制"),
         verify=("curl -sI https://<域名>/ | grep -iE "
                 "'^content-security-policy(-report-only)?'"),
@@ -561,6 +562,33 @@ def _expires_action(finding) -> Action:
     return _EXPIRES_UNKNOWN
 
 
+_RO_ONLY_RULES = ("header.weak-csp", "header.csp-wildcard-allowlist")
+
+
+def _is_report_only_hit(finding) -> bool:
+    """T1：这条信号是否来自 Report-Only 头（尚未强制生效）。
+
+    判据用 evidence 的头名，不用 rationale 文案——文案会改，头名不会。
+    """
+    if finding.rule_id not in _RO_ONLY_RULES:
+        return False
+    evidence = (finding.evidence or "").strip().lower()
+    return evidence.startswith("content-security-policy-report-only")
+
+
+def _report_only_action(finding) -> Action | None:
+    """T1：RO-only 命中 → severity 已降 info，verdict 也必须降为 optional。"""
+    action = ACTIONS.get(finding.rule_id)
+    if action is None or not _is_report_only_hit(finding):
+        return None
+    return Action(
+        verdict="optional", who=action.who, how=action.how,
+        verify=action.verify,
+        impact=("尚未强制生效：这条只出现在 Content-Security-Policy-Report-Only 里，"
+                "当前页面并未拦截。切到强制版之前它不会生效，属将来风险。"),
+    )
+
+
 def effective_action(finding) -> Action | None:
     """某条 finding 实际适用的处置建议（target-aware override 都在这里）。
 
@@ -568,6 +596,9 @@ def effective_action(finding) -> Action | None:
     * CSRF token cookie 的 `cookie.missing-httponly` → 禁止加 HttpOnly（否则打断 CSRF 防护）
     * 分析类 cookie 的 `cookie.expires-too-long` → 正常配置，可忽略
     """
+    ro_action = _report_only_action(finding)
+    if ro_action is not None:
+        return ro_action
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
