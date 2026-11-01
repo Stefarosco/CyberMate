@@ -193,9 +193,7 @@ def unmapped_note(header: str) -> str:
         return UNMAPPED_NOTE[key]
     if key in KNOWN_UNMAPPED:
         return KNOWN_UNMAPPED[key]
-    for known, note in KNOWN_UNMAPPED.items():
-        if key.startswith(known) or known in key:
-            return note
+    # Z1（B2 明令禁止前缀/子串匹配）：只做精确查表，查不到给显式默认
     return "本工具没有对应规则"
 
 
@@ -250,7 +248,12 @@ def analyze_inputs(inputs: list[str]) -> tuple[dict, list[dict]]:
         "failed": sum(1 for item in results if not item.ok),
         "findings": len(findings),
     }
-    return summary, findings
+    # Z2：把"我们知道的事实"（每条规则在这份输入上的 coverage）带出去
+    coverage: dict[str, dict[str, str]] = {}
+    for item in results:
+        if item.ok:
+            coverage[item.label] = dict(item.coverage)
+    return summary, findings, coverage
 
 
 def pick_reconciled_input(info: dict, ours: list[dict]):
@@ -390,7 +393,7 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         payload["summary"] = summary
         return payload
 
-    input_summary, ours = analyze_inputs(inputs)
+    input_summary, ours, coverage_by_input = analyze_inputs(inputs)
     if input_summary["ok"] == 0:
         # 一份都没读进来 → 不能声称"已对账"（failed 是没读进来，不是对不上）
         payload["note"] = (
@@ -418,6 +421,11 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         return payload
     info = load_humble_info(humble_path)
     scope_name, scoped, scope_reason = pick_reconciled_input(info, ours)
+    _scope_label = None
+    for label in coverage_by_input:
+        if scope_name and str(label).endswith(scope_name):
+            _scope_label = label
+            break
     if scope_name is None:
         summary.update({"reconciled": False, "scope_missing": scope_reason,
                         "inputs": input_summary["inputs"],
@@ -438,6 +446,15 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     payload["contradictions"] = find_contradictions(humble_path, scoped)
     payload.setdefault("note", "")
     sections = reconcile(mapped, scoped, ours)
+    # Z2：把该规则在这份输入上的 coverage（事实）贴到 third-party-only 条目上，
+    # 读者一眼可排除「我们漏报」，剩下的才需要人判
+    scope_cov = {}
+    for label, cov in coverage_by_input.items():
+        if scope_name and str(label).endswith(scope_name):
+            scope_cov = cov
+            break
+    for entry in sections["third_party_only"]:
+        entry["our_coverage"] = scope_cov.get(entry["rule_id"], "not-checked")
     # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
     payload["sections"] = {
         "both": {"unit": "humble-entry", "items": sections["both"]},
