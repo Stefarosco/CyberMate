@@ -75,6 +75,9 @@ UNMAPPED_NOTE = {
 
 MISSING_SECTION = "Missing HTTP Security Headers"
 
+# V3（裁决原文，逐字）：未对账时「仅第三方」节顶部的提示。note 与 Markdown 共用这一份
+NO_INPUT_NOTE = "本次 0 份输入被读取，本节不代表我们漏报。"
+
 
 # ---------------------------------------------------------------------------
 # 读取 humble 输出
@@ -464,84 +467,89 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
 # 输出
 # ---------------------------------------------------------------------------
 def build_markdown(payload: dict) -> str:
+    """人读摘要。**四节标题永远在**——结构不随情形变形（V3）。"""
     summary = payload["summary"]
+    reconciled = bool(summary.get("reconciled"))
+    in_scope = summary.get("in_scope") or {}
+    out_scope = summary.get("out_of_scope") or {}
+    sections = payload.get("sections") or {}
+    inputs_ok = summary.get("inputs_ok") or 0
+    inputs_failed = summary.get("inputs_failed") or 0
+    inputs_total = summary.get("inputs") or 0
+
     lines = [
         "# CyberMate 3.0-A 第三方结果对账（humble）",
         "",
         f"- 来源文件：`{payload['humble_file']}`",
-        f"- humble 条目：{summary['entries']}（可映射 {summary['mapped']} / 未映射 {summary['unmapped']}）",
+        f"- humble 条目：{summary['entries']}"
+        f"（可映射 {summary['mapped']} / 未映射 {summary['unmapped']}）",
     ]
-    if not summary["reconciled"]:
-        # V3（3.0-A.2 裁决）：输出结构不随情形变形——未对账时也渲染四节，条数为 0
-        lines += [
-            "",
-            f"- 我们的输入：0 份（ok 0 / failed {summary.get('inputs_failed', 0)}）",
-            "",
-            payload.get("note", "未与输入对账"),
-            "",
-            "## 双方一致（0 条 humble 条目）",
-            "",
-            "## 仅第三方（0 条 humble 条目）",
-            "> 本次 0 份输入被读取，本节不代表我们漏报",
-            "",
-            "## 仅我们自己（0 条我们的 finding）",
-            "",
-            "## 范围外：0 份输入 / 0 条信号",
-            "",
-        ]
+    if inputs_total or inputs_failed:
+        # V3：表头写**读进来**的份数（ok 数），failed 单列
+        lines.append(f"- 我们的输入：{inputs_ok} 份（ok {inputs_ok} / failed {inputs_failed}）")
     else:
+        lines.append("- 未与输入对账（未提供 --input）")
+    lines.append("")
+
+    def items(name):
+        return (sections.get(name) or {}).get("items") or []
+
+    # ① 双方一致
+    both = items("both")
+    lines += [f"## 双方一致（{len(both)} 条 humble 条目）", ""]
+    for entry in both:
+        ours = entry.get("ours_evidence") or []
+        tail = f"（我们也报：{ours[0]}）" if ours else ""
+        lines.append(f"- `{entry['rule_id']}`（{entry['severity']}）：{entry['evidence']}{tail}")
+    lines.append("")
+
+    # ② 仅第三方
+    third = items("third_party_only")
+    lines += [f"## 仅第三方（{len(third)} 条 humble 条目）", ""]
+    if not reconciled or (inputs_ok == 0 and payload_inputs_given(payload)):
+        lines += [f"> {NO_INPUT_NOTE}", ""]
+    for entry in third:
+        lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
+    lines.append("")
+
+    # ③ 仅我们自己
+    ours_only = items("ours_only")
+    scope_input = (summary.get("scope") or {}).get("input")
+    heading_tail = f"，仅限 {scope_input}" if (reconciled and scope_input) else ""
+    lines += [f"## 仅我们自己（{len(ours_only)} 条我们的 finding{heading_tail}）", ""]
+    if reconciled:
         lines += [
-            f"- 我们的输入：{summary['inputs']} 份（ok {summary['inputs_ok']} / failed {summary['inputs_failed']}）",
-            f"- 我们的信号：{summary['ours_findings']} 条",
-            "",
-            f"## 双方一致（{summary['both']} 条 humble 条目）",
-            "",
-        ]
-        for entry in payload["sections"]["both"]["items"]:
-            lines.append(f"- `{entry['rule_id']}`（{entry['severity']}）：{entry['evidence']}")
-        lines += ["", f"## 仅第三方（{summary['third_party_only']} 条 humble 条目）", ""]
-        if summary.get("inputs_ok") == 0:
-            lines += ["> 本次 0 份输入被读取，本节不代表我们漏报。", ""]
-        for entry in payload["sections"]["third_party_only"]["items"]:
-            lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
-        lines += [
-            "",
-            f"## 仅我们自己（{summary['ours_only']} 条我们的 finding，仅限 "
-            f"{summary['scope']['input']}）",
-            "",
-            f"> 前三节同分母：仅含 humble 分析过的 `{summary['scope']['input']}`"
-            f"（我们在此文件 {summary['in_scope']['ours_findings']} 条，其中 "
-            f"{summary['in_scope']['ours_matched_by_rule']} 条与 humble 的 rule_id 相同、"
-            f"余下 {summary['in_scope']['ours_only']} 条为我们独有）。",
+            f"> 前三节同分母：仅含 humble 分析过的 `{scope_input}`"
+            f"（我们在此文件 {in_scope.get('ours_findings', 0)} 条，其中 "
+            f"{in_scope.get('ours_matched_by_rule', 0)} 条与 humble 的 rule_id 相同、"
+            f"余下 {in_scope.get('ours_only', 0)} 条为我们独有）。",
             "> 第四节是范围外的，**不可与前三节相加或相除**。",
             "",
         ]
-        rule_counts: dict[str, int] = {}
-        scope_input = summary["scope"]["input"] or ""
-        for finding in payload["sections"]["ours_only"]["items"]:
-            # 只列**本次对账范围内**的我们独有信号，别再把全局 190 条的分布混进来
-            if scope_input and not str(finding.get("input", "")).endswith(scope_input):
-                continue
-            rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
-        for rule_id in sorted(rule_counts):
-            lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
-        lines.append("")
+    rule_counts = {}
+    for finding in ours_only:
+        rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
+    for rule_id in sorted(rule_counts):
+        lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
+    lines.append("")
 
-        outside = payload.get("out_of_scope_section", {}).get("items", [])
-        outer_counts: dict[str, int] = {}
-        for finding in outside:
-            outer_counts[finding["rule_id"]] = outer_counts.get(finding["rule_id"], 0) + 1
-        lines += [
-            "",
-            f"## 范围外：{summary['out_of_scope']['files']} 份输入 / "
-            f"{summary['out_of_scope']['findings']} 条信号"
-            "（humble 未分析这些文件，不参与任何比较）",
-            "",
-        ]
-        for rule_id in sorted(outer_counts):
-            lines.append(f"- `{rule_id}`：{outer_counts[rule_id]} 条")
-        lines.append("")
-    lines += ["", "## 未映射条目（分两类：我们确实不做 / 节不对但将来可映射）", ""]
+    # ④ 范围外
+    outside = (payload.get("out_of_scope_section") or {}).get("items") or []
+    outer_counts = {}
+    for finding in outside:
+        outer_counts[finding["rule_id"]] = outer_counts.get(finding["rule_id"], 0) + 1
+    lines += [
+        f"## 范围外：{out_scope.get('files', 0)} 份输入 / "
+        f"{out_scope.get('findings', 0)} 条信号"
+        "（humble 未分析这些文件，不参与任何比较）",
+        "",
+    ]
+    for rule_id in sorted(outer_counts):
+        lines.append(f"- `{rule_id}`：{outer_counts[rule_id]} 条")
+    lines.append("")
+
+    # ⑤ 未映射（两类）
+    lines += ["## 未映射条目（分两类：我们确实不做 / 节不对但将来可映射）", ""]
     lines.append("### 第一类：Missing 节的建议，我们没有对应规则")
     lines.append("")
     for entry in payload["entries"]:
@@ -559,6 +567,11 @@ def build_markdown(payload: dict) -> str:
         lines.append("> 这些条目不进对账：`(Unsafe Inline)` 的意思是「有 CSP 但含 unsafe-inline」，"
                      "与我们的 `csp-missing`（完全没有 CSP）语义相反；硬映射会产生假互证。")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def payload_inputs_given(payload: dict) -> bool:
+    """本次是否给了 --input（未给时不该出现「0 份输入被读取」这类提示）。"""
+    return bool((payload.get("summary") or {}).get("inputs"))
 
 
 def main(argv: list[str] | None = None) -> int:
