@@ -3569,12 +3569,15 @@ class TestConclusionArithmetic(ThirdPartyCase):
 
     def _corpus(self, folder="data/wire"):
         out = self.tmp / "c.json"
-        subprocess.run([sys.executable, "-m", "src.report", folder, "--format", "json",
-                        "--no-timestamp", "-o", str(out)],
-                       cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        proc = subprocess.run([sys.executable, "-m", "src.report", folder, "--format", "json",
+                               "--no-timestamp", "-o", str(out)],
+                              cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        self.assertEqual(proc.returncode, 0, f"前置：JSON 渲染失败 {proc.stderr[-300:]}")
         payload = json.loads(out.read_text(encoding="utf-8"))
-        markdown = self.cli(folder, "--no-timestamp").stdout
-        return payload, markdown
+        md = self.cli(folder, "--no-timestamp")
+        self.assertEqual(md.returncode, 0,
+                         f"前置：Markdown 渲染失败 rc={md.returncode} stderr={md.stderr[-300:]}")
+        return payload, md.stdout
 
     def test_conclusion_matches_verdict_arithmetic(self):
         payload, markdown = self._corpus()
