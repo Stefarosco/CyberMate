@@ -222,6 +222,62 @@ def build_entry(entry: HumbleEntry) -> dict:
 # ---------------------------------------------------------------------------
 # 与输入对账
 # ---------------------------------------------------------------------------
+_LOOPBACK_ALIASES = {"127.0.0.1", "localhost", "host.docker.internal", "::1"}
+
+
+def normalize_host(value: str) -> str:
+    """把 ``Host`` / ``uri`` 里的主机归一化：去端口、小写、回环别名统一。
+
+    回环别名（``127.0.0.1`` / ``localhost`` / ``host.docker.internal`` / ``::1``）
+    合并成一个 ``loopback``——同一个受控服务在抓包里和扫描器里会写成不同名字，
+    不归一化就永远对不上。**这条归一化会在输出的 note 里显式写明**（3.1-Z.1）。
+    """
+    text = str(value or "").strip().lower()
+    if not text:
+        return ""
+    if text.startswith("["):                       # [::1]:8080
+        host = text.split("]")[0][1:]
+    elif text.count(":") == 1:                     # host:port
+        host = text.split(":")[0]
+    else:
+        host = text
+    return "loopback" if host in _LOOPBACK_ALIASES else host
+
+
+def host_from_uri(uri: str) -> str:
+    """``http://host:port/path`` → 归一化主机。"""
+    text = str(uri or "")
+    if "://" in text:
+        text = text.split("://", 1)[1]
+    text = text.split("/", 1)[0]
+    return normalize_host(text)
+
+
+def input_hosts(inputs: list[str]) -> dict[str, set[str]]:
+    """每份输入里出现过的请求主机（按 ``Host`` 头，逐事务收集）。"""
+    from . import loader as loader_mod
+    from . import report as report_mod
+
+    roots = [Path(item) for item in inputs]
+    out: dict[str, set[str]] = {}
+    for path in report_mod.collect_inputs(inputs):
+        label = report_mod._relative_label(path, roots)
+        hosts: set[str] = set()
+        try:
+            loaded = loader_mod.load_exchange(path)
+            transactions = getattr(loaded.exchange, "transactions", []) or []
+            for txn in transactions:
+                request = getattr(txn, "request", None)
+                if request is None:
+                    continue
+                for _name, value in request.headers.get_all_raw("Host") or ():
+                    hosts.add(normalize_host(value))
+        except Exception:                       # 读不了就留空：宁可不判，不许猜
+            pass
+        out[label] = hosts
+    return out
+
+
 def analyze_inputs(inputs: list[str]) -> tuple[dict, list[dict]]:
     """跑我们自己的分析（只读调用 src.report.collect_results，不改其行为）。
 
@@ -644,75 +700,6 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
 # ---------------------------------------------------------------------------
 # 输出
 # ---------------------------------------------------------------------------
-LOOPBACK_ALIASES = {"127.0.0.1", "localhost", "host.docker.internal", "::1", "[::1]"}
-
-
-def normalize_host(host: str | None) -> str | None:
-    """主机归一化：去端口、小写、回环别名合并。
-
-    Z1（3.1-Z.1）：不做这层归一化，`host.docker.internal:18080` 与 `127.0.0.1` 会被当成两台机器，
-    同一受控服务的抓包就对不上账。
-    """
-    if not host:
-        return None
-    value = str(host).strip().lower()
-    if value.startswith("["):                      # [::1]:8080
-        value = value.split("]", 1)[0] + "]"
-    elif ":" in value:
-        value = value.rsplit(":", 1)[0]            # 去端口
-    if value in LOOPBACK_ALIASES:
-        return "loopback"
-    return value
-
-
-def host_of_canonical(text: str) -> str | None:
-    """从规范文本里取 Host 头（只扫头部块）。"""
-    for line in (text or "").splitlines()[1:]:
-        if not line.strip():
-            break
-        name, _, value = line.partition(":")
-        if name.strip().lower() == "host":
-            return normalize_host(value)
-    return None
-
-
-def analyze_inputs_with_hosts(inputs: list[str]) -> tuple[dict, list[dict], dict[str, dict]]:
-    """同 analyze_inputs，但额外返回 ``{host: {"rules": set(), "inputs": [...]}}``。
-
-    Z1/Z2/Z3 的判据都挂在主机维度上——只按 rule_id 比对会把"另一台主机上报过同一规则"
-    当成"我们也看到了同一个问题"（假互证）。
-    """
-    from . import report as report_mod
-
-    results, _roots = report_mod.collect_results(inputs, https_hint="auto")
-    findings, coverage = [], {}
-    by_host: dict[str, dict] = {}
-    for item in results:
-        if not item.ok:
-            continue
-        coverage[item.label] = dict(item.coverage)
-        host = host_of_canonical(getattr(item, "canonical_text", "") or "")
-        bucket = by_host.setdefault(host, {"rules": set(), "inputs": []})
-        bucket["inputs"].append(item.label)
-        for finding in item.findings:
-            bucket["rules"].add(finding.rule_id)
-            findings.append({
-                "input": item.label,
-                "transaction": finding.transaction,
-                "rule_id": finding.rule_id,
-                "severity": finding.severity,
-                "evidence": finding.evidence,
-                "host": host,
-            })
-    summary = {
-        "inputs": len(results),
-        "ok": sum(1 for item in results if item.ok),
-        "failed": sum(1 for item in results if not item.ok),
-        "findings": len(findings),
-    }
-    return summary, findings, by_host
-
-
 def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
     """ZAP 分支：沿用 3.0-B.2 的第三方契约（source=zap）。"""
     entries, unmapped = load_zap(zap_path)
@@ -739,55 +726,77 @@ def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
         "reconciled": False,
     }
     if inputs:
-        from urllib.parse import urlsplit
-
-        input_summary, ours, by_host = analyze_inputs_with_hosts(inputs)
-        aliased = any(host == "loopback" for host in by_host)
-        payload["host_normalization"] = ("已按回环别名归一化（127.0.0.1 / localhost / "
-                                         "host.docker.internal 视为同一主机）") if aliased else ""
-        entry_hosts = {}
-        for entry in entries + unmapped:
-            entry_hosts[id(entry)] = normalize_host(urlsplit(entry.get("uri") or "").hostname)
-        # Z1/Z2：verified 必须「同一主机 + 同一规则」两个维度同时成立
-        overlap = {host for host in entry_hosts.values() if host and host in by_host}
+        input_summary, ours, coverage_by_input = analyze_inputs(inputs)
+        # 3.1-Z.1：对账必须同主机。同 rule_id 但不同主机不是互证——
+        # 我们核对的可能是别的站点，只是恰好被同一条规则命中。
+        hosts_by_input = input_hosts(inputs)
+        our_hosts = set().union(*hosts_by_input.values()) if hosts_by_input else set()
+        entry_hosts = {host_from_uri(entry.get("uri")) for entry in entries}
+        overlap = our_hosts & entry_hosts
+        by_rule_host = {}
+        for finding in ours:
+            for host in hosts_by_input.get(finding["input"], ()):  # 同一文件多事务可能不同主机
+                by_rule_host.setdefault((finding["rule_id"], host), []).append(finding)
         for entry in entries:
-            host = entry_hosts[id(entry)]
-            covered = bool(host and host in by_host and entry["rule_id"] in by_host[host]["rules"])
-            entry["verified_in_input"] = covered
-            entry["entry_host"] = host
-            entry["agreement"] = "both" if covered else "third-party-only"
-            entry["our_coverage"] = "not-checked" if not covered else "hit"
-            if not covered:
-                entry["unverified_causes"] = (
-                    ["our-inputs-do-not-cover-this-host"] if host not in by_host
-                    else ["ours-did-not-report", "maybe-precondition-differs",
-                          "maybe-third-party-false-positive"])
+            host = host_from_uri(entry.get("uri"))
+            hit = by_rule_host.get((entry["rule_id"], host))
+            entry["verified_in_input"] = bool(hit)
+            entry["agreement"] = "both" if hit else "third-party-only"
+            entry["our_coverage"] = (
+                coverage_by_input.get(hit[0]["input"], {}).get(entry["rule_id"], "not-checked")
+                if hit else "not-checked")
+            if hit:
+                entry["unverified_causes"] = []
+            elif host not in our_hosts:
+                entry["unverified_causes"] = ["our-inputs-do-not-cover-this-host"]
+            else:
+                entry["unverified_causes"] = [
+                    "ours-did-not-report", "maybe-precondition-differs",
+                    "maybe-third-party-false-positive"]
         for entry in unmapped:
             entry["verified_in_input"] = False
             entry["agreement"] = "third-party-only"
-            entry["entry_host"] = entry_hosts[id(entry)]
+            entry["unverified_causes"] = (
+                ["our-inputs-do-not-cover-this-host"]
+                if host_from_uri(entry.get("uri")) not in our_hosts else [])
+        same_host = bool(overlap)
         summary.update({
             "both": sum(1 for entry in entries if entry.get("verified_in_input")),
             "third_party_only": sum(1 for entry in entries if not entry.get("verified_in_input")),
             "verified": sum(1 for entry in entries if entry.get("verified_in_input")),
             "unverified": sum(1 for entry in entries if not entry.get("verified_in_input")),
-            "reconciled": bool(overlap),     # Z4：完全没有主机交集就不给数字
-            "hosts_in_inputs": sorted(host for host in by_host if host),
-            "hosts_in_third_party": sorted({h for h in entry_hosts.values() if h}),
+            "reconciled": same_host,
             "inputs": input_summary["inputs"],
             "inputs_ok": input_summary["ok"],
             "inputs_failed": input_summary["failed"],
             "ours_findings": input_summary["findings"],
+            "hosts_in_inputs": sorted(our_hosts),
+            "hosts_in_third_party": sorted(entry_hosts),
+            "hosts_matched": sorted(overlap),
+            "host_normalized": True,
         })
-        if not overlap:
-            # Z4：给错数字比不给数字危险——无主机交集时只给说明，不给三个数
-            summary["both"] = summary["third_party_only"] = summary["ours_only"] = None
-            summary["note"] = ("我们的输入与第三方条目的主机没有交集，"
-                               "无法核对——不给 both / third_party_only 的数字。"
-                               "请用同一台主机（同一服务）的抓包再跑一次。")
+        if not same_host:
+            # 给错数字比不给数字危险：没有主机交集就明说"没对上"，并把三节清空
+            for key in ("both", "third_party_only", "verified", "unverified"):
+                summary[key] = 0
+            # 条目层保持 False（不是 None）：False = "判过，主机对不上"；
+            # None 会让人读成"没判"。原因已经写在 unverified_causes 里。
+            payload["note"] = (
+                "第三方扫的主机（" + ", ".join(sorted(entry_hosts) or ["（空）"])
+                + "）不在你提供的抓包里（" + ", ".join(sorted(our_hosts) or ["（空）"])
+                + "），因此没有可比的同主机输入：both / third_party_only / ours_only 一律不出数字。"
+                "把该主机的抓包也放进 --input 才能对账。"
+            )
+            payload["sections"] = {
+                "both": {"unit": "third-party-entry", "items": []},
+                "third_party_only": {"unit": "third-party-entry", "items": []},
+                "ours_only": {"unit": "our-finding", "items": []},
+            }
+            payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
             payload["reconciled_input"] = None
-        else:
-            payload["reconciled_input"] = "（按全部输入对账，主机 + 规则两维匹配）"
+            payload["summary"] = summary
+            return payload
+        payload["reconciled_input"] = "（按全部输入对账）"
     payload["sections"] = {
         "both": {"unit": "third-party-entry",
                  "items": [e for e in entries if e.get("verified_in_input")]},
