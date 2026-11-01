@@ -222,7 +222,11 @@ def build_entry(entry: HumbleEntry) -> dict:
 # ---------------------------------------------------------------------------
 # 与输入对账
 # ---------------------------------------------------------------------------
-_LOOPBACK_ALIASES = {"127.0.0.1", "localhost", "host.docker.internal", "::1"}
+# 本机视角的回环（这三个在**同一视角下**等价）
+_LOOPBACK_SELF = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
+# 另一侧视角（容器网关）：与上面的回环**不是同一侧**，不能合并
+_LOOPBACK_PEER = {"host.docker.internal", "host.containers.internal",
+                  "gateway.docker.internal", "172.17.0.1"}
 
 
 def normalize_host(value: str) -> str:
@@ -246,8 +250,13 @@ def normalize_host(value: str) -> str:
         host, port = text.split(":")
     else:
         host = text
-    if host in _LOOPBACK_ALIASES:
-        host = "loopback"
+    # 4 BOT：回环别名分两类，**不许互相归一**——
+    #   容器内 127.0.0.1:8080 = 容器自己；host.docker.internal:8080 = 宿主机服务。
+    #   同端口、不同服务。跨视角合并会产出 verified=true 的假互证。
+    if host in _LOOPBACK_SELF:
+        host = "loopback"                # 本机视角：localhost / 127.0.0.1 / [::1]
+    elif host in _LOOPBACK_PEER:
+        host = "docker-host"             # 另一侧视角：容器网关 / host.docker.internal
     return f"{host}:{port}" if port else host
 
 
@@ -788,8 +797,23 @@ def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
                 summary[key] = 0
             # 条目层保持 False（不是 None）：False = "判过，主机对不上"；
             # None 会让人读成"没判"。原因已经写在 unverified_causes 里。
+            # 4 BOT：容器拓扑下 127.0.0.1:8080（容器自己）与 host.docker.internal:8080（宿主机服务）
+            # 同端口、不同服务。不合并、不给 verified，但要告诉读者「可能是同一服务、需同视角重抓」。
+            self_ports = {h.split(":", 1)[1] for h in our_hosts if h.startswith("loopback:")}
+            peer_ports = {h.split(":", 1)[1] for h in our_hosts if h.startswith("docker-host:")}
+            entry_self = {e.split(":", 1)[1] for e in entry_hosts if e.startswith("loopback:")}
+            entry_peer = {e.split(":", 1)[1] for e in entry_hosts if e.startswith("docker-host:")}
+            cross = sorted((self_ports & entry_peer) | (peer_ports & entry_self))
+            if cross:
+                summary["cross_viewpoint_ports"] = cross
+            lead = ""
+            if cross:
+                lead = ("注意：两边存在同端口但视角不同的主机（端口 " + ", ".join(cross) + "）——"
+                        "容器里的 127.0.0.1 指容器自己，host.docker.internal 指宿主机服务，"
+                        "两者不是同一台。要从同一视角重抓才能对账。\n")
             payload["note"] = (
-                "第三方扫的主机（" + ", ".join(sorted(entry_hosts) or ["（空）"])
+                lead
+                + "第三方扫的主机（" + ", ".join(sorted(entry_hosts) or ["（空）"])
                 + "）不在你提供的抓包里（" + ", ".join(sorted(our_hosts) or ["（空）"])
                 + "），因此没有可比的同主机输入：both / third_party_only / ours_only 一律记 0。"
                 "**这些 0 不是「没有差异」，是「没算」**——条目层的 verified_in_input=false "

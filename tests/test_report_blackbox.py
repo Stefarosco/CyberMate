@@ -3312,23 +3312,22 @@ class TestMixedVerdictAggregates(ThirdPartyCase):
                     "3.0-B.5：混档行必须有一处渲染出完整构成"
                     f"（{row['verdicts']}），实际各行：{[line[:80] for line in candidates[:3]]}")
 
-    def test_mixed_row_verdict_is_the_highest_priority_verdict(self):
-        """3.0-B.5：`verdict == max(verdicts, key=键序)`（must-fix > should-fix > optional > ignore）。
+    def test_mixed_row_verdict_is_the_most_frequent_verdict(self):
+        """3.1 新裁决：`verdict` = **条数最多的那一档**；条数相同才按键序。
 
-        混档时若取"最轻的那一档"，读者看到的档位会比实际更宽松 —— 这是会误导处置的。
+        （原裁决写「按键序」又被"同级时按…"矛盾掉，主管已改文并说明实现是对的。）
+        混档时若取"最轻的那一档"，读者看到的档位会比实际更宽松。
         """
-        order = {name: index for index, name in
-                 enumerate(("must-fix", "should-fix", "optional", "ignore"))}
         payload, _ = self._corpus()
         rows = list(payload.get("top_actions") or []) + list(payload.get("aggregates") or [])
         mixed = [row for row in rows
                  if isinstance(row.get("verdicts"), dict) and len(row["verdicts"]) > 1]
         self.assertTrue(mixed, "前置：语料里必须存在混档规则（否则本用例空过）")
         for row in mixed:
-            expected = min(row["verdicts"], key=lambda verdict: order.get(verdict, 99))
+            expected = expected_mixed_verdict(row["verdicts"], "count")
             with self.subTest(rule=row["rule_id"]):
                 self.assertEqual(row.get("verdict"), expected,
-                                 f"3.0-B.5：混档行 verdict 应取最高优先级档位 {expected}，"
+                                 f"3.1：混档行 verdict 应取条数最多的档位 {expected}，"
                                  f"实际 {row.get('verdict')}（verdicts={row['verdicts']}）")
 
     def test_mutation_collapsed_verdicts_are_caught(self):
@@ -3547,23 +3546,48 @@ class TestZapHostScope(ThirdPartyCase):
         summary = payload.get("summary") or {}
         self.assertIs(summary.get("reconciled"), False,
                       "Z4：主机无交集时必须 reconciled=false（给错数字比不给危险）")
-        # 裁决文字说"不输出 both/verified 的数字"，验收片段写的是 `== 0`。
-        # 两种读法都成立，判据只要求"不能给出正数"——正数才是有害的那种。
-        for key in ("both", "verified"):
+        # 3.1-Z.1 新裁决：四个计数一律给 0（消费方拿计数做算术时 None 会炸），
+        # 由 `reconciled=false` + note 说明"这些 0 是没算，不是没有差异"。
+        for key in ("both", "verified", "third_party_only", "ours_only"):
             with self.subTest(key=key):
-                self.assertIn(summary.get(key), (0, None),
-                              f"Z4：未对账时 {key} 不得给出正数（0 与 None 都算合规），"
-                              f"实际 {summary.get(key)!r}")
+                self.assertEqual(summary.get(key), 0,
+                                 f"Z4：未对账时 {key} 必须记 0（不是 None、也不是正数），"
+                                 f"实际 {summary.get(key)!r}")
+        note = payload.get("note") or ""
+        # 3.0-B.8 定稿：note 必须说清「这些 0 是没算，不是没有差异」。
+        # 只断"0 但不说清"等于允许读者把 0 读成"两边完全一致"。
+        self.assertIn("没算", note,
+                      f"Z4：note 必须写明这些 0 是「没算」，实际 {note[:160]!r}")
+        self.assertIn("verified_in_input", note,
+                      "Z4：note 还要解释条目层 false 的含义（没覆盖该主机 ≠ 对方报错了）")
 
     def test_same_host_is_verified(self):
-        """反向锚：输入换成同一批受控服务主机 → 必须互证。
+        """反向锚：输入与扫描**同一视角**时 → 必须互证。
 
         没有这条，"永远不 verified"也能让上面三条全绿。
+
+        注意：不能拿仓库里的 ZAP 样本直接对 `data/wire`——样本的 uri 是
+        `host.docker.internal:18080`（容器视角），而 wire 是 `127.0.0.1:18080`（宿主机视角）。
+        4 BOT：容器里的 127.0.0.1 是容器自己，host.docker.internal 是宿主机服务，同端口不同服务。
+        所以这里先把样本的 uri 改成同一视角，再验"同主机必须 verified"。
         """
-        payload = self.ingest_zap(PROJECT_ROOT / "data" / "wire")
-        summary = payload.get("summary") or {}
+        sample = json.loads(ZAP_SAMPLE.read_text(encoding="utf-8"))
+        for site in sample.get("site") or []:
+            for alert in site.get("alerts") or []:
+                for inst in alert.get("instances") or []:
+                    inst["uri"] = str(inst.get("uri", "")).replace(
+                        "host.docker.internal", "127.0.0.1")
+        same_view = self.tmp / "zap-same-view.json"
+        same_view.write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
+        out = self.tmp / "same-view-out.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "zap", str(same_view),
+             "--input", str(PROJECT_ROOT / "data" / "wire"), "--format", "json", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=300)
+        self.assertEqual(proc.returncode, 0, f"前置：ingest 失败 {proc.stderr[-300:]}")
+        summary = json.loads(out.read_text(encoding="utf-8")).get("summary") or {}
         self.assertIs(summary.get("reconciled"), True,
-                      "Z1 反向：同一服务主机的输入必须能对账")
+                      "Z1 反向：同一视角的主机必须能对账")
         self.assertGreater(summary.get("verified") or 0, 0,
                            "Z1 反向：同主机同规则必须 verified=true（否则是「过度收缩」）")
 
@@ -3678,3 +3702,58 @@ class TestMixedVerdictPolicyDivergence(unittest.TestCase):
             with self.subTest(policy=policy):
                 self.assertEqual(expected_mixed_verdict(verdicts, policy), "should-fix",
                                  "条数相同时两种口径都必须按 must>should>optional>ignore 取")
+
+
+class TestTopActionsOrderMatchesMarkdown(ThirdPartyCase):
+    """顺序漂移守卫：只比集合永远抓不到"两份产物给出不同顺序"。
+
+    判据：Markdown「动手」表的规则顺序必须与 JSON `top_actions` 一致 ——
+    两份产物给出不同顺序，等于同一份报告有两个"最该先修的"。
+    """
+
+    def _both(self):
+        out = self.tmp / "order.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", str(WIRE_CORPUS), "--format", "json",
+             "--no-timestamp", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        self.assertEqual(proc.returncode, 0, f"前置：JSON 渲染失败 {proc.stderr[-300:]}")
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        md = self.cli(str(WIRE_CORPUS), "--no-timestamp")
+        self.assertEqual(md.returncode, 0, f"前置：Markdown 渲染失败 {md.stderr[-300:]}")
+        return payload, md.stdout
+
+    def _markdown_order(self, markdown):
+        """只取「动手」表（表格行），按出现顺序返回规则名。"""
+        order, capturing = [], False
+        for line in markdown.splitlines():
+            if line.startswith("## "):
+                capturing = "现在就要动手" in line
+                continue
+            if not capturing or not line.startswith("|"):
+                continue
+            match = RULE_CELL.search(line)
+            if match:
+                order.append(match.group(1))
+        return order
+
+    def test_markdown_due_now_order_equals_json_top_actions(self):
+        payload, markdown = self._both()
+        json_order = [item["rule_id"] for item in payload.get("top_actions") or []]
+        self.assertTrue(json_order, "前置：top_actions 不能为空，否则本用例空过")
+        md_order = self._markdown_order(markdown)
+        self.assertTrue(md_order, "前置：Markdown 动手表必须解析出规则，否则本用例空过")
+        self.assertEqual(md_order[:len(json_order)], json_order,
+                         "顺序漂移：Markdown 动手表与 JSON top_actions 必须同序；"
+                         f"仅 Markdown 有={[r for r in md_order if r not in json_order][:3]} "
+                         f"仅 JSON 有={[r for r in json_order if r not in md_order][:3]}")
+
+    def test_mutation_reordered_markdown_is_caught(self):
+        """反向锚：把 Markdown 顺序倒过来 → 判据必须红（证明它真的比顺序）。"""
+        payload, _ = self._both()
+        json_order = [item["rule_id"] for item in payload.get("top_actions") or []]
+        self.assertGreater(len(json_order), 1, "前置：至少两条才能谈顺序")
+        flipped = list(reversed(json_order))
+        self.assertNotEqual(flipped, json_order, "倒序后必须与原序不同")
+        self.assertNotEqual(flipped[:len(json_order)], json_order,
+                            "判据必须能识别顺序不同（否则它其实只比了集合）")

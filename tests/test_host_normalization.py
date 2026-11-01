@@ -14,11 +14,21 @@ from src.ingest import host_from_uri, normalize_host
 class TestNormalizeHost(unittest.TestCase):
     """归一化的四个不变量。"""
 
-    def test_same_service_different_alias_matches(self):
-        """同一台受控服务在抓包里和扫描器里名字不同 → 必须能对上。"""
-        self.assertEqual(normalize_host("127.0.0.1:18080"),
-                         normalize_host("host.docker.internal:18080"))
+    def test_same_side_aliases_match(self):
+        """**同一视角**下的回环别名可以合并（用户写 localhost 还是 127.0.0.1 是同一台）。"""
+        self.assertEqual(normalize_host("localhost:18080"),
+                         normalize_host("127.0.0.1:18080"))
         self.assertEqual(normalize_host("127.0.0.1:18080"), "loopback:18080")
+
+    def test_cross_viewpoint_aliases_never_merge(self):
+        """4 BOT：容器里的 127.0.0.1 是容器自己，host.docker.internal 是宿主机服务。
+
+        同端口、不同服务——合并会产出 verified=true 的假互证。
+        """
+        self.assertNotEqual(normalize_host("127.0.0.1:18080"),
+                            normalize_host("host.docker.internal:18080"),
+                            "跨视角别名同端口也不能合并")
+        self.assertEqual(normalize_host("host.docker.internal:18080"), "docker-host:18080")
 
     def test_different_ports_never_merge(self):
         """端口是区分同主机两台服务的唯一依据——抹掉它就是把两个站并成一个。"""
@@ -38,7 +48,7 @@ class TestNormalizeHost(unittest.TestCase):
 
     def test_uri_keeps_port(self):
         self.assertEqual(host_from_uri("http://host.docker.internal:18080/cookie-session"),
-                         "loopback:18080")
+                         "docker-host:18080")
         self.assertEqual(host_from_uri("https://www.baidu.com/"), "www.baidu.com")
 
 

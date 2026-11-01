@@ -74,8 +74,11 @@ def main():
     zap = ROOT / "data" / "external" / "zap_example.json"
     if zap.exists():
         with tempfile.TemporaryDirectory() as td:
+            # 4 BOT：ZAP 样本是容器视角（host.docker.internal），wire 是宿主机视角（127.0.0.1），
+            # 同端口不同服务 → 跨视角一律不互证。所以两层都期望 reconciled=false，
+            # 但 wire 那层必须给出 cross_viewpoint_ports 提示（而不是静默"没对上"）。
             for label, inputs, want in (
-                ("ZAP 同主机（data/wire）", "data/wire", True),
+                ("ZAP 跨视角（data/wire）", "data/wire", False),
                 ("ZAP 无交集（data/real）", "data/real", False),
             ):
                 out = Path(td) / "zap.json"
@@ -84,7 +87,10 @@ def main():
                                cwd=str(ROOT), capture_output=True, text=True)
                 summary = json.loads(out.read_text(encoding="utf-8"))["summary"]
                 ok = bool(summary.get("reconciled")) is want
-                detail = f"reconciled={summary.get('reconciled')} both={summary.get('both')}"
+                if inputs == "data/wire":
+                    ok = ok and bool(summary.get("cross_viewpoint_ports"))
+                detail = (f"reconciled={summary.get('reconciled')} both={summary.get('both')} "
+                          f"cross={summary.get('cross_viewpoint_ports')}")
                 RESULTS.append((label, ok, None))
                 print(f"[{'PASS' if ok else 'FAIL'}] {label}\n        {detail}")
 
