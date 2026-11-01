@@ -55,7 +55,8 @@ UNMAPPED_NOTE = {
     ),
     "cache-control": (
         "本工具的敏感数据缓存判定已覆盖**未压缩**响应（cookie.cache-on-sensitive）；"
-        "gzip 正文不解压，此时该规则是 not-applicable——属已知边界，不是漏检"
+        "压缩正文时只有「正文含敏感字面量」这一触发点记 skipped，"
+        "「会话 Cookie 名字」「带 Cookie 的 GET」两个触发点不受压缩影响，照常判定"
     ),
 }
 
