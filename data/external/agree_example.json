@@ -1,0 +1,1755 @@
+{
+  "source": "humble",
+  "humble_file": "data/external/humble_example.json",
+  "entries": [
+    {
+      "source": "humble",
+      "rule_id": null,
+      "title": "Clear-Site-Data（来源建议，本工具未覆盖）",
+      "severity": "info",
+      "evidence": "Clear-Site-Data",
+      "evidence_normalized": "clear-site-data",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": null,
+      "agreement": null,
+      "refs": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data"
+      ],
+      "raw": {
+        "Header": "Clear-Site-Data",
+        "Details": "Clears browsing data (cookies, storage, cache) associated with the requesting website.",
+        "References": [
+          "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Clear-Site-Data"
+        ]
+      },
+      "note": "本工具不判定该头：Clear-Site-Data 是代理信号且不唯一（浏览器支持度与作用范围都受限），而误加会清掉用户整站数据，代价远大于漏报"
+    },
+    {
+      "source": "humble",
+      "rule_id": "header.missing-coep",
+      "title": "缺少 Cross-Origin-Embedder-Policy（来自 humble）",
+      "severity": "info",
+      "evidence": "Cross-Origin-Embedder-Policy",
+      "evidence_normalized": "cross-origin-embedder-policy",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": true,
+      "agreement": "both",
+      "refs": [
+        "https://mdn.io/Cross-Origin-Embedder-Policy"
+      ],
+      "raw": {
+        "Header": "Cross-Origin-Embedder-Policy",
+        "Details": "Prevents documents and workers from loading non-same-origin requests unless allowed.",
+        "References": [
+          "https://mdn.io/Cross-Origin-Embedder-Policy"
+        ]
+      },
+      "note": "",
+      "ours_evidence": [
+        "HTTP/1.1 200 OK"
+      ]
+    },
+    {
+      "source": "humble",
+      "rule_id": "header.missing-coop",
+      "title": "缺少 Cross-Origin-Opener-Policy（来自 humble）",
+      "severity": "low",
+      "evidence": "Cross-Origin-Opener-Policy",
+      "evidence_normalized": "cross-origin-opener-policy",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": true,
+      "agreement": "both",
+      "refs": [
+        "https://mdn.io/Cross-Origin-Opener-Policy"
+      ],
+      "raw": {
+        "Header": "Cross-Origin-Opener-Policy",
+        "Details": "Prevent other websites from gaining arbitrary window references to a page.",
+        "References": [
+          "https://mdn.io/Cross-Origin-Opener-Policy"
+        ]
+      },
+      "note": "",
+      "ours_evidence": [
+        "HTTP/1.1 200 OK"
+      ]
+    },
+    {
+      "source": "humble",
+      "rule_id": "header.missing-corp",
+      "title": "缺少 Cross-Origin-Resource-Policy（来自 humble）",
+      "severity": "info",
+      "evidence": "Cross-Origin-Resource-Policy",
+      "evidence_normalized": "cross-origin-resource-policy",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": true,
+      "agreement": "both",
+      "refs": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cross-Origin_Resource_Policy"
+      ],
+      "raw": {
+        "Header": "Cross-Origin-Resource-Policy",
+        "Details": "Protect servers against certain cross-origin or cross-site embedding of the returned source.",
+        "References": [
+          "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cross-Origin_Resource_Policy"
+        ]
+      },
+      "note": "",
+      "ours_evidence": [
+        "HTTP/1.1 200 OK"
+      ]
+    },
+    {
+      "source": "humble",
+      "rule_id": null,
+      "title": "Integrity-Policy（来源建议，本工具未覆盖）",
+      "severity": "info",
+      "evidence": "Integrity-Policy",
+      "evidence_normalized": "integrity-policy",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": null,
+      "agreement": null,
+      "refs": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Integrity-Policy"
+      ],
+      "raw": {
+        "Header": "Integrity-Policy",
+        "Details": "Blocks certain resource types without Subresource Integrity metadata.",
+        "References": [
+          "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Integrity-Policy"
+        ]
+      },
+      "note": "本工具不判定该头（实验性标准，未建规则）"
+    },
+    {
+      "source": "humble",
+      "rule_id": null,
+      "title": "(*) NEL（来源建议，本工具未覆盖）",
+      "severity": "info",
+      "evidence": "(*) NEL",
+      "evidence_normalized": "nel",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": null,
+      "agreement": null,
+      "refs": [
+        "https://scotthelme.co.uk/network-error-logging-deep-dive/"
+      ],
+      "raw": {
+        "Header": "(*) NEL",
+        "Details": "Enables web applications to declare a reporting policy to report errors.",
+        "References": [
+          "https://scotthelme.co.uk/network-error-logging-deep-dive/"
+        ]
+      },
+      "note": "本工具不判定该头（Network Error Logging 不在规则集内）"
+    },
+    {
+      "source": "humble",
+      "rule_id": "header.missing-permissions-policy",
+      "title": "缺少 (*) Permissions-Policy（来自 humble）",
+      "severity": "info",
+      "evidence": "(*) Permissions-Policy",
+      "evidence_normalized": "permissions-policy",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": true,
+      "agreement": "both",
+      "refs": [
+        "https://scotthelme.co.uk/goodbye-feature-policy-and-hello-permissions-policy/"
+      ],
+      "raw": {
+        "Header": "(*) Permissions-Policy",
+        "Details": "Previously called \"Feature-Policy\", allow and deny the use of browser features.",
+        "References": [
+          "https://scotthelme.co.uk/goodbye-feature-policy-and-hello-permissions-policy/"
+        ]
+      },
+      "note": "",
+      "ours_evidence": [
+        "HTTP/1.1 200 OK"
+      ]
+    },
+    {
+      "source": "humble",
+      "rule_id": null,
+      "title": "X-Permitted-Cross-Domain-Policies（来源建议，本工具未覆盖）",
+      "severity": "info",
+      "evidence": "X-Permitted-Cross-Domain-Policies",
+      "evidence_normalized": "x-permitted-cross-domain-policies",
+      "transaction": null,
+      "transaction_note": "humble 按文件计，不区分事务",
+      "evidence_source": "third-party",
+      "verified_in_input": null,
+      "agreement": null,
+      "refs": [
+        "https://secure-headers-project.owasp.org/response-headers/"
+      ],
+      "raw": {
+        "Header": "X-Permitted-Cross-Domain-Policies",
+        "Details": "Limit which data external resources (e.g. Adobe Flash/PDF documents), can access on the domain.",
+        "References": [
+          "https://secure-headers-project.owasp.org/response-headers/"
+        ]
+      },
+      "note": "语义不同：humble 判「缺失」，我们判「值不是 none」，硬映射会产生假一致"
+    }
+  ],
+  "deprecated_known": [
+    {
+      "entry": "(*) Content-Security-Policy ('require-trusted-types-for' Directive Missing)",
+      "future_rule_id": null
+    },
+    {
+      "entry": "(*) Content-Security-Policy ('trusted-types' Directive Missing)",
+      "future_rule_id": null
+    },
+    {
+      "entry": "Content-Security-Policy (Too Permissive Sources)",
+      "future_rule_id": "header.csp-wildcard-allowlist"
+    },
+    {
+      "entry": "Content-Security-Policy (Unsafe Inline)",
+      "future_rule_id": "header.weak-csp"
+    }
+  ],
+  "contradictions": [
+    {
+      "rule_id": "header.missing-hsts",
+      "ours": {
+        "input": "har_multi_2entries.har",
+        "transaction": 1
+      },
+      "theirs": {
+        "section": "1. Enabled",
+        "header": "Strict-Transport-Security",
+        "note": "humble 的 Enabled 节列了该头（按文件计，不区分事务）"
+      },
+      "explain": "两边说的可能是不同事务：humble 按文件聚合，我们在这份文件的事务 [1] 上判该头缺失"
+    },
+    {
+      "rule_id": "header.missing-frame-options",
+      "ours": {
+        "input": "har_multi_2entries.har",
+        "transaction": 1
+      },
+      "theirs": {
+        "section": "1. Enabled",
+        "header": "X-Frame-Options",
+        "note": "humble 的 Enabled 节列了该头（按文件计，不区分事务）"
+      },
+      "explain": "两边说的可能是不同事务：humble 按文件聚合，我们在这份文件的事务 [1] 上判该头缺失"
+    }
+  ],
+  "equivalent_entries": [
+    {
+      "source": "humble",
+      "section": "4. Deprecated",
+      "evidence": "Content-Security-Policy (Too Permissive Sources)",
+      "evidence_source": "third-party",
+      "equivalent_of": "header.csp-wildcard-allowlist",
+      "rule_id": null,
+      "note": "同义异节：语义等同我们的规则，但 humble 判的是「有但配错」，我们判的是「缺失/弱来源」，因此不套 rule_id、不计入 both"
+    },
+    {
+      "source": "humble",
+      "section": "4. Deprecated",
+      "evidence": "Content-Security-Policy (Unsafe Inline)",
+      "evidence_source": "third-party",
+      "equivalent_of": "header.weak-csp",
+      "rule_id": null,
+      "note": "同义异节：语义等同我们的规则，但 humble 判的是「有但配错」，我们判的是「缺失/弱来源」，因此不套 rule_id、不计入 both"
+    }
+  ],
+  "reconciled_input": "har_multi_2entries.har",
+  "note": "",
+  "sections": {
+    "both": {
+      "unit": "humble-entry",
+      "items": [
+        {
+          "source": "humble",
+          "rule_id": "header.missing-coep",
+          "title": "缺少 Cross-Origin-Embedder-Policy（来自 humble）",
+          "severity": "info",
+          "evidence": "Cross-Origin-Embedder-Policy",
+          "evidence_normalized": "cross-origin-embedder-policy",
+          "transaction": null,
+          "transaction_note": "humble 按文件计，不区分事务",
+          "evidence_source": "third-party",
+          "verified_in_input": true,
+          "agreement": "both",
+          "refs": [
+            "https://mdn.io/Cross-Origin-Embedder-Policy"
+          ],
+          "raw": {
+            "Header": "Cross-Origin-Embedder-Policy",
+            "Details": "Prevents documents and workers from loading non-same-origin requests unless allowed.",
+            "References": [
+              "https://mdn.io/Cross-Origin-Embedder-Policy"
+            ]
+          },
+          "note": "",
+          "ours_evidence": [
+            "HTTP/1.1 200 OK"
+          ]
+        },
+        {
+          "source": "humble",
+          "rule_id": "header.missing-coop",
+          "title": "缺少 Cross-Origin-Opener-Policy（来自 humble）",
+          "severity": "low",
+          "evidence": "Cross-Origin-Opener-Policy",
+          "evidence_normalized": "cross-origin-opener-policy",
+          "transaction": null,
+          "transaction_note": "humble 按文件计，不区分事务",
+          "evidence_source": "third-party",
+          "verified_in_input": true,
+          "agreement": "both",
+          "refs": [
+            "https://mdn.io/Cross-Origin-Opener-Policy"
+          ],
+          "raw": {
+            "Header": "Cross-Origin-Opener-Policy",
+            "Details": "Prevent other websites from gaining arbitrary window references to a page.",
+            "References": [
+              "https://mdn.io/Cross-Origin-Opener-Policy"
+            ]
+          },
+          "note": "",
+          "ours_evidence": [
+            "HTTP/1.1 200 OK"
+          ]
+        },
+        {
+          "source": "humble",
+          "rule_id": "header.missing-corp",
+          "title": "缺少 Cross-Origin-Resource-Policy（来自 humble）",
+          "severity": "info",
+          "evidence": "Cross-Origin-Resource-Policy",
+          "evidence_normalized": "cross-origin-resource-policy",
+          "transaction": null,
+          "transaction_note": "humble 按文件计，不区分事务",
+          "evidence_source": "third-party",
+          "verified_in_input": true,
+          "agreement": "both",
+          "refs": [
+            "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cross-Origin_Resource_Policy"
+          ],
+          "raw": {
+            "Header": "Cross-Origin-Resource-Policy",
+            "Details": "Protect servers against certain cross-origin or cross-site embedding of the returned source.",
+            "References": [
+              "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cross-Origin_Resource_Policy"
+            ]
+          },
+          "note": "",
+          "ours_evidence": [
+            "HTTP/1.1 200 OK"
+          ]
+        },
+        {
+          "source": "humble",
+          "rule_id": "header.missing-permissions-policy",
+          "title": "缺少 (*) Permissions-Policy（来自 humble）",
+          "severity": "info",
+          "evidence": "(*) Permissions-Policy",
+          "evidence_normalized": "permissions-policy",
+          "transaction": null,
+          "transaction_note": "humble 按文件计，不区分事务",
+          "evidence_source": "third-party",
+          "verified_in_input": true,
+          "agreement": "both",
+          "refs": [
+            "https://scotthelme.co.uk/goodbye-feature-policy-and-hello-permissions-policy/"
+          ],
+          "raw": {
+            "Header": "(*) Permissions-Policy",
+            "Details": "Previously called \"Feature-Policy\", allow and deny the use of browser features.",
+            "References": [
+              "https://scotthelme.co.uk/goodbye-feature-policy-and-hello-permissions-policy/"
+            ]
+          },
+          "note": "",
+          "ours_evidence": [
+            "HTTP/1.1 200 OK"
+          ]
+        }
+      ]
+    },
+    "third_party_only": {
+      "unit": "humble-entry",
+      "items": []
+    },
+    "ours_only": {
+      "unit": "our-finding",
+      "items": [
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 1,
+          "rule_id": "header.cors-wildcard-with-credentials",
+          "severity": "medium",
+          "evidence": "access-control-allow-origin: *"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 1,
+          "rule_id": "request.sensitive-param-in-url",
+          "severity": "medium",
+          "evidence": "token=NOT_A_REAL_TOKEN"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 0,
+          "rule_id": "cookie.expires-too-long",
+          "severity": "low",
+          "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 0,
+          "rule_id": "cookie.expires-too-long",
+          "severity": "low",
+          "evidence": "Set-Cookie: logged_in=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; HttpOnly; secure; SameSite=Lax"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 0,
+          "rule_id": "cookie.missing-httponly",
+          "severity": "low",
+          "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 1,
+          "rule_id": "header.cache-on-sensitive",
+          "severity": "low",
+          "evidence": "HTTP/1.1 200 OK"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 1,
+          "rule_id": "header.missing-hsts",
+          "severity": "low",
+          "evidence": "HTTP/1.1 200 OK"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 0,
+          "rule_id": "cookie.session-cookie-on-auth",
+          "severity": "info",
+          "evidence": "Set-Cookie: _gh_sess=REDACTED; path=/; HttpOnly; secure; SameSite=Lax"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 1,
+          "rule_id": "header.missing-frame-options",
+          "severity": "info",
+          "evidence": "HTTP/1.1 200 OK"
+        },
+        {
+          "input": "har_multi_2entries.har",
+          "transaction": 0,
+          "rule_id": "header.weak-csp",
+          "severity": "info",
+          "evidence": "Content-Security-Policy: default-src 'none'; base-uri 'self'; child-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/; connect-src 'self' uploads.github.com www.githubstatus.com collector.github.com raw.githubusercontent.com api.github.com github-cloud.s3.amazonaws.com github-production-repository-file-5c1aeb.s3.amazonaws.com github-production-upload-manifest-file-7fdce7.s3.amazonaws.com github-production-user-asset-6210df.s3.amazonaws.com *.rel.tunnels.api.visualstudio.com wss://*.rel.tunnels.api.visualstudio.com github.githubassets.com objects-origin.githubusercontent.com copilot-proxy.githubusercontent.com proxy.individual.githubcopilot.com proxy.business.githubcopilot.com proxy.enterprise.githubcopilot.com *.actions.githubusercontent.com wss://*.actions.githubusercontent.com productionresultssa0.blob.core.windows.net productionresultssa1.blob.core.windows.net productionresultssa2.blob.core.windows.net productionresultssa3.blob.core.windows.net productionresultssa4.blob.core.windows.net productionresultssa5.blob.core.windows.net productionresultssa6.blob.core.windows.net productionresultssa7.blob.core.windows.net productionresultssa8.blob.core.windows.net productionresultssa9.blob.core.windows.net productionresultssa10.blob.core.windows.net productionresultssa11.blob.core.windows.net productionresultssa12.blob.core.windows.net productionresultssa13.blob.core.windows.net productionresultssa14.blob.core.windows.net productionresultssa15.blob.core.windows.net productionresultssa16.blob.core.windows.net productionresultssa17.blob.core.windows.net productionresultssa18.blob.core.windows.net productionresultssa19.blob.core.windows.net productionresultssa30.blob.core.windows.net productionresultssa31.blob.core.windows.net productionresultssa32.blob.core.windows.net github-production-repository-image-32fea6.s3.amazonaws.com github-production-release-asset-2e65be.s3.amazonaws.com insights.github.com wss://alive.github.com wss://alive-staging.github.com api.githubcopilot.com api.individual.githubcopilot.com api.business.githubcopilot.com api.enterprise.githubcopilot.com wss://production-copilot-host.webpubsub.azure.com wss://production-copilot-host-centralus.webpubsub.azure.com wss://production-copilot-host-centralus-02.webpubsub.azure.com wss://production-copilot-host-westus.webpubsub.azure.com api.github.com/cmc_internal/api/ edge.fullstory.com rs.fullstory.com; font-src github.githubassets.com; form-action 'self' github.com gist.github.com copilot-workspace.githubnext.com objects-origin.githubusercontent.com; frame-ancestors 'none'; frame-src viewscreen.githubusercontent.com notebooks.githubusercontent.com www.youtube-nocookie.com; img-src 'self' data: blob: github.githubassets.com media.githubusercontent.com camo.githubusercontent.com identicons.github.com avatars.githubusercontent.com private-avatars.githubusercontent.com github-cloud.s3.amazonaws.com objects.githubusercontent.com release-assets.githubusercontent.com secured-user-images.githubusercontent.com user-images.githubusercontent.com private-user-images.githubusercontent.com opengraph.githubassets.com repository-images.githubusercontent.com marketplace-screenshots.githubusercontent.com copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/ github-production-user-asset-6210df.s3.amazonaws.com customer-stories-feed.github.com spotlights-feed.github.com explore-feed.github.com *.googleusercontent.com objects-origin.githubusercontent.com *.githubusercontent.com images.ctfassets.net/8aevphvgewt8/; manifest-src 'self'; media-src github.com user-images.githubusercontent.com secured-user-images.githubusercontent.com private-user-images.githubusercontent.com github-production-user-asset-6210df.s3.amazonaws.com gist.github.com github.githubassets.com assets.ctfassets.net/8aevphvgewt8/ videos.ctfassets.net/8aevphvgewt8/; script-src github.githubassets.com 'sha256-6AKuI+cDd1MoUL1u4eqrA9PXmnPAkOB4h7421hPUUm0='; style-src 'unsafe-inline' github.githubassets.com; upgrade-insecure-requests; worker-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/"
+        }
+      ]
+    }
+  },
+  "out_of_scope_section": {
+    "unit": "our-finding",
+    "items": [
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.csp-missing",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-hsts",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-nosniff",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-referrer-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.csp-missing",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: BDORZ=REDACTED; max-age=86400; domain=.baidu.com; path=/"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-hsts",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-nosniff",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_baidu_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-referrer-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "medium",
+        "evidence": "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://static-staging.cloudflareinsights.com https://challenges.cloudflare.com https://*.onetrust.com https://cdn.cookielaw.org https://ot.www.cloudflare.com https://www.googletagmanager.com https://tagmanager.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://adservice.google.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://platform.twitter.com https://static.ads-twitter.com https://scripts.demandbase.com https://tag.demandbase.com https://*.6sc.co https://*.qualified.com https://snap.licdn.com https://bat.bing.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.googletagmanager.com https://*.google-analytics.com https://*.google.com https://*.doubleclick.net https://www.googleadservices.com https://translate.googleapis.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://ads-twitter.com https://analytics.twitter.com https://*.twimg.com https://api.demandbase.com https://scripts.demandbase.com https://tag.demandbase.com https://tag-logger.demandbase.com https://api.company-target.com https://*.6sc.co https://epsilon.6sense.com https://*.qualified.com https://*.ads.linkedin.com https://www.linkedin.com https://bat.bing.com https: wss://*.qualified.com wss://*.registrar.cloudflare.com; frame-src https://*.adsrvr.org https://*.cloudflare.com https://*.videodelivery.net https://*.cloudflarestream.com https://www.googletagmanager.com https://*.qualified.com https://td.doubleclick.net https://bid.g.doubleclick.net https://9309168.fls.doubleclick.net https://9973066.fls.doubleclick.net https://s.company-target.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:; upgrade-insecure-requests"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: cfz_google-analytics_v4=REDACTED; Expires=Wed Dec 01 2027 13:58:57 GMT+0000 (Coordinated Universal Time); HttpOnly; SameSite=Lax; Path=/; Secure"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: cfz_adobe=REDACTED; Expires=Tue Nov 30 2027 13:58:57 GMT+0000 (Coordinated Universal Time); HttpOnly; SameSite=Lax; Path=/; Secure"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: kndctr_8AD56F28618A50850A495FB6_AdobeOrg_identity=REDACTED; Expires=Tue, 30 Nov 2027 13:58:57 GMT; Path=/; Secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: kndctr_8AD56F28618A50850A495FB6_AdobeOrg_identity=REDACTED; Expires=Tue, 30 Nov 2027 13:58:57 GMT; Path=/; Secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "Cross-Origin-Opener-Policy: unsafe-none"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "header.csp-wildcard-allowlist",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://static-staging.cloudflareinsights.com https://challenges.cloudflare.com https://*.onetrust.com https://cdn.cookielaw.org https://ot.www.cloudflare.com https://www.googletagmanager.com https://tagmanager.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://adservice.google.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://platform.twitter.com https://static.ads-twitter.com https://scripts.demandbase.com https://tag.demandbase.com https://*.6sc.co https://*.qualified.com https://snap.licdn.com https://bat.bing.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.googletagmanager.com https://*.google-analytics.com https://*.google.com https://*.doubleclick.net https://www.googleadservices.com https://translate.googleapis.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://ads-twitter.com https://analytics.twitter.com https://*.twimg.com https://api.demandbase.com https://scripts.demandbase.com https://tag.demandbase.com https://tag-logger.demandbase.com https://api.company-target.com https://*.6sc.co https://epsilon.6sense.com https://*.qualified.com https://*.ads.linkedin.com https://www.linkedin.com https://bat.bing.com https: wss://*.qualified.com wss://*.registrar.cloudflare.com; frame-src https://*.adsrvr.org https://*.cloudflare.com https://*.videodelivery.net https://*.cloudflarestream.com https://www.googletagmanager.com https://*.qualified.com https://td.doubleclick.net https://bid.g.doubleclick.net https://9309168.fls.doubleclick.net https://9973066.fls.doubleclick.net https://s.company-target.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:; upgrade-insecure-requests"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_cloudflare.curl",
+        "transaction": 0,
+        "rule_id": "header.x-xss-protection-legacy",
+        "severity": "info",
+        "evidence": "X-XSS-Protection: 1; mode=block"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "medium",
+        "evidence": "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://static-staging.cloudflareinsights.com https://challenges.cloudflare.com https://*.onetrust.com https://cdn.cookielaw.org https://ot.www.cloudflare.com https://www.googletagmanager.com https://tagmanager.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://adservice.google.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://platform.twitter.com https://static.ads-twitter.com https://scripts.demandbase.com https://tag.demandbase.com https://*.6sc.co https://*.qualified.com https://snap.licdn.com https://bat.bing.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.googletagmanager.com https://*.google-analytics.com https://*.google.com https://*.doubleclick.net https://www.googleadservices.com https://translate.googleapis.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://ads-twitter.com https://analytics.twitter.com https://*.twimg.com https://api.demandbase.com https://scripts.demandbase.com https://tag.demandbase.com https://tag-logger.demandbase.com https://api.company-target.com https://*.6sc.co https://epsilon.6sense.com https://*.qualified.com https://*.ads.linkedin.com https://www.linkedin.com https://bat.bing.com https: wss://*.qualified.com wss://*.registrar.cloudflare.com; frame-src https://*.adsrvr.org https://*.cloudflare.com https://*.videodelivery.net https://*.cloudflarestream.com https://www.googletagmanager.com https://*.qualified.com https://td.doubleclick.net https://bid.g.doubleclick.net https://9309168.fls.doubleclick.net https://9973066.fls.doubleclick.net https://s.company-target.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:; upgrade-insecure-requests"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: cfz_google-analytics_v4=REDACTED; Expires=Wed Dec 01 2027 13:58:57 GMT+0000 (Coordinated Universal Time); HttpOnly; SameSite=Lax; Path=/; Secure"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: cfz_adobe=REDACTED; Expires=Tue Nov 30 2027 13:58:57 GMT+0000 (Coordinated Universal Time); HttpOnly; SameSite=Lax; Path=/; Secure"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: kndctr_8AD56F28618A50850A495FB6_AdobeOrg_identity=REDACTED; Expires=Tue, 30 Nov 2027 13:58:57 GMT; Path=/; Secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: kndctr_8AD56F28618A50850A495FB6_AdobeOrg_identity=REDACTED; Expires=Tue, 30 Nov 2027 13:58:57 GMT; Path=/; Secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: _ga=REDACTED; Expires=Wed, 01 Dec 2027 13:58:57 GMT; Path=/"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "Cross-Origin-Opener-Policy: unsafe-none"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.csp-wildcard-allowlist",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com https://static-staging.cloudflareinsights.com https://challenges.cloudflare.com https://*.onetrust.com https://cdn.cookielaw.org https://ot.www.cloudflare.com https://www.googletagmanager.com https://tagmanager.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://adservice.google.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://platform.twitter.com https://static.ads-twitter.com https://scripts.demandbase.com https://tag.demandbase.com https://*.6sc.co https://*.qualified.com https://snap.licdn.com https://bat.bing.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.googletagmanager.com https://*.google-analytics.com https://*.google.com https://*.doubleclick.net https://www.googleadservices.com https://translate.googleapis.com https://cdn.bizible.com https://js.adsrvr.org https://*.marketo.net https://ads-twitter.com https://analytics.twitter.com https://*.twimg.com https://api.demandbase.com https://scripts.demandbase.com https://tag.demandbase.com https://tag-logger.demandbase.com https://api.company-target.com https://*.6sc.co https://epsilon.6sense.com https://*.qualified.com https://*.ads.linkedin.com https://www.linkedin.com https://bat.bing.com https: wss://*.qualified.com wss://*.registrar.cloudflare.com; frame-src https://*.adsrvr.org https://*.cloudflare.com https://*.videodelivery.net https://*.cloudflarestream.com https://www.googletagmanager.com https://*.qualified.com https://td.doubleclick.net https://bid.g.doubleclick.net https://9309168.fls.doubleclick.net https://9973066.fls.doubleclick.net https://s.company-target.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:; upgrade-insecure-requests"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_cloudflare_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.x-xss-protection-legacy",
+        "severity": "info",
+        "evidence": "X-XSS-Protection: 1; mode=block"
+      },
+      {
+        "input": "curl_curlse.curl",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "Server: nginx/1.31.3"
+      },
+      {
+        "input": "curl_curlse.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: upgrade-insecure-requests; default-src 'none'; base-uri 'none'; img-src 'self'; style-src 'unsafe-inline' 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script';"
+      },
+      {
+        "input": "curl_curlse_bar.curl",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "Server: nginx/1.31.3"
+      },
+      {
+        "input": "curl_curlse_bar.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: upgrade-insecure-requests; default-src 'none'; base-uri 'none'; img-src 'self'; style-src 'unsafe-inline' 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script';"
+      },
+      {
+        "input": "curl_curlse_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "Server: nginx/1.31.3"
+      },
+      {
+        "input": "curl_curlse_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: upgrade-insecure-requests; default-src 'none'; base-uri 'none'; img-src 'self'; style-src 'unsafe-inline' 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script';"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: logged_in=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "cookie.session-cookie-on-auth",
+        "severity": "info",
+        "evidence": "Set-Cookie: _gh_sess=REDACTED; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: default-src 'none'; base-uri 'self'; child-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/; connect-src 'self' uploads.github.com www.githubstatus.com collector.github.com raw.githubusercontent.com api.github.com github-cloud.s3.amazonaws.com github-production-repository-file-5c1aeb.s3.amazonaws.com github-production-upload-manifest-file-7fdce7.s3.amazonaws.com github-production-user-asset-6210df.s3.amazonaws.com *.rel.tunnels.api.visualstudio.com wss://*.rel.tunnels.api.visualstudio.com github.githubassets.com objects-origin.githubusercontent.com copilot-proxy.githubusercontent.com proxy.individual.githubcopilot.com proxy.business.githubcopilot.com proxy.enterprise.githubcopilot.com *.actions.githubusercontent.com wss://*.actions.githubusercontent.com productionresultssa0.blob.core.windows.net productionresultssa1.blob.core.windows.net productionresultssa2.blob.core.windows.net productionresultssa3.blob.core.windows.net productionresultssa4.blob.core.windows.net productionresultssa5.blob.core.windows.net productionresultssa6.blob.core.windows.net productionresultssa7.blob.core.windows.net productionresultssa8.blob.core.windows.net productionresultssa9.blob.core.windows.net productionresultssa10.blob.core.windows.net productionresultssa11.blob.core.windows.net productionresultssa12.blob.core.windows.net productionresultssa13.blob.core.windows.net productionresultssa14.blob.core.windows.net productionresultssa15.blob.core.windows.net productionresultssa16.blob.core.windows.net productionresultssa17.blob.core.windows.net productionresultssa18.blob.core.windows.net productionresultssa19.blob.core.windows.net productionresultssa30.blob.core.windows.net productionresultssa31.blob.core.windows.net productionresultssa32.blob.core.windows.net github-production-repository-image-32fea6.s3.amazonaws.com github-production-release-asset-2e65be.s3.amazonaws.com insights.github.com wss://alive.github.com wss://alive-staging.github.com api.githubcopilot.com api.individual.githubcopilot.com api.business.githubcopilot.com api.enterprise.githubcopilot.com wss://production-copilot-host.webpubsub.azure.com wss://production-copilot-host-centralus.webpubsub.azure.com wss://production-copilot-host-centralus-02.webpubsub.azure.com wss://production-copilot-host-westus.webpubsub.azure.com api.github.com/cmc_internal/api/ edge.fullstory.com rs.fullstory.com; font-src github.githubassets.com; form-action 'self' github.com gist.github.com copilot-workspace.githubnext.com objects-origin.githubusercontent.com; frame-ancestors 'none'; frame-src viewscreen.githubusercontent.com notebooks.githubusercontent.com www.youtube-nocookie.com; img-src 'self' data: blob: github.githubassets.com media.githubusercontent.com camo.githubusercontent.com identicons.github.com avatars.githubusercontent.com private-avatars.githubusercontent.com github-cloud.s3.amazonaws.com objects.githubusercontent.com release-assets.githubusercontent.com secured-user-images.githubusercontent.com user-images.githubusercontent.com private-user-images.githubusercontent.com opengraph.githubassets.com repository-images.githubusercontent.com marketplace-screenshots.githubusercontent.com copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/ github-production-user-asset-6210df.s3.amazonaws.com customer-stories-feed.github.com spotlights-feed.github.com explore-feed.github.com *.googleusercontent.com objects-origin.githubusercontent.com *.githubusercontent.com images.ctfassets.net/8aevphvgewt8/; manifest-src 'self'; media-src github.com user-images.githubusercontent.com secured-user-images.githubusercontent.com private-user-images.githubusercontent.com github-production-user-asset-6210df.s3.amazonaws.com gist.github.com github.githubassets.com assets.ctfassets.net/8aevphvgewt8/ videos.ctfassets.net/8aevphvgewt8/; script-src github.githubassets.com 'sha256-6AKuI+cDd1MoUL1u4eqrA9PXmnPAkOB4h7421hPUUm0='; style-src 'unsafe-inline' github.githubassets.com; upgrade-insecure-requests; worker-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: logged_in=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:55 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "cookie.session-cookie-on-auth",
+        "severity": "info",
+        "evidence": "Set-Cookie: _gh_sess=REDACTED; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "curl_github_crlf.curl",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: default-src 'none'; base-uri 'self'; child-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/; connect-src 'self' uploads.github.com www.githubstatus.com collector.github.com raw.githubusercontent.com api.github.com github-cloud.s3.amazonaws.com github-production-repository-file-5c1aeb.s3.amazonaws.com github-production-upload-manifest-file-7fdce7.s3.amazonaws.com github-production-user-asset-6210df.s3.amazonaws.com *.rel.tunnels.api.visualstudio.com wss://*.rel.tunnels.api.visualstudio.com github.githubassets.com objects-origin.githubusercontent.com copilot-proxy.githubusercontent.com proxy.individual.githubcopilot.com proxy.business.githubcopilot.com proxy.enterprise.githubcopilot.com *.actions.githubusercontent.com wss://*.actions.githubusercontent.com productionresultssa0.blob.core.windows.net productionresultssa1.blob.core.windows.net productionresultssa2.blob.core.windows.net productionresultssa3.blob.core.windows.net productionresultssa4.blob.core.windows.net productionresultssa5.blob.core.windows.net productionresultssa6.blob.core.windows.net productionresultssa7.blob.core.windows.net productionresultssa8.blob.core.windows.net productionresultssa9.blob.core.windows.net productionresultssa10.blob.core.windows.net productionresultssa11.blob.core.windows.net productionresultssa12.blob.core.windows.net productionresultssa13.blob.core.windows.net productionresultssa14.blob.core.windows.net productionresultssa15.blob.core.windows.net productionresultssa16.blob.core.windows.net productionresultssa17.blob.core.windows.net productionresultssa18.blob.core.windows.net productionresultssa19.blob.core.windows.net productionresultssa30.blob.core.windows.net productionresultssa31.blob.core.windows.net productionresultssa32.blob.core.windows.net github-production-repository-image-32fea6.s3.amazonaws.com github-production-release-asset-2e65be.s3.amazonaws.com insights.github.com wss://alive.github.com wss://alive-staging.github.com api.githubcopilot.com api.individual.githubcopilot.com api.business.githubcopilot.com api.enterprise.githubcopilot.com wss://production-copilot-host.webpubsub.azure.com wss://production-copilot-host-centralus.webpubsub.azure.com wss://production-copilot-host-centralus-02.webpubsub.azure.com wss://production-copilot-host-westus.webpubsub.azure.com api.github.com/cmc_internal/api/ edge.fullstory.com rs.fullstory.com; font-src github.githubassets.com; form-action 'self' github.com gist.github.com copilot-workspace.githubnext.com objects-origin.githubusercontent.com; frame-ancestors 'none'; frame-src viewscreen.githubusercontent.com notebooks.githubusercontent.com www.youtube-nocookie.com; img-src 'self' data: blob: github.githubassets.com media.githubusercontent.com camo.githubusercontent.com identicons.github.com avatars.githubusercontent.com private-avatars.githubusercontent.com github-cloud.s3.amazonaws.com objects.githubusercontent.com release-assets.githubusercontent.com secured-user-images.githubusercontent.com user-images.githubusercontent.com private-user-images.githubusercontent.com opengraph.githubassets.com repository-images.githubusercontent.com marketplace-screenshots.githubusercontent.com copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/ github-production-user-asset-6210df.s3.amazonaws.com customer-stories-feed.github.com spotlights-feed.github.com explore-feed.github.com *.googleusercontent.com objects-origin.githubusercontent.com *.githubusercontent.com images.ctfassets.net/8aevphvgewt8/; manifest-src 'self'; media-src github.com user-images.githubusercontent.com secured-user-images.githubusercontent.com private-user-images.githubusercontent.com github-production-user-asset-6210df.s3.amazonaws.com gist.github.com github.githubassets.com assets.ctfassets.net/8aevphvgewt8/ videos.ctfassets.net/8aevphvgewt8/; script-src github.githubassets.com 'sha256-6AKuI+cDd1MoUL1u4eqrA9PXmnPAkOB4h7421hPUUm0='; style-src 'unsafe-inline' github.githubassets.com; upgrade-insecure-requests; worker-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/"
+      },
+      {
+        "input": "har_httpbin_post.har",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "har_httpbin_post.har",
+        "transaction": 0,
+        "rule_id": "header.missing-hsts",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_post.har",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_post.har",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "request.sensitive-param-in-url",
+        "severity": "medium",
+        "evidence": "token=NOT_A_REAL_TOKEN"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "header.cache-on-sensitive",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "header.missing-hsts",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_httpbin_query.har",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "medium",
+        "evidence": "content-security-policy: default-src * blob:;img-src * data: blob: resource: t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;connect-src * wss: blob: resource:;frame-src 'self' *.zhihu.com mailto: tel: weixin: *.vzuu.com mo.m.taobao.com getpocket.com note.youdao.com safari-extension://com.evernote.safari.clipper-Q79WDW8YH9 blob: mtt: zhihujs: captcha.guard.qcloud.com pos.baidu.com dup.baidustatic.com openapi.baidu.com wappass.baidu.com passport.baidu.com *.cme.qcloud.com vs-cdn.tencent-cloud.com *.gdtimg.com game.weixin.qq.com *.aiworks.site t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard.qcloud.com pagead2.googlesyndication.com cpro.baidustatic.com pos.baidu.com dup.baidustatic.com *.gdtimg.com *.gdt.qq.com beacon.cdn.qq.com game.weixin.qq.com res.wx.qq.com *.e.qq.com i.hao61.net jsapi.qq.com 'nonce-86d16ce8-15dd-4d50-811a-085bc4f31e80' hm.baidu.com zz.bdstatic.com b.bdstatic.com imgcache.qq.com vs-cdn.tencent-cloud.com www.mangren.com www.yunmd.net zhihu.govwza.cn p.cnwza.cn ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;style-src 'self' 'unsafe-inline' *.zhihu.com unpkg.zhimg.com unicom.zhimg.com resource: captcha.gtimg.com www.mangren.com ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;font-src * data:;frame-ancestors *.zhihu.com *.realsee.com *.realsee.cn"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "header.referrer-policy-unsafe",
+        "severity": "info",
+        "evidence": "referrer-policy: no-referrer-when-downgrade"
+      },
+      {
+        "input": "har_zhihu_302.har",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "server: BLB/25.12.0.2"
+      },
+      {
+        "input": "py_curlse_head.raw",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "Server: nginx/1.31.3"
+      },
+      {
+        "input": "py_curlse_head.raw",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: upgrade-insecure-requests; default-src 'none'; base-uri 'none'; img-src 'self'; style-src 'unsafe-inline' 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script';"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "medium",
+        "evidence": "Content-Security-Policy: base-uri 'self'; child-src https://www.dropbox.com/static/serviceworker/ blob:; connect-src https://* ws://127.0.0.1:*/ws blob: wss://dsimports.dropbox.com/; default-src 'none'; font-src 'self' data: https://*; form-action 'self' https://www.dropbox.com/ https://dl-web.dropbox.com/ https://photos.dropbox.com/ https://paper.dropbox.com/ https://showcase.dropbox.com/ https://www.hellofax.com/ https://app.hellofax.com/ https://www.hellosign.com/ https://app.hellosign.com/ https://docsend.com/ https://www.docsend.com/ https://help.dropbox.com/ https://navi.dropbox.jp/ https://a.sprig.com/ https://selfguidedlearning.dropboxbusiness.com/ https://instructorledlearning.dropboxbusiness.com/ https://sales.dropboxbusiness.com/ https://accounts.google.com/ https://api.login.yahoo.com/ https://login.yahoo.com/ https://experience.dropbox.com/ https://pal-test.adyen.com https://2e83413d8036243b-Dropbox-pal-live.adyenpayments.com/ https://onedrive.live.com/picker https://*.sharepoint.com/; frame-ancestors 'self'; frame-src https://* dbapi-6: dbapi-7: dbapi-8: dropbox-client: itms-apps: itms-appss: blob:; img-src https://* data: blob:; media-src https://* blob:; object-src 'self' https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/; report-to csp-metaserver-whitelist; report-uri https://www.dropbox.com/csp_log?policy_name=metaserver-whitelist; script-src 'unsafe-eval' 'inline-speculation-rules' https://www.dropbox.com/static/api/ https://www.dropbox.com/pithos/ https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/ https://accounts.google.com/gsi/client https://reveal.clearbit.com/v1/companies/reveal https://www.paypal.com/sdk/js https://applepay.cdn-apple.com https://snippet.meticulous.ai/record/ https://edge.cofra.me/cf-static-4d85f2a0ba2d.js https://edge.cofra.me/cf-static-cd9d8b3fe296.js https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ 'unsafe-inline'; style-src https://* 'unsafe-inline' 'unsafe-eval'; worker-src https://www.dropbox.com/static/serviceworker/ https://www.dropbox.com/encrypted_folder_download/service_worker.js https://www.dropbox.com/service_worker.js blob:"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: gvc=REDACTED; Path=/; Expires=Thu, 30 Oct 2031 14:09:42 GMT; HttpOnly; Secure; SameSite=None"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: t=REDACTED; Path=/; Domain=dropbox.com; Expires=Sun, 31 Oct 2027 14:09:42 GMT; HttpOnly; Secure; SameSite=None"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: __Host-js_csrf=REDACTED; Path=/; Expires=Sun, 31 Oct 2027 14:09:42 GMT; Secure; SameSite=None"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: __Host-ss=REDACTED; Path=/; Expires=Sun, 31 Oct 2027 14:09:42 GMT; HttpOnly; Secure; SameSite=Strict"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: locale=REDACTED; Path=/; Domain=dropbox.com; Expires=Thu, 30 Oct 2031 14:09:42 GMT"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: __Host-js_csrf=REDACTED; Path=/; Expires=Sun, 31 Oct 2027 14:09:42 GMT; Secure; SameSite=None"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: locale=REDACTED; Path=/; Domain=dropbox.com; Expires=Thu, 30 Oct 2031 14:09:42 GMT"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: locale=REDACTED; Path=/; Domain=dropbox.com; Expires=Thu, 30 Oct 2031 14:09:42 GMT"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: locale=REDACTED; Path=/; Domain=dropbox.com; Expires=Thu, 30 Oct 2031 14:09:42 GMT"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "header.csp-wildcard-allowlist",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: base-uri 'self'; child-src https://www.dropbox.com/static/serviceworker/ blob:; connect-src https://* ws://127.0.0.1:*/ws blob: wss://dsimports.dropbox.com/; default-src 'none'; font-src 'self' data: https://*; form-action 'self' https://www.dropbox.com/ https://dl-web.dropbox.com/ https://photos.dropbox.com/ https://paper.dropbox.com/ https://showcase.dropbox.com/ https://www.hellofax.com/ https://app.hellofax.com/ https://www.hellosign.com/ https://app.hellosign.com/ https://docsend.com/ https://www.docsend.com/ https://help.dropbox.com/ https://navi.dropbox.jp/ https://a.sprig.com/ https://selfguidedlearning.dropboxbusiness.com/ https://instructorledlearning.dropboxbusiness.com/ https://sales.dropboxbusiness.com/ https://accounts.google.com/ https://api.login.yahoo.com/ https://login.yahoo.com/ https://experience.dropbox.com/ https://pal-test.adyen.com https://2e83413d8036243b-Dropbox-pal-live.adyenpayments.com/ https://onedrive.live.com/picker https://*.sharepoint.com/; frame-ancestors 'self'; frame-src https://* dbapi-6: dbapi-7: dbapi-8: dropbox-client: itms-apps: itms-appss: blob:; img-src https://* data: blob:; media-src https://* blob:; object-src 'self' https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/; report-to csp-metaserver-whitelist; report-uri https://www.dropbox.com/csp_log?policy_name=metaserver-whitelist; script-src 'unsafe-eval' 'inline-speculation-rules' https://www.dropbox.com/static/api/ https://www.dropbox.com/pithos/ https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/ https://accounts.google.com/gsi/client https://reveal.clearbit.com/v1/companies/reveal https://www.paypal.com/sdk/js https://applepay.cdn-apple.com https://snippet.meticulous.ai/record/ https://edge.cofra.me/cf-static-4d85f2a0ba2d.js https://edge.cofra.me/cf-static-cd9d8b3fe296.js https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ 'unsafe-inline'; style-src https://* 'unsafe-inline' 'unsafe-eval'; worker-src https://www.dropbox.com/static/serviceworker/ https://www.dropbox.com/encrypted_folder_download/service_worker.js https://www.dropbox.com/service_worker.js blob:"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_dropbox_home.raw",
+        "transaction": 0,
+        "rule_id": "header.x-xss-protection-legacy",
+        "severity": "info",
+        "evidence": "X-Xss-Protection: 1; mode=block"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: logged_in=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.session-cookie-on-auth",
+        "severity": "info",
+        "evidence": "Set-Cookie: _gh_sess=REDACTED; path=/; HttpOnly; secure; SameSite=Lax"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_github_head.raw",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy: default-src 'none'; base-uri 'self'; child-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/; connect-src 'self' uploads.github.com www.githubstatus.com collector.github.com raw.githubusercontent.com api.github.com github-cloud.s3.amazonaws.com github-production-repository-file-5c1aeb.s3.amazonaws.com github-production-upload-manifest-file-7fdce7.s3.amazonaws.com github-production-user-asset-6210df.s3.amazonaws.com *.rel.tunnels.api.visualstudio.com wss://*.rel.tunnels.api.visualstudio.com github.githubassets.com objects-origin.githubusercontent.com copilot-proxy.githubusercontent.com proxy.individual.githubcopilot.com proxy.business.githubcopilot.com proxy.enterprise.githubcopilot.com *.actions.githubusercontent.com wss://*.actions.githubusercontent.com productionresultssa0.blob.core.windows.net productionresultssa1.blob.core.windows.net productionresultssa2.blob.core.windows.net productionresultssa3.blob.core.windows.net productionresultssa4.blob.core.windows.net productionresultssa5.blob.core.windows.net productionresultssa6.blob.core.windows.net productionresultssa7.blob.core.windows.net productionresultssa8.blob.core.windows.net productionresultssa9.blob.core.windows.net productionresultssa10.blob.core.windows.net productionresultssa11.blob.core.windows.net productionresultssa12.blob.core.windows.net productionresultssa13.blob.core.windows.net productionresultssa14.blob.core.windows.net productionresultssa15.blob.core.windows.net productionresultssa16.blob.core.windows.net productionresultssa17.blob.core.windows.net productionresultssa18.blob.core.windows.net productionresultssa19.blob.core.windows.net productionresultssa30.blob.core.windows.net productionresultssa31.blob.core.windows.net productionresultssa32.blob.core.windows.net github-production-repository-image-32fea6.s3.amazonaws.com github-production-release-asset-2e65be.s3.amazonaws.com insights.github.com wss://alive.github.com wss://alive-staging.github.com api.githubcopilot.com api.individual.githubcopilot.com api.business.githubcopilot.com api.enterprise.githubcopilot.com wss://production-copilot-host.webpubsub.azure.com wss://production-copilot-host-centralus.webpubsub.azure.com wss://production-copilot-host-centralus-02.webpubsub.azure.com wss://production-copilot-host-westus.webpubsub.azure.com api.github.com/cmc_internal/api/ edge.fullstory.com rs.fullstory.com; font-src github.githubassets.com; form-action 'self' github.com gist.github.com copilot-workspace.githubnext.com objects-origin.githubusercontent.com; frame-ancestors 'none'; frame-src viewscreen.githubusercontent.com notebooks.githubusercontent.com www.youtube-nocookie.com; img-src 'self' data: blob: github.githubassets.com media.githubusercontent.com camo.githubusercontent.com identicons.github.com avatars.githubusercontent.com private-avatars.githubusercontent.com github-cloud.s3.amazonaws.com objects.githubusercontent.com release-assets.githubusercontent.com secured-user-images.githubusercontent.com user-images.githubusercontent.com private-user-images.githubusercontent.com opengraph.githubassets.com repository-images.githubusercontent.com marketplace-screenshots.githubusercontent.com copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/ github-production-user-asset-6210df.s3.amazonaws.com customer-stories-feed.github.com spotlights-feed.github.com explore-feed.github.com *.googleusercontent.com objects-origin.githubusercontent.com *.githubusercontent.com images.ctfassets.net/8aevphvgewt8/; manifest-src 'self'; media-src github.com user-images.githubusercontent.com secured-user-images.githubusercontent.com private-user-images.githubusercontent.com github-production-user-asset-6210df.s3.amazonaws.com gist.github.com github.githubassets.com assets.ctfassets.net/8aevphvgewt8/ videos.ctfassets.net/8aevphvgewt8/; script-src github.githubassets.com 'sha256-6AKuI+cDd1MoUL1u4eqrA9PXmnPAkOB4h7421hPUUm0='; style-src 'unsafe-inline' github.githubassets.com; upgrade-insecure-requests; worker-src github.githubassets.com github.com/assets-cdn/worker/ github.com/assets/ gist.github.com/assets-cdn/worker/"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: AEC=REDACTED; expires=Thu, 29-Apr-2027 14:09:42 GMT; path=/; domain=.google.com; Secure; HttpOnly; SameSite=lax"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "Set-Cookie: NID=REDACTED; expires=Sun, 02-May-2027 14:09:41 GMT; path=/; domain=.google.com; HttpOnly"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "Set-Cookie: __Secure-STRP=REDACTED; expires=Sat, 31-Oct-2026 14:14:42 GMT; path=/; domain=.google.com; Secure; SameSite=strict"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "Set-Cookie: NID=REDACTED; expires=Sun, 02-May-2027 14:09:41 GMT; path=/; domain=.google.com; HttpOnly"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "Set-Cookie: NID=REDACTED; expires=Sun, 02-May-2027 14:09:41 GMT; path=/; domain=.google.com; HttpOnly"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.csp-report-only-only",
+        "severity": "low",
+        "evidence": "Content-Security-Policy-Report-Only: object-src 'none';base-uri 'self';script-src 'nonce-0mW-NY4D-aOw-YfhwsZgZQ' 'strict-dynamic' 'report-sample' 'unsafe-eval' 'unsafe-inline' https: http:;report-uri https://csp.withgoogle.com/csp/gws/other-hp"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-nosniff",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.csp-wildcard-allowlist",
+        "severity": "info",
+        "evidence": "Content-Security-Policy-Report-Only: object-src 'none';base-uri 'self';script-src 'nonce-0mW-NY4D-aOw-YfhwsZgZQ' 'strict-dynamic' 'report-sample' 'unsafe-eval' 'unsafe-inline' https: http:;report-uri https://csp.withgoogle.com/csp/gws/other-hp"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-referrer-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_google_home.raw",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "info",
+        "evidence": "Content-Security-Policy-Report-Only: object-src 'none';base-uri 'self';script-src 'nonce-0mW-NY4D-aOw-YfhwsZgZQ' 'strict-dynamic' 'report-sample' 'unsafe-eval' 'unsafe-inline' https: http:;report-uri https://csp.withgoogle.com/csp/gws/other-hp"
+      },
+      {
+        "input": "py_httpbin_chunked.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_chunked.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_chunked.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_gzip.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_gzip.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_gzip.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_pair_get.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_pair_get.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_pair_get.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_pair_head.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_pair_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_pair_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_post.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_post.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_post.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_query.raw",
+        "transaction": 0,
+        "rule_id": "header.cors-wildcard-with-credentials",
+        "severity": "medium",
+        "evidence": "access-control-allow-origin: *"
+      },
+      {
+        "input": "py_httpbin_query.raw",
+        "transaction": 0,
+        "rule_id": "request.sensitive-param-in-url",
+        "severity": "medium",
+        "evidence": "token=NOT_A_REAL_TOKEN"
+      },
+      {
+        "input": "py_httpbin_query.raw",
+        "transaction": 0,
+        "rule_id": "header.cache-on-sensitive",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_query.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-corp",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_httpbin_query.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.csp-missing",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-frame-options",
+        "severity": "medium",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "set-cookie: WMF-Uniq=REDACTED;Domain=.wikipedia.org;Path=/;HttpOnly;secure;SameSite=None;Expires=Sun, 31 Oct 2027 00:00:00 GMT"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: GeoIP=REDACTED; Path=/; secure; Domain=.wikipedia.org"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: NetworkProbeLimit=REDACTED;Path=/;Secure;SameSite=None;Max-Age=3600"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: WMF-Last-Access=REDACTED;Path=/;HttpOnly;secure;Expires=Wed, 02 Dec 2026 12:00:00 GMT"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: WMF-Last-Access-Global=REDACTED;Path=/;Domain=.wikipedia.org;HttpOnly;secure;Expires=Wed, 02 Dec 2026 12:00:00 GMT"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: GeoIP=REDACTED; Path=/; secure; Domain=.wikipedia.org"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coop",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-nosniff",
+        "severity": "low",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-coep",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-permissions-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_wikipedia_head.raw",
+        "transaction": 0,
+        "rule_id": "header.missing-referrer-policy",
+        "severity": "info",
+        "evidence": "HTTP/1.1 200 OK"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "header.weak-csp",
+        "severity": "medium",
+        "evidence": "content-security-policy: default-src * blob:;img-src * data: blob: resource: t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;connect-src * wss: blob: resource:;frame-src 'self' *.zhihu.com mailto: tel: weixin: *.vzuu.com mo.m.taobao.com getpocket.com note.youdao.com safari-extension://com.evernote.safari.clipper-Q79WDW8YH9 blob: mtt: zhihujs: captcha.guard.qcloud.com pos.baidu.com dup.baidustatic.com openapi.baidu.com wappass.baidu.com passport.baidu.com *.cme.qcloud.com vs-cdn.tencent-cloud.com *.gdtimg.com game.weixin.qq.com *.aiworks.site t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;script-src 'self' blob: *.zhihu.com g.alicdn.com qzonestyle.gtimg.cn res.wx.qq.com open.mobile.qq.com 'unsafe-eval' unpkg.zhimg.com unicom.zhimg.com resource: zhihu-live.zhimg.com captcha.gtimg.com captcha.guard.qcloud.com pagead2.googlesyndication.com cpro.baidustatic.com pos.baidu.com dup.baidustatic.com *.gdtimg.com *.gdt.qq.com beacon.cdn.qq.com game.weixin.qq.com res.wx.qq.com *.e.qq.com i.hao61.net jsapi.qq.com 'nonce-86d16ce8-15dd-4d50-811a-085bc4f31e80' hm.baidu.com zz.bdstatic.com b.bdstatic.com imgcache.qq.com vs-cdn.tencent-cloud.com www.mangren.com www.yunmd.net zhihu.govwza.cn p.cnwza.cn ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;style-src 'self' 'unsafe-inline' *.zhihu.com unpkg.zhimg.com unicom.zhimg.com resource: captcha.gtimg.com www.mangren.com ssl.captcha.qq.com t.captcha.qq.com *.163yun.com *.163.com *.126.net *.127.net *.netease.com;font-src * data:;frame-ancestors *.zhihu.com *.realsee.com *.realsee.cn"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.expires-too-long",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-httponly",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-samesite",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: _zap=REDACTED; path=/; expires=Mon, 30 Oct 2028 14:09:44 GMT; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: _xsrf=REDACTED; path=/; domain=.zhihu.com"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "cookie.missing-secure",
+        "severity": "low",
+        "evidence": "set-cookie: BEC=REDACTED;Path=/;Max-Age=3600"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "header.referrer-policy-unsafe",
+        "severity": "info",
+        "evidence": "referrer-policy: no-referrer-when-downgrade"
+      },
+      {
+        "input": "py_zhihu_get.raw",
+        "transaction": 0,
+        "rule_id": "header.server-version-leak",
+        "severity": "info",
+        "evidence": "server: BLB/25.12.0.2"
+      }
+    ]
+  },
+  "summary": {
+    "source": "humble",
+    "entries": 8,
+    "mapped": 4,
+    "unmapped": 4,
+    "both": 4,
+    "third_party_only": 0,
+    "ours_only": 10,
+    "verified": 4,
+    "unverified": 0,
+    "reconciled": true,
+    "inputs": 25,
+    "inputs_ok": 25,
+    "inputs_failed": 0,
+    "ours_findings": 190,
+    "ours_matched_by_rule": 4,
+    "scope": {
+      "input": "har_multi_2entries.har",
+      "found": true,
+      "reason": ""
+    },
+    "in_scope": {
+      "unit": "humble-entry / our-finding（各自标注）",
+      "entries": 4,
+      "both": 4,
+      "third_party_only": 0,
+      "ours_findings": 14,
+      "ours_matched_by_rule": 4,
+      "ours_only": 10
+    },
+    "out_of_scope": {
+      "files": 24,
+      "findings": 176,
+      "note": "这些文件未被 humble 分析，任何与 humble 的比较都不成立（既不算漏报，也不算误报）"
+    },
+    "not_a_rate": {
+      "both_over_mapped": null,
+      "note": "both / mapped 不是一致率：humble 条目是「建议」、我们的 finding 是「信号」，口径与分母都不同；要看一致与否请逐条读 sections"
+    },
+    "units": {
+      "both": "humble-entry",
+      "third_party_only": "humble-entry",
+      "ours_only": "our-finding",
+      "note": "三节单位不同（来源条目 vs 我们的 finding），不可相加、不可互相除"
+    }
+  }
+}
