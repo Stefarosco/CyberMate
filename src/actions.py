@@ -419,7 +419,7 @@ def summary_line(findings, *, inputs: int) -> str:
     optional = len(groups.get("optional", ()))
     ignore = len(groups.get("ignore", ()))
     parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
-             f"{optional} 条加固建议", f"{ignore} 条可忽略"]
+             f"{optional} 条有空再修或可选加固", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
             + "。四项相加等于总数；下面按影响排序列出该动手的部分。")
 

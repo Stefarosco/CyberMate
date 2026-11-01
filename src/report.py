@@ -698,14 +698,19 @@ def render_markdown(results, *, meta) -> str:
                          if ac.effective_action(f) and ac.effective_action(f).verdict == "optional")
         ignore_n = sum(1 for f in gathered_all
                        if ac.effective_action(f) and ac.effective_action(f).verdict == "ignore")
+        # C（3.0-B.7）：五段必须互不重叠且相加等于总数。
+        # optional 总数是 52，拆成「有空再修 27 + 可选加固 25」——两者都在 optional 里，
+        # 所以再拿 should-fix 去减 25 是空转（那 25 条本来就不在 108 里）。
         optional_fine = optional_n - optional_total
         total_n = len(gathered_all)
         inputs_n = meta["summary"]["ok"]
+        assert (must_n + should_all + optional_fine + optional_total + ignore_n) == total_n,             "结论句五段必须相加等于总数"
         blocks["headline"] = (
             f"{inputs_n} 份报文共 {total_n} 条信号："
             f"{must_n} 条要立刻处理、{should_all} 条尽快修、"
-            f"{optional_total} 条可选加固、{optional_fine} 条加固建议、{ignore_n} 条可忽略。"
-            f"五项相加等于总数；下面按影响排序列出该动手的部分。"
+            f"{optional_total} 条可选加固、{optional_fine} 条加固建议（有空再修）、{ignore_n} 条可忽略。"
+            f"五项相加等于总数（{optional_total} + {optional_fine} = {optional_n} 条 optional）；"
+            f"下面按影响排序列出该动手的部分。"
         )
     lines.append("## 结论")
     lines.append("")
@@ -750,6 +755,9 @@ def render_markdown(results, *, meta) -> str:
             entry["verdicts"][verdict_now] = entry["verdicts"].get(verdict_now, 0) + 1
         visible_top.append(entry)
     lines.append(f"## 现在就要动手（{len(actionable)} 条）")
+    lines.append("")
+    lines.append("> 同一规则可能同时出现在两节：档位按条判定（CSRF / 分析类 cookie 等例外），"
+                 "各节只数属于该节档位的条数——所以同一条 finding 不会在两节里重复计数。")
     lines.append("")
     if not blocks["top"]:
         lines.append("（没有必须立刻处理的项）")
