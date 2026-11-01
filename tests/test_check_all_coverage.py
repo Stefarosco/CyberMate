@@ -71,6 +71,9 @@ class TestGateSelfRegistration(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        # 上次运行被中断时可能留下探针脚本：它会被自动发现成门禁项，污染这一轮的口径。
+        for stale in TOOLS.glob("zz_*_probe.py"):
+            stale.unlink()
         cls.rc, cls.output = run_gate("--skip-slow")
         cls.executed = executed_labels(cls.output)
         cls.gates, cls.inline, cls.inline_slow = declared_gate_labels()
@@ -152,6 +155,23 @@ class TestGateSelfRegistration(unittest.TestCase):
         has_fail = "[FAIL]" in self.output
         self.assertEqual(has_fail, self.rc != 0,
                          f"告警与判决不同源：输出含 [FAIL]={has_fail}，rc={self.rc}")
+
+    def test_reported_count_matches_printed_lines(self):
+        """打印的 [PASS] 行数必须等于门禁自报的项数——"半删"变异的正解。
+
+        评审方那处变异：删掉 RESULTS.append、留下 print →
+        输出 7 行 [PASS]，自报"全部通过（6 项）"，两条冗余互相掩护，没人发现。
+        """
+        total = re.search(r"全部通过（(\d+) 项）", self.output)
+        if total:
+            self.assertEqual(len(re.findall(r"^\[PASS\] ", self.output, re.M)),
+                             int(total.group(1)),
+                             "打印的 [PASS] 行数与自报项数不一致（有项打印了但没计入）")
+        failed = re.search(r"未通过 (\d+) 项", self.output)
+        if failed:
+            self.assertEqual(len(re.findall(r"^\[FAIL\] ", self.output, re.M)),
+                             int(failed.group(1)),
+                             "打印的 [FAIL] 行数与自报失败项数不一致")
 
     def test_meta_file_has_no_hardcoded_checklist(self):
         """本文件自己不许回退成"手写清单"——这是被反复报的同一个形状，钉死它。
