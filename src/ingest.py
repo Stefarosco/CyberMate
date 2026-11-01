@@ -113,6 +113,36 @@ def load_humble_info(path: str | Path) -> dict:
     return {}
 
 
+DEPRECATED_SECTION = "Deprecated HTTP Response Headers"
+
+FUTURE_MAPPING = (
+    ("content-security-policy (unsafe inline)", "header.weak-csp"),
+    ("content-security-policy (too permissive sources)", "header.csp-wildcard-allowlist"),
+    ("content-security-policy ('require-trusted-types-for' directive missing)", None),
+    ("content-security-policy ('trusted-types' directive missing)", None),
+)
+
+
+def load_deprecated_known(path: str | Path) -> list[dict]:
+    """Deprecated 节里与 CSP / Trusted Types 相关的条目：现在不映射，但要列出将来可映射到哪。"""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    known = []
+    for item in _find_section(payload, DEPRECATED_SECTION):
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("Header") or item.get("Issue") or "")
+        key = normalize_header(label)
+        future = None
+        for known_key, target in FUTURE_MAPPING:
+            if key == known_key:
+                future = target
+                break
+        if future is None and "content-security-policy" not in key and "trusted" not in key:
+            continue
+        known.append({"entry": label, "future_rule_id": future})
+    return known
+
+
 def load_humble(path: str | Path) -> list[HumbleEntry]:
     """读 humble JSON 的 Missing 节；结构不认识就抛 ValueError（不许假装成功）。"""
     text = Path(path).read_text(encoding="utf-8")
@@ -286,6 +316,7 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         "source": SOURCE_NAME,
         "humble_file": str(humble_path).replace("\\", "/"),
         "entries": humble_entries,
+        "deprecated_known": load_deprecated_known(humble_path),
     }
     summary = {
         "source": SOURCE_NAME,
@@ -428,22 +459,44 @@ def build_markdown(payload: dict) -> str:
             "",
             f"## 仅我们自己（{summary['ours_only']} 条我们的 finding）",
             "",
-            f"> 单位说明：三节单位不同——「双方一致 / 仅第三方」按 humble 条目计，"
-            f"「仅我们自己」按我们的 finding 计（{summary['ours_findings']} 条中有 "
-            f"{summary.get('ours_matched_by_rule', 0)} 条落在 humble 也报过的 rule_id 上，"
-            f"余下 {summary['ours_only']} 条才是我们独有的）。**不可相加、不可互相除。**",
+            "> 单位说明：三节单位不同——「双方一致 / 仅第三方」按 humble 条目计，"
+            "「仅我们自己」按我们的 finding 计。",
+            f"> 本次对账范围仅 `{summary['scope']['input']}`（我们在此文件中 "
+            f"{summary['in_scope']['ours_findings']} 条）：其中 "
+            f"{summary['in_scope']['ours_matched_by_rule']} 条落在 humble 也报过的 rule_id 上，"
+            f"余下 {summary['in_scope']['ours_only']} 条为我们独有。",
+            f"> 其余 {summary['out_of_scope']['files']} 份输入（"
+            f"{summary['out_of_scope']['findings']} 条）未被 humble 分析，**不参与任何比较**。"
+            "三节不可相加、不可互相除。",
             "",
         ]
         rule_counts: dict[str, int] = {}
+        scope_input = summary["scope"]["input"] or ""
         for finding in payload["sections"]["ours_only"]["items"]:
+            # 只列**本次对账范围内**的我们独有信号，别再把全局 190 条的分布混进来
+            if scope_input and not str(finding.get("input", "")).endswith(scope_input):
+                continue
             rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
         for rule_id in sorted(rule_counts):
             lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
         lines.append("")
-    lines += ["", "## 未映射条目（来源建议，本工具未覆盖）", ""]
+    lines += ["", "## 未映射条目（分两类：我们确实不做 / 节不对但将来可映射）", ""]
+    lines.append("### 第一类：Missing 节的建议，我们没有对应规则")
+    lines.append("")
     for entry in payload["entries"]:
         if entry["rule_id"] is None:
             lines.append(f"- {entry['evidence']}：{entry['note']}")
+    known = payload.get("deprecated_known") or []
+    if known:
+        lines += ["", "### 第二类：Deprecated 节的同名不同义条目（本阶段不映射）", ""]
+        lines.append("| humble 条目（Deprecated 节） | 将来可映射 | 本阶段 |")
+        lines.append("| --- | --- | --- |")
+        for item in known:
+            future = (f"`{item['future_rule_id']}`" if item["future_rule_id"] else "我们不查")
+            lines.append(f"| `{item['entry']}` | {future} | 不映射（节不对） |")
+        lines.append("")
+        lines.append("> 这些条目不进对账：`(Unsafe Inline)` 的意思是「有 CSP 但含 unsafe-inline」，"
+                     "与我们的 `csp-missing`（完全没有 CSP）语义相反；硬映射会产生假互证。")
     return "\n".join(lines).rstrip() + "\n"
 
 
