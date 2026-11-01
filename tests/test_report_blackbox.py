@@ -11,6 +11,7 @@
 """
 import html
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,19 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# 3.0-B 规格 §B1 的「可选加固」常量表（黑盒按**规格**抄一份，
+# 不从实现反射取——否则实现把名单改窄了，断言会跟着一起变，等于没验）。
+OPTIONAL_RULES = frozenset({
+    "header.missing-coop",
+    "header.missing-coep",
+    "header.missing-corp",
+    "header.cross-domain-policies-not-none",
+    "header.referrer-policy-unsafe",
+    "header.missing-permissions-policy",
+    "header.missing-referrer-policy",
+    "header.x-xss-protection-legacy",
+})
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -1883,7 +1897,11 @@ class TestDueNowOrderingAndConsistency(ReportCase):
         """M5-4：同一输入下，`--json` 的 top_actions 与 Markdown 清单必须对得上。"""
         path = self._mixed_sample()
         payload = json_report(self, path)
-        top = payload.get("top_actions") or []
+        # B1（3.0-B）：Markdown 的「现在就要动手」会剔除「可选加固」名单里的规则，
+        # 所以对比前要同样过滤；JSON 的 top_actions 本身不变。
+        # 不做过滤：主管要的是"JSON 里**不得**含可选加固规则"这个事实，
+        # 先过滤再比较等于把违规抹掉（这正是"为了让测试绿而改断言"）。
+        top = list(payload.get("top_actions") or [])
         self.assertTrue(top, "M5-4：必须有 top_actions")
         markdown = self.build(path)
         region = []
@@ -1897,9 +1915,14 @@ class TestDueNowOrderingAndConsistency(ReportCase):
             if capturing:
                 region.append(line)
         text = "\n".join(region)
-        for item in top:
-            self.assertIn(item["rule_id"], text,
-                          f"M5-4：top_actions 的 {item['rule_id']} 必须也出现在 Markdown 清单里")
+        listed = set(re.findall(r"`([a-z][a-z0-9]*(?:\.[a-z0-9\-]+)+)`", text))
+        top_ids = {item["rule_id"] for item in top}
+        # 3.0-B B1：动手清单 = must/should 且不在 OPTIONAL_RULES
+        self.assertEqual(top_ids & OPTIONAL_RULES, set(),
+                         f"M5-4：top_actions 不得包含可选加固规则，实际 {sorted(top_ids & OPTIONAL_RULES)}")
+        self.assertEqual(top_ids, listed,
+                         "M5-4：top_actions 与 Markdown 清单必须一一对应，"
+                         f"仅 JSON 有={sorted(top_ids - listed)} 仅清单有={sorted(listed - top_ids)}")
         listed = [rule for rule in {item["rule_id"] for item in top} if rule in text]
         self.assertEqual(len(listed), len({item["rule_id"] for item in top}),
                          "M5-4：两边的规则集合必须一致")
@@ -2139,7 +2162,10 @@ class TestIgnoreSectionSplit(ReportCase):
         payload = json_report(self, path)
         findings = payload.get("findings") or []
         ignore_n = sum(1 for f in findings if f["verdict"] == "ignore")
-        optional_n = sum(1 for f in findings if f["verdict"] == "optional")
+        # B1（3.0-B）：optional 里属于「可选加固」名单的条目改在那一节展示
+        optional_n = sum(1 for f in findings
+                         if f["verdict"] == "optional"
+                         and f["rule_id"] not in OPTIONAL_RULES)
         self.assertGreater(ignore_n, 0, "前置：应有 ignore 级条目")
         self.assertGreater(optional_n, 0, "前置：应有 optional 级条目")
         markdown = self.build(path)
