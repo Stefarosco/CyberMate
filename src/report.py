@@ -1468,7 +1468,11 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
 # 本项目判的是 Cookie 的**名字与属性**（HttpOnly / Secure / SameSite / 前缀），
 # 从不判值，所以遮值对任何规则都没有影响。
 _REDACT_HEADERS = ("set-cookie:", "cookie:", "authorization:", "proxy-authorization:")
-_COOKIE_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_.\-])([A-Za-z0-9_.\-]{1,64})=([^;\s,]{1,512})")
+# 值的字符类必须排除 JSON / Markdown / HTML 的结构字符（`"` `\` `}` `]` `|` 反引号 `<` `>`），
+# 否则遮罩会把**外层容器的闭合符号**一起吃掉：实测 `--redact --format json` 会产出
+# 非法 JSON（`"evidence": "Cookie: sid=REDACTED,` 后面直接换行，引号被吞）。
+_COOKIE_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_.\-])([A-Za-z0-9_.\-]{1,64})=([^;\s,\"\}\]|`<>]{1,512})")
 # Cookie 的**属性**不是值：Path=/、Domain=.x.com、Max-Age=3600 必须原样保留，
 # 否则报告里的"属性是否设置"就没法复核了（而本项目判的正是属性）。
 _COOKIE_ATTRIBUTES = frozenset({
@@ -1535,8 +1539,16 @@ def count_sensitive_values(results) -> int:
     return count
 
 
-def build_json_text(results, meta) -> str:
-    """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。"""
+def build_json_text(results, meta, *, redact: bool = False) -> str:
+    """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。
+
+    **JSON 必须逐字段遮罩，不能对序列化后的文本做正则替换**：
+    实测证据里带一个引号（`Set-Cookie: s="onerror=...`）时，文本级遮罩会把
+    外层字符串的闭合引号一起吃掉，产出非法 JSON（下游直接解析失败）。
+    结构化输出只能在数据层改写。
+    """
+    def _r(value):
+        return redact_text(value) if (redact and isinstance(value, str)) else value
     # 3BOT：`notes` 曾经是"只写字段"——loader 写了、report 复制了、**没有任何地方读它**，
     # 而附录还写着"记进 notes"。处理过程不显示，等于只回溯了一半。
     inputs = [{
@@ -1560,16 +1572,25 @@ def build_json_text(results, meta) -> str:
                 "category": finding.category,
                 "where": finding.where,
                 "transaction": finding.transaction,
-                "header": finding.header,
-                "evidence": finding.evidence,
-                "rationale": finding.rationale,
+                "header": _r(finding.header),
+                "evidence": _r(finding.evidence),
+                "rationale": _r(finding.rationale),
                 "refs": list(finding.refs),
                 "verdict": action.verdict if action else "optional",
                 "who": action.who if action else "—",
-                "how": action.how if action else "—",
-                "verify": action.verify if action else "—",
-                "impact": action.impact if action else "—",
+                "how": _r(action.how) if action else "—",
+                "verify": _r(action.verify) if action else "—",
+                "impact": _r(action.impact) if action else "—",
             })
+    def _redact_deep(obj):
+        """递归遮罩结构里的所有字符串（top_actions / decision 的 evidence 走的是另一条路径，
+        逐字段白名单会漏——实测 `--redact` 后 `top_actions[].evidence` 仍是明文）。"""
+        if isinstance(obj, dict):
+            return {k: _redact_deep(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_redact_deep(v) for v in obj]
+        return redact_text(obj) if (redact and isinstance(obj, str)) else obj
+
     decision = decision_blocks(results, meta)
     decision_payload = {
         "headline": decision["headline"],
@@ -1583,8 +1604,8 @@ def build_json_text(results, meta) -> str:
                  ("title", "time", "version", "https_hint", "min_severity")
                  if key in meta},
         "summary": meta["summary"],
-        "decision": decision_payload,
-        "top_actions": decision_payload["top_actions"],
+        "decision": _redact_deep(decision_payload),
+        "top_actions": _redact_deep(decision_payload["top_actions"]),
         # 4 BOT：`verdict_default` 与 `findings[].verdict` 平级躺着，任何 `grep verdict`
         # 的下游都会抓错字段——实测危害是把 CSRF token cookie 的 HttpOnly 建议当必修执行，
         # 前端读不到 token、防护直接失效。**文档约束人，约束不了 grep。**
@@ -1609,12 +1630,39 @@ def build_json_text(results, meta) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
-def write_report(text: str, path) -> None:
-    """把报告写到文件（UTF-8、LF 换行，便于跨平台 diff）。"""
+def write_report(text: str, path, *, inputs=()) -> None:
+    """把报告写到文件（UTF-8、LF 换行，便于跨平台 diff）。
+
+    两个安全约束（实测出来的）：
+    * **不许覆盖输入**：`report 抓包.raw -o 抓包.raw` 会把客户原始抓包换成报告，
+      等于毁证据；发现同路径直接拒绝。
+    * **目标不可写要干净报错**：`-o 指向目录` 原来抛 PermissionError traceback。
+    """
     target = Path(path)
+    try:
+        target_resolved = target.resolve()
+    except OSError:
+        target_resolved = target.absolute()
+    for item in inputs:
+        try:
+            source = Path(item).resolve()
+        except OSError:
+            continue
+        if source == target_resolved and source.is_file():
+            raise ReportWriteError(
+                f"拒绝写入：输出路径与输入文件的同一个文件（{target}）。"
+                "这会用报告覆盖原始抓包，等于毁掉证据；请换一个 -o。")
+    if target.exists() and target.is_dir():
+        raise ReportWriteError(f"拒绝写入：{target} 是一个目录，-o 需要文件路径。")
     if target.parent and str(target.parent) not in ("", "."):
-        target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(text.encode("utf-8"))
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise ReportWriteError(f"无法创建输出目录 {target.parent}：{exc}") from exc
+    try:
+        target.write_bytes(text.encode("utf-8"))
+    except OSError as exc:
+        raise ReportWriteError(f"写入 {target} 失败：{exc}") from exc
 
 
 def exit_code(results, *, fail_on=None) -> int:
@@ -1639,6 +1687,10 @@ def exit_code(results, *, fail_on=None) -> int:
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
+class ReportWriteError(RuntimeError):
+    """输出路径不可用（与输入同路径 / 是目录 / 不可写）。"""
+
+
 class _Parser(argparse.ArgumentParser):
     """参数错退出 3（与 2.5 的 CLI 约定一致）。"""
 
@@ -1733,7 +1785,8 @@ def main(argv=None) -> int:
         print(f"提示：--format {args.format} 与输出扩展名不一致，按 {args.format} 写",
               file=sys.stderr)
     if args.format == "json":
-        text = build_json_text(results, meta)
+        # JSON 用字段级遮罩（文本级替换会破坏字符串结构）
+        text = build_json_text(results, meta, redact=getattr(args, "redact", False))
     elif args.format == "html":
         text = bound_line_lengths(render_html(results, meta=meta))
     else:
@@ -1744,14 +1797,19 @@ def main(argv=None) -> int:
     # 静默带出去才是问题，"我知道并选择了"不是。
     sensitive = count_sensitive_values(results)
     if getattr(args, "redact", False):
-        text = redact_text(text)
+        if args.format != "json":        # JSON 已在 build_json_text 里逐字段遮过
+            text = redact_text(text)
         print(f"已遮罩 Cookie/凭据值（{sensitive} 处；名字与属性保留）", file=sys.stderr)
     elif sensitive:
         print(f"提示：本报告含 {sensitive} 处 Cookie/凭据原文。"
               f"对外发送请加 --redact（只遮值，保留名字与属性）", file=sys.stderr)
 
     if args.output:
-        write_report(text, args.output)
+        try:
+            write_report(text, args.output, inputs=args.inputs)
+        except ReportWriteError as exc:
+            print(f"错误：{exc}", file=sys.stderr)
+            return 2
         print(f"已写入 {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(text)

@@ -1,0 +1,129 @@
+"""输出路径安全 + 结构化遮罩的正确性。
+
+三条都是**深挖时才暴露的**，不是构造出来的理论问题：
+
+1. `report 抓包.raw -o 抓包.raw` 原来 **rc=0 且真的覆盖了输入**——原始证据被报告替掉；
+2. `-o 指向目录` 原来抛 `PermissionError` traceback，而不是干净报错；
+3. `--redact --format json` 原来会产出**非法 JSON**：证据里带一个引号
+   （`Set-Cookie: s="onerror=...`）时，文本级遮罩把字符串的闭合引号一起吃掉。
+"""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+import report as rp        # noqa: E402
+
+SAMPLE = PROJECT_ROOT / "data" / "wire" / "wire_xfo-allow-from.raw"
+CRLF = chr(13) + chr(10)
+
+INJECTION = CRLF.join([
+    "GET /x?token=SECRETTOKEN HTTP/1.1",
+    "Host: a.example",
+    "Cookie: sid=SECRETCOOKIE",
+    "",
+    "HTTP/1.1 200 OK",
+    "Content-Type: text/html",
+    'Set-Cookie: s="onerror=alert(1);sid=SECRETCOOKIE; HttpOnly',
+    "",
+    "<html>ok</html>",
+])
+
+XSS_EVIDENCE = CRLF.join([
+    "GET /x HTTP/1.1",
+    "Host: a.example",
+    "",
+    "HTTP/1.1 200 OK",
+    "Content-Type: text/html",
+    "Server: nginx/1.2.3<script>alert(1)</script>",
+    "",
+    "<html>ok</html>",
+])
+
+
+class TestOutputPathSafety(unittest.TestCase):
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def test_refuses_to_overwrite_input(self):
+        victim = self.dir / "victim.raw"
+        victim.write_bytes(SAMPLE.read_bytes())
+        before = victim.read_bytes()
+        rc = rp.main([str(victim), "-o", str(victim)])
+        self.assertEqual(rc, 2, "输出与输入同路径时必须拒绝，而不是写下去")
+        self.assertEqual(victim.read_bytes(), before, "输入文件不许被改动一个字节")
+
+    def test_refuses_directory_target(self):
+        rc = rp.main([str(SAMPLE), "-o", str(self.dir)])
+        self.assertEqual(rc, 2, "目标是目录时应干净报错 rc=2，而不是抛 traceback")
+
+    def test_normal_write_still_works(self):
+        out = self.dir / "r.md"
+        self.assertEqual(rp.main([str(SAMPLE), "--no-timestamp", "-o", str(out)]), 0)
+        self.assertTrue(out.read_text(encoding="utf-8").startswith("# "))
+
+
+class TestRedactedOutputStaysWellFormed(unittest.TestCase):
+    """遮罩不许破坏输出结构——三种格式各自有各自的「结构字符」。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.raw = self.dir / "inj.raw"
+        self.raw.write_bytes(INJECTION.encode("latin-1"))
+
+    def _render(self, fmt, suffix, *extra):
+        out = self.dir / f"r.{suffix}"
+        rc = rp.main([str(self.raw), "--no-timestamp", *extra,
+                      "--format", fmt, "-o", str(out)])
+        self.assertEqual(rc, 0)
+        return out.read_text(encoding="utf-8")
+
+    def test_json_is_still_valid_json(self):
+        text = self._render("json", "json", "--redact")
+        payload = json.loads(text)            # 非法 JSON 会直接抛
+        self.assertGreater(len(payload["findings"]), 0, "前置：必须有 finding，否则本用例空过")
+
+    def test_json_redacts_every_evidence_path(self):
+        """`top_actions[].evidence` 走的是另一条数据路径，逐字段白名单会漏。"""
+        text = self._render("json", "json", "--redact")
+        self.assertNotIn("SECRETCOOKIE", text, "任何 evidence 路径都不许残留 Cookie 值")
+
+    def test_markdown_and_html_redact(self):
+        for fmt, suffix in (("markdown", "md"), ("html", "html")):
+            text = self._render(fmt, suffix, "--redact")
+            self.assertNotIn("SECRETCOOKIE", text, f"{fmt} 里残留了 Cookie 值")
+
+    def test_html_escapes_evidence(self):
+        """转义要在**不遮罩时**验：遮罩会把 cookie 值整体换成 REDACTED，script 就消失了。
+
+        所以用不被遮罩的证据载体：`Server: nginx/1.2.3<script>`（版本泄露规则的证据是整行）。
+        """
+        path = self.dir / "xss.raw"
+        path.write_bytes(XSS_EVIDENCE.encode("latin-1"))
+        out = self.dir / "xss.html"
+        self.assertEqual(rp.main([str(path), "--no-timestamp", "-o", str(out)]), 0)
+        text = out.read_text(encoding="utf-8")
+        self.assertIn("nginx/1.2.3", text, "前置：该证据必须真的进了报告")
+        self.assertNotIn("<script>alert(1)</script>", text, "证据里的 <script> 必须被转义")
+        self.assertIn("&lt;script&gt;", text, "应能看到转义后的形态")
+
+    def test_markdown_table_not_broken_by_quotes(self):
+        text = self._render("markdown", "md", "--redact")
+        for line in text.splitlines():
+            if line.startswith("| ") and "Set-Cookie" in line:
+                self.assertTrue(line.rstrip().endswith("|"),
+                                f"表格行被引号/分号破坏：{line[:80]}")
+
+
+if __name__ == "__main__":                      # pragma: no cover
+    unittest.main()
