@@ -139,10 +139,18 @@ class TestGateSelfRegistration(unittest.TestCase):
         duplicates = sorted({name for name in self.executed if self.executed.count(name) > 1})
         self.assertEqual(duplicates, [], f"同名检查出现两次（会掩盖其中一项失败）：{duplicates}")
 
-    def test_at_least_seven_items(self):
-        """独立于登记表的数量下限：连 INLINE 表一起被删也会被这条兜住。"""
-        self.assertGreaterEqual(len(self.executed), 7,
-                                f"门禁只跑了 {len(self.executed)} 项：{self.executed}")
+    def test_item_count_matches_discovery(self):
+        """项数必须等于"发现面 + 内联项 − 应跳过"，不用魔法数。
+
+        原来写 `>= 7`：当时正好 7 项，少一个会掉到 6 才红；再加第 8 个守卫后
+        少一个仍是 7 ≥ 7 → 彻底静默。下界魔法数只在你记得改它时才有效。
+        """
+        expected = {gate["label"] for gate in self.gates if not gate["slow"]}
+        expected |= set(self.inline) - set(self.inline_slow)
+        self.assertEqual(len(self.executed), len(expected),
+                         f"跑了 {len(self.executed)} 项，发现面推出应为 {len(expected)} 项："
+                         f"{sorted(expected)}")
+        self.assertGreaterEqual(len(expected), 1, "前置：发现面不该为空")
 
     def test_zap_layers_both_really_ran(self):
         """三层语义证据：ZAP 两个视角各跑一次（只有真跑才会各印一行 reconciled=）。
