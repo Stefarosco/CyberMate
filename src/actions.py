@@ -57,6 +57,13 @@ def is_optional_hardening(finding) -> bool:
     rule_id = getattr(finding, "rule_id", None)
     if not optional_admitted(rule_id):
         return False
+    # 4 BOT：这里原来只看 severity，等于拿**静态默认档**冒充"这一条的档位"。
+    # COEP: require-corp 生效时 missing-corp 已被就地升到 should-fix，
+    # 可它照样进了「可选加固」——同一份报告里摘要写"尽快修"、那一行躺在"可选"。
+    action = effective_action(finding)
+    verdict = action.verdict if action is not None else "optional"
+    if verdict != "optional":
+        return False
     return getattr(finding, "severity", "") in {"info", "low"}
 
 

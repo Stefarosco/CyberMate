@@ -698,6 +698,12 @@ def render_markdown(results, *, meta) -> str:
         # optional 总数是 52，拆成「有空再修 27 + 可选加固 25」——两者都在 optional 里，
         # 所以再拿 should-fix 去减 25 是空转（那 25 条本来就不在 108 里）。
         optional_fine = optional_n - optional_total
+        # 4 BOT：负数曾真的印进结论句——"1 条可选加固、-1 条加固建议"，而求和照样成立
+        # （1 + (-1) = 0）。任何一项为负都说明分组口径互相打架，必须当场炸，不许印。
+        for _name, _value in (("must", must_n), ("should", should_all),
+                              ("optional", optional_n), ("ignore", ignore_n),
+                              ("hard", optional_total), ("fine", optional_fine)):
+            assert _value >= 0, f"结论句分项 {_name} 为负（{_value}）：分组口径不一致"
         total_n = len(gathered_all)
         inputs_n = meta["summary"]["ok"]
         assert (must_n + should_all + optional_fine + optional_total + ignore_n) == total_n,             "结论句五段必须相加等于总数"
