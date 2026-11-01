@@ -489,6 +489,26 @@ def _warning_rows(results):
 _SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 
 
+def _third_party_payload(meta) -> dict:
+    """E1（3.0-B.2）：第三方数据在 JSON 里也要有——否则 CI 读到的世界与 MD 不同。
+
+    结构：``{"source", "entries", "equivalents", "unmapped", "note"}``；
+    **不受 --min-severity 影响**（它是数据不是发现，过滤会让人误以为没接进来）。
+    """
+    payload = meta.get("third_party")
+    if not payload:
+        return {}
+    entries = list(payload.get("entries") or [])
+    return {
+        "source": payload.get("source", "humble"),
+        "entries": [entry for entry in entries if entry.get("rule_id")],
+        "equivalents": list(payload.get("equivalent_entries") or []),
+        "unmapped": [entry for entry in entries if not entry.get("rule_id")],
+        "note": ("这批条目来自第三方工具、未在本工具复核：不进 summary/findings/top_actions，"
+                 "不参与 --fail-on 与退出码"),
+    }
+
+
 def render_third_party(meta) -> list[str]:
     """3.0-B（B2/C7）：第三方建议独立成节。
 
@@ -517,7 +537,13 @@ def render_third_party(meta) -> list[str]:
         visible.append(entry)
 
     verified = sum(1 for entry in entries if entry.get("verified_in_input") is True)
+    mapped_n = sum(1 for entry in entries if entry.get("rule_id"))
+    eq_n = len(equivalents)
     lines = [f"## 第三方建议（humble，未在本工具复核）（{len(entries)} 条）", ""]
+    lines.append(
+        f"> humble 输出 {len(entries)} 条 → 纳入对账 {mapped_n} / 本工具无对应规则 {unmapped_n}"
+        + (f"；另有 {eq_n} 条同义异节条目单独列出" if eq_n else "")
+    )
     lines.append(
         f"> 另有 {len(entries)} 条来自 humble 的建议，"
         f"其中 {verified} 条在本工具同一份输入上也报了同一规则。"
@@ -1278,6 +1304,7 @@ def build_json_text(results, meta) -> str:
         "suppressed_analytics": decision["suppressed_analytics"],
     }
     payload = {
+        "third_party": _third_party_payload(meta),
         "meta": {key: meta[key] for key in
                  ("title", "time", "version", "https_hint", "min_severity")
                  if key in meta},
