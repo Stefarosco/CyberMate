@@ -109,14 +109,16 @@ class TestReconcile(unittest.TestCase):
         self.assertEqual(sections["third_party_only"], [])
         self.assertIsNone(entries[0]["agreement"])
 
-    def test_ours_only_is_global_scope(self):
+    def test_ours_only_is_in_scope(self):
+        # B1：ours_only 只装范围内；范围外的进 out_of_scope
         entries = self._entries("Content-Security-Policy")
         scoped = [{"input": "a", "rule_id": "header.csp-missing", "severity": "medium",
                    "evidence": "x"}]
         all_ours = scoped + [{"input": "b", "rule_id": "cookie.missing-httponly",
                               "severity": "low", "evidence": "y"}]
         sections = ig.reconcile(entries, scoped, all_ours)
-        self.assertEqual([item["rule_id"] for item in sections["ours_only"]],
+        self.assertEqual(sections["ours_only"], [])
+        self.assertEqual([item["rule_id"] for item in sections["out_of_scope"]],
                          ["cookie.missing-httponly"])
 
 
@@ -195,6 +197,51 @@ class TestHttpsHintFromScheme(unittest.TestCase):
         both = {item["rule_id"] for item in payload["sections"]["both"]["items"]}
         self.assertIn("header.missing-hsts", rules | both,
                       "HSTS 必须在我们的结果里出现（否则对账会把它误判成仅第三方）")
+
+
+class TestSectionsShareDenominator(unittest.TestCase):
+    """B1：三节只装范围内，第四节装范围外；三条判据必须同时成立。"""
+
+    def payload(self):
+        return ig.ingest(str(SAMPLE), ["data/real/"])
+
+    def test_three_sections_are_in_scope_only(self):
+        payload = self.payload()
+        summary = payload["summary"]
+        self.assertEqual(len(payload["sections"]["ours_only"]["items"]),
+                         summary["in_scope"]["ours_only"])
+
+    def test_fourth_section_matches_out_of_scope(self):
+        payload = self.payload()
+        self.assertEqual(len(payload["out_of_scope_section"]["items"]),
+                         payload["summary"]["out_of_scope"]["findings"])
+
+    def test_in_scope_plus_out_of_scope_equals_all(self):
+        summary = self.payload()["summary"]
+        self.assertEqual(summary["in_scope"]["ours_findings"]
+                         + summary["out_of_scope"]["findings"],
+                         summary["ours_findings"])
+
+    def test_markdown_has_four_sections(self):
+        text = ig.build_markdown(self.payload())
+        for heading in ("## 双方一致", "## 仅第三方", "## 仅我们自己", "## 范围外"):
+            self.assertIn(heading, text)
+
+
+class TestThirdPartyOnlyHasCauses(unittest.TestCase):
+    """N1：third_party_only 分支必须有真实覆盖，否则修了没人知道对不对。"""
+
+    SAMPLE = Path(__file__).resolve().parent.parent / "data" / "external" / "humble_third_party_only.json"
+
+    def test_synthetic_sample_produces_third_party_only(self):
+        payload = ig.ingest(str(self.SAMPLE), ["data/real/"])
+        items = payload["sections"]["third_party_only"]["items"]
+        self.assertGreaterEqual(len(items), 1,
+                                "自造样本必须产出 ≥1 条 third-party-only")
+        for item in items:
+            causes = item.get("unverified_causes") or []
+            self.assertGreaterEqual(len(causes), 2,
+                                    f"N1：原因候选至少两个，实际 {causes}")
 
 
 if __name__ == "__main__":

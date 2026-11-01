@@ -303,10 +303,14 @@ def reconcile(entries: list[dict], ours: list[dict],
 
     matched_rules = {entry["rule_id"] for entry in both}
     matched_scoped = {entry["rule_id"] for entry in both}
-    scope_for_ours_only = ours if ours_all is None else ours_all
-    ours_only = [finding for finding in scope_for_ours_only
+    # B1：三节只装**范围内**的；范围外的单独一块
+    ours_only = [finding for finding in ours
                  if finding["rule_id"] not in matched_scoped]
-    return {"both": both, "third_party_only": third_only, "ours_only": ours_only}
+    in_scope_ids = {id(finding) for finding in ours}
+    out_of_scope = [finding for finding in (ours_all if ours_all is not None else [])
+                    if id(finding) not in in_scope_ids]
+    return {"both": both, "third_party_only": third_only,
+            "ours_only": ours_only, "out_of_scope": out_of_scope}
 
 
 def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
@@ -372,6 +376,10 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         "both": {"unit": "humble-entry", "items": sections["both"]},
         "third_party_only": {"unit": "humble-entry", "items": sections["third_party_only"]},
         "ours_only": {"unit": "our-finding", "items": sections["ours_only"]},
+    }
+    payload["out_of_scope_section"] = {
+        "unit": "our-finding",
+        "items": sections.get("out_of_scope", []),
     }
     matched_rule_ids = {entry["rule_id"] for entry in sections["both"]}
     ours_matched = sum(1 for finding in ours
@@ -457,17 +465,14 @@ def build_markdown(payload: dict) -> str:
             lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
         lines += [
             "",
-            f"## 仅我们自己（{summary['ours_only']} 条我们的 finding）",
+            f"## 仅我们自己（{summary['ours_only']} 条我们的 finding，仅限 "
+            f"{summary['scope']['input']}）",
             "",
-            "> 单位说明：三节单位不同——「双方一致 / 仅第三方」按 humble 条目计，"
-            "「仅我们自己」按我们的 finding 计。",
-            f"> 本次对账范围仅 `{summary['scope']['input']}`（我们在此文件中 "
-            f"{summary['in_scope']['ours_findings']} 条）：其中 "
-            f"{summary['in_scope']['ours_matched_by_rule']} 条落在 humble 也报过的 rule_id 上，"
-            f"余下 {summary['in_scope']['ours_only']} 条为我们独有。",
-            f"> 其余 {summary['out_of_scope']['files']} 份输入（"
-            f"{summary['out_of_scope']['findings']} 条）未被 humble 分析，**不参与任何比较**。"
-            "三节不可相加、不可互相除。",
+            f"> 前三节同分母：仅含 humble 分析过的 `{summary['scope']['input']}`"
+            f"（我们在此文件 {summary['in_scope']['ours_findings']} 条，其中 "
+            f"{summary['in_scope']['ours_matched_by_rule']} 条与 humble 的 rule_id 相同、"
+            f"余下 {summary['in_scope']['ours_only']} 条为我们独有）。",
+            "> 第四节是范围外的，**不可与前三节相加或相除**。",
             "",
         ]
         rule_counts: dict[str, int] = {}
@@ -479,6 +484,21 @@ def build_markdown(payload: dict) -> str:
             rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
         for rule_id in sorted(rule_counts):
             lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
+        lines.append("")
+
+        outside = payload.get("out_of_scope_section", {}).get("items", [])
+        outer_counts: dict[str, int] = {}
+        for finding in outside:
+            outer_counts[finding["rule_id"]] = outer_counts.get(finding["rule_id"], 0) + 1
+        lines += [
+            "",
+            f"## 范围外：{summary['out_of_scope']['files']} 份输入 / "
+            f"{summary['out_of_scope']['findings']} 条信号"
+            "（humble 未分析这些文件，不参与任何比较）",
+            "",
+        ]
+        for rule_id in sorted(outer_counts):
+            lines.append(f"- `{rule_id}`：{outer_counts[rule_id]} 条")
         lines.append("")
     lines += ["", "## 未映射条目（分两类：我们确实不做 / 节不对但将来可映射）", ""]
     lines.append("### 第一类：Missing 节的建议，我们没有对应规则")

@@ -1,0 +1,44 @@
+{
+  "[0. Info]": {
+    "Generator": "https://github.com/rfc-st/humble | v.test",
+    "Date": "2026/01/01 - 00:00:00",
+    "URL": "https://httpbin.org",
+    "Code": "200",
+    "Input": "data/real/har_httpbin_post.har",
+    "File": "synthetic.json"
+  },
+  "[2. Missing HTTP Security Headers]": [
+    {
+      "Header": "Cross-Origin-Opener-Policy",
+      "Details": "synthetic",
+      "References": [
+        "https://mdn.io/COOP"
+      ]
+    },
+    {
+      "Header": "Cross-Origin-Embedder-Policy",
+      "Details": "synthetic",
+      "References": [
+        "https://mdn.io/COEP"
+      ]
+    },
+    {
+      "Header": "(*) Permissions-Policy",
+      "Details": "synthetic",
+      "References": [
+        "https://mdn.io/Permissions-Policy"
+      ]
+    }
+  ],
+  "[4. Deprecated HTTP Response Headers/Protocols and Insecure Values]": [
+    {
+      "Issue": "Content-Security-Policy (Unsafe Inline)",
+      "Details": [
+        "synthetic"
+      ],
+      "References": [
+        "https://mdn.io/CSP"
+      ]
+    }
+  ]
+}
