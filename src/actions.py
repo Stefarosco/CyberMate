@@ -408,6 +408,10 @@ def actionable(rule_id: str, finding=None) -> bool:
     COEP 生效时（逐条已升 should-fix）被 `top_actions` 排除，而「动手」表按逐条口径
     收进来了——**同一份报告里 JSON 2 行、Markdown 3 行**。
     给了 finding 就按逐条判；不给才退回静态表（保持旧调用方行为）。
+
+    **新调用方必须传 finding**：不传就走静态默认档，`missing-corp` 这类会被
+    环境判据提档的条目又会分叉（4 BOT 第 6 次拦级的根）。保留无参形态只为兼容
+    早期调用点，不要在新代码里用它。
     """
     if finding is not None:
         action = effective_action(finding)
