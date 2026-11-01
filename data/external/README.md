@@ -17,3 +17,11 @@
 humble -i <抓包> -o out.json          # 第三方工具
 python -m src.ingest humble out.json  # 我们的读取与对账
 ```
+
+## zap_example.json
+
+- 来源：**我们自己的受控服务**（`cache/scratch/srv.py`，端口 18080），不是外部站点
+- 生成：`zap-baseline.py -t http://host.docker.internal:18080/cookie-session -J zap2.json`（**被动扫描，无攻击载荷**）
+- 内容：6 条 alert，覆盖"头缺失 / Cookie 属性缺失 / Server 版本泄露 / 可缓存"四类
+- 用途：校准 `docs/3.1-ZAP-真实字段校准.md`；字段实测结论见该文
+- 脱敏：`uri` 里是 `host.docker.internal:18080`（本机容器网络），无凭据、无外部域名
