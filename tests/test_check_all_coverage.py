@@ -264,25 +264,26 @@ class TestGateSelfRegistration(unittest.TestCase):
         hits = sorted(strings & gate_labels)
         self.assertEqual(hits, [], f"本文件里出现了门禁标签的字面量（等于手写清单）：{hits}")
 
-    def test_corpus_item_declares_verify_hook(self):
-        """形态断言：语料那一项必须声明 verify=（独立复算）。
+    def test_corpus_item_is_registered_for_recount(self):
+        """语料项必须在**登记表**里登记独立复算。
 
-        3BOT：把 `, verify=recount_corpus)` 删掉、数字不改 → 门禁 rc=0、meta 全绿。
-        而 `--skip-slow` 时正需要这个钩子（那时 meta 不在场），所以要钉"它在不在"。
+        为什么不再查 `verify=` keyword：3BOT 变异证明 keyword 能被静默删掉，
+        而删掉之后正常数据下没有任何东西会红。改成登记表后：
+        删登记条目 → "复核 N 项" 归零 → 门禁末尾自检红。
         """
-        tree = ast.parse((TOOLS / "check_all.py").read_text(encoding="utf-8"))
-        calls = [node for node in ast.walk(tree)
-                 if isinstance(node, ast.Call)
-                 and getattr(node.func, "id", "") == "record"
-                 and node.args
-                 and isinstance(node.args[0], ast.Constant)
-                 and node.args[0].value == "真实语料 failed==0"]
-        self.assertTrue(calls, "check_all 里找不到「真实语料 failed==0」这一项")
-        hooks = [kw.value for kw in calls[0].keywords if kw.arg == "verify"]
-        self.assertTrue(hooks, "语料项必须声明 verify=（独立复算），否则摘掉钩子无人察觉")
-        # `verify=None` 也算"摘掉"：AST 节点本身永远为真，必须看它是不是一个名字/调用
-        self.assertTrue(isinstance(hooks[0], (ast.Name, ast.Attribute, ast.Call)),
-                        f"verify 必须指向一个可调用的复核函数，实际是 {ast.dump(hooks[0])[:60]}")
+        sys.path.insert(0, str(TOOLS))
+        import check_all
+        self.assertTrue(callable(check_all.RECOUNT_MAP.get("真实语料 failed==0")),
+                        "登记表里没有语料项的复核函数（被删或被置空）")
+
+    def test_recount_count_is_printed(self):
+        """门禁输出必须出现 "复核 N 项（独立复算）"，且 N >= 1。
+
+        `--skip-slow` 时测试不跑，这行是读输出的人唯一能看到的"复核发生过"。
+        """
+        match = re.search(r"复核 (\d+) 项（独立复算）", self.output)
+        self.assertIsNotNone(match, "门禁输出里没有复核计数")
+        self.assertGreaterEqual(int(match.group(1)), 1, "本轮没有发生任何独立复核")
 
     def test_verify_hook_actually_executes(self):
         """反向锚：钩子返回不一致时必须产生 [FAIL]·复核；一致时不许误报。

@@ -38,6 +38,10 @@ ROOT = Path(__file__).resolve().parent.parent
 # 解析失败的守卫脚本：语法错误＝这个守卫"消失"，但对账两边会同时少掉它，仍然相等。
 # 所以必须单独记下来并让门禁失败（3BOT 在 ea4db9c 指出）。
 BROKEN_GUARDS = []
+# 独立复核登记表：**不用 keyword 开关**。删 keyword 关不掉复核；
+# 只有删/改错登记表条目才关得掉——那时 "复核 N 项" 归零，门禁转红。
+RECOUNT_MAP = {}
+VERIFIED = [0]
 # 守卫目录可被覆盖：测试要在里面放临时探针时，指向临时目录，
 # 否则"登记的发现面"就是一棵可被测试临时改写的共享状态（真发生过竞态）。
 TOOLS = Path(os.environ.get("CYBERMATE_TOOLS_DIR") or (ROOT / "tools"))
@@ -119,15 +123,10 @@ def check_inline_items(self_path=None):
     for label in INLINE_LABELS:
         if label not in constants:
             problems.append(f"「{label}」没有出现在源码里")
-    corpus = record_calls.get("真实语料 failed==0")
-    if corpus is None:
+    if "真实语料 failed==0" not in record_calls:
         problems.append("「真实语料 failed==0」不是一条 record(...) 调用")
-    else:
-        hooks = [kw.value for kw in corpus.keywords if kw.arg == "verify"]
-        if not hooks:
-            problems.append("「真实语料 failed==0」没声明 verify=（独立复算）")
-        elif not isinstance(hooks[0], (ast.Name, ast.Attribute, ast.Call)):
-            problems.append("「真实语料 failed==0」的 verify 不是可调用对象（被置空？）")
+    if not callable(RECOUNT_MAP.get("真实语料 failed==0")):
+        problems.append("登记表里没有「真实语料 failed==0」的复核函数（被删或被置空）")
     return problems
 
 
@@ -149,6 +148,10 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
 
 
 def record(name, ok, detail, verify=None):
+    """`verify` 显式给就用它，否则查 `RECOUNT_MAP`；两者都没有 = 这一项不做独立复核。"""
+    checker = verify or RECOUNT_MAP.get(name)
+    if checker is not None:
+        VERIFIED[0] += 1
     RESULTS.append((name, ok, None))
     line = f"[{'PASS' if ok else 'FAIL'}] {name}"
     print(f"{line}\n        {detail}")
@@ -156,9 +159,9 @@ def record(name, ok, detail, verify=None):
         PRINTED_FAILURES.append(name)
     # 独立复核：detail 是"检查自报的数字"，verify() 是"门禁自己再算一遍"。
     # 不一致说明检查在说谎——与"信不信检查的返回值"无关，因为推导是独立的。
-    if verify is not None and ok:
+    if checker is not None and ok:
         try:
-            expected = verify(detail)
+            expected = checker(detail)
         except Exception as exc:                      # noqa: BLE001
             record(f"{name}·复核", False, f"复核本身失败：{type(exc).__name__}: {exc}")
         else:
@@ -182,6 +185,9 @@ def recount_corpus(_declared_detail=None):
         summary = payload["summary"]
     return (f"inputs {summary['inputs']} / ok {summary['ok']} / "
             f"failed {summary['failed']} / findings {summary['findings']}")
+
+
+RECOUNT_MAP["真实语料 failed==0"] = recount_corpus      # 需要独立复算的检查在此登记
 
 
 def main():
@@ -259,7 +265,7 @@ def main():
             ok = summary["failed"] == 0 and summary["ok"] == summary["inputs"]
             detail = (f"inputs {summary['inputs']} / ok {summary['ok']} / "
                       f"failed {summary['failed']} / findings {summary['findings']}")
-        record("真实语料 failed==0", ok, detail, verify=recount_corpus)
+        record("真实语料 failed==0", ok, detail)
 
     # 6. ZAP：同一主机 → 对账；无交集 → 拒绝出数字
     zap = ROOT / "data" / "external" / "zap_example.json"
@@ -284,6 +290,12 @@ def main():
                           f"both={summary.get('both')} "
                           f"cross={summary.get('cross_viewpoint_ports')}")
                 record(label, ok, detail)
+
+    # 6.5 独立复核发生过？—— `--skip-slow` 时测试不跑，这行是唯一可观测证据
+    print(f"        复核 {VERIFIED[0]} 项（独立复算）")
+    if VERIFIED[0] < 1:
+        record("独立复核发生过", False,
+               "本轮没有任何检查被独立复算：登记表被删或口径漂移")
 
     # 7. 登记自检：跑过的 == 登记过的。少跑一项（被注释、被改名、被 assert 掉）立刻红。
     executed = [name for name, _, _ in RESULTS]
