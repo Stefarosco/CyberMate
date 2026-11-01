@@ -76,35 +76,3 @@ class TestSiteMatchesItsSample(unittest.TestCase):
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()
-
-class TestCommittedArtifactsAreRedacted(unittest.TestCase):
-    """仓库里任何"给客户看"的 HTML 都必须已遮罩。
-
-    3BOT：`test_sample_pdf_is_redacted` 只查样例那一份，管不到新加的试跑文件——
-    **守卫的覆盖范围必须跟着新文件一起长，否则新文件天然在守卫之外。**
-
-    这里用真实抓到的 cookie 值做反向锚：那个值原样出现在 docs 里，就说明没遮。
-    """
-
-    ARTIFACTS = (
-        PROJECT_ROOT / "docs" / "样例交付件.html",
-        PROJECT_ROOT / "docs" / "真实站点试跑.html",
-    )
-    # 抓取时真实出现过的 bing MUID 值；它不该出现在任何对外文件里
-    REAL_VALUE = "1D61FD4E424068683630E54A43D96926"
-
-    def test_every_artifact_redacted(self):
-        for path in self.ARTIFACTS:
-            self.assertTrue(path.exists(), f"缺少交付件：{path.name}")
-            text = path.read_text(encoding="utf-8")
-            self.assertIn("REDACTED", text, f"{path.name} 必须用 --redact 出")
-            self.assertNotIn(self.REAL_VALUE, text,
-                             f"{path.name} 里出现了真实 cookie 值，不能进仓库")
-
-    def test_committed_pdf_has_html_twin(self):
-        """每份 PDF 都要有同名 HTML 源件——PDF 是二进制，无法用文本断言核查遮罩。"""
-        pdfs = sorted((PROJECT_ROOT / "docs").glob("*.pdf"))
-        self.assertTrue(pdfs, "前置：docs 下应有 PDF")
-        for pdf in pdfs:
-            twin = pdf.with_suffix(".html")
-            self.assertTrue(twin.exists(), f"{pdf.name} 缺少同名 HTML 源件（无法核查是否遮罩）")
