@@ -119,7 +119,11 @@ def main():
                                capture_output=True, text=True).stdout.strip()
     except OSError:
         head, dirty = "unknown", ""
-    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}\n")
+    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}")
+    if dirty:
+        # 真发生过：评审方把 record(...) 改成恒 True 的变异后没复原，门禁照样全绿。
+        print("[WARN] 工作树有未提交改动：本次结果只代表这棵树，不代表任何已提交状态")
+    print()
 
     gates = discover_gates()
     if not gates:
