@@ -1071,81 +1071,84 @@ def _csp_enforced_frame_ancestors(headers) -> list[str]:
     return sources
 
 
-def _rule_frame_options(ctx):
-    """header.missing-frame-options：判**生效策略**（2.7.9-Z1/Z2）。
+def _enforced_frame_ancestors(headers) -> list[str] | None:
+    """只看**强制** CSP 的 frame-ancestors（Report-Only 不算生效）。
 
-    浏览器只按最终生效的那把锁执行：强制 CSP 里的 ``frame-ancestors``
-    会覆盖 ``X-Frame-Options``（CSP Level 2 §7.2）；Report-Only 不算生效。
-    所以：有 enforced ``frame-ancestors`` → 只看它，忽略 XFO 的全部取值；
-    否则按 XFO 判，合法值**只有** ``DENY`` / ``SAMEORIGIN``
-    （``ALLOW-FROM`` 已废弃，浏览器会丢弃整个头，fail open）。
+    返回来源列表；没有该指令返回 ``None``。
+    """
+    for value in headers.get_all("Content-Security-Policy"):
+        for directive in value.split(";"):
+            tokens = directive.strip().split()
+            if tokens and tokens[0].lower() == "frame-ancestors":
+                return [token.strip().strip("'\"").lower() for token in tokens[1:]]
+    return None
+
+
+def _frame_ancestors_any(sources) -> bool:
+    """frame-ancestors 是否放行任意来源。"""
+    return any(token in _ANY_ORIGIN_TOKENS for token in sources)
+
+
+def _rule_frame_options(ctx):
+    """header.missing-frame-options：按**最终生效的那一把锁**判（裁决 2.7.9）。
+
+    判定顺序：
+    1. 强制 CSP 有 ``frame-ancestors`` → 只看它，**忽略 XFO 的全部取值**
+       （浏览器以 CSP 为准；此时 XFO 写 ALLOWALL 也不会削弱保护）
+    2. 否则看 XFO：只有 ``DENY`` / ``SAMEORIGIN`` 合法，其余（ALLOW-FROM / ALLOWALL /
+       空 / 无法识别）浏览器会丢弃整个头 → fail open → 报
+    3. Report-Only 里的 frame-ancestors **不算生效**
     """
     response = ctx.response
     severity = "medium" if _response_is_html(response.headers) else "info"
     low_reason = "" if severity == "medium" else "非 HTML 响应，帧保护需求低。"
-    enforced_sources = _csp_enforced_frame_ancestors(response.headers)
 
-    if enforced_sources:
-        # Z2：有强制生效的 frame-ancestors → 只看它，XFO 一律忽略
+    ancestors = _enforced_frame_ancestors(response.headers)
+    if ancestors is not None:
         ctx.checked("header.missing-frame-options")
-        if _csp_frame_ancestors_is_any(enforced_sources):
-            ctx.emit(
-                "header.missing-frame-options",
-                evidence=response.start_line, where="response",
-                header="Content-Security-Policy", severity=severity,
-                rationale=(
-                    "强制生效的 CSP 里 frame-ancestors 是任意来源形态（"
-                    + "、".join(sorted(set(enforced_sources)))
-                    + "）：任意站点都能嵌入本页，与没有帧保护等价（它会覆盖 "
-                    "X-Frame-Options，所以那里写 DENY 也不起作用）。"
-                    "证据取本响应起始行。只按指令名与来源标记匹配，未做完整语义解析。"
-                    + low_reason
-                ),
-            )
-        return
-
-    xfo = ctx.first_value(response.headers, "X-Frame-Options",
-                          "header.missing-frame-options")
-    if xfo is None:
+        if ancestors and not _frame_ancestors_any(ancestors):
+            return                  # 'none' / 'self' / 明确来源列表 → 有效保护
         ctx.emit(
             "header.missing-frame-options", evidence=response.start_line,
-            where="response", header="X-Frame-Options", severity=severity,
+            where="response", header="Content-Security-Policy", severity=severity,
             rationale=(
-                "该头整行不存在（X-Frame-Options），CSP 里也没有强制生效的 "
-                "frame-ancestors：缺少帧嵌入限制信号。证据取本响应起始行。"
+                "强制 CSP 的 frame-ancestors 是任意来源形态（"
+                + ("、".join(sorted(set(ancestors))) or "空指令")
+                + "）：任意站点都能嵌入本页，与没有帧保护等价；"
+                "此时 X-Frame-Options 不生效，浏览器以 CSP 为准。"
+                "证据取本响应起始行。只按指令名与来源标记匹配，未做完整语义解析。"
                 + low_reason
             ),
         )
         return
 
-    ctx.checked("header.missing-frame-options")
-    value, raw_name, line = xfo
-    if value.strip():
-        # Z1：合法值只有 DENY / SAMEORIGIN；ALLOW-FROM 已废弃且 fail open
-        tokens = [token.strip() for token in value.split(",") if token.strip()]
-        legal = bool(tokens) and all(
-            token.upper() in ("DENY", "SAMEORIGIN") for token in tokens
-        )
-        if legal:
-            return
+    pairs = response.headers.get_all_raw("X-Frame-Options")
+    if not pairs:
         ctx.emit(
-            "header.missing-frame-options", evidence=line, where="response",
-            header=raw_name, severity=severity,
+            "header.missing-frame-options", evidence=response.start_line,
+            where="response", header="X-Frame-Options", severity=severity,
             rationale=(
-                f"X-Frame-Options 的值 {value.strip()!r} 不是有效值"
-                "（有效值只有 DENY / SAMEORIGIN）：浏览器会忽略整个头，"
-                "等于没有帧保护。注意 ALLOW-FROM 已废弃、从不被 Chrome 支持，"
-                "且失败时是 fail open——写了比不写更危险。"
-                "只按头名与值匹配，未做完整语义解析。" + low_reason
+                "该头整行不存在（X-Frame-Options），强制 CSP 里也没有 "
+                "frame-ancestors：缺少帧嵌入限制信号。证据取本响应起始行。" + low_reason
             ),
         )
         return
+
+    ctx.checked("header.missing-frame-options")
+    raw_name, raw_value = pairs[0]
+    legal = {"deny", "sameorigin"}
+    value = raw_value.strip()
+    if value.lower() in legal:
+        return                      # 合法且有效 → clean
     ctx.emit(
-        "header.missing-frame-options", evidence=line, where="response",
-        header=raw_name, severity=severity,
+        "header.missing-frame-options", evidence=ctx.line_of(raw_name, raw_value),
+        where="response", header=raw_name, severity=severity,
         rationale=(
-            "X-Frame-Options 头存在但值为空（§4.3 视为存在但无效），"
-            "等效于没有帧保护。" + low_reason
+            ("X-Frame-Options 头存在但值为空（§4.3 视为存在但无效），等效于没有帧保护。" if not value else "")
+            + f"X-Frame-Options 的值 {value!r} 不是合法值（合法值只有 DENY / SAMEORIGIN）："
+            "ALLOW-FROM 已废弃、其它取值浏览器会**丢弃整个头**（fail open），"
+            "等于没有帧保护。强制 CSP 里也没有 frame-ancestors 兜底。"
+            "只按头名与值匹配，未做完整语义解析。" + low_reason
         ),
     )
 
