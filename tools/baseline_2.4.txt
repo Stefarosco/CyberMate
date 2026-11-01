@@ -3,11 +3,11 @@
 # 比对：  python tools/gen_baseline.py --check
 
 === python tools/check_review.py ===
-本文件通过 156/156
-156/156 = 100.0%   （门槛 ≥80% → 需 ≥125 条）
+本文件通过 188/188
+188/188 = 100.0%   （门槛 ≥80% → 需 ≥151 条）
 
 === python tools/exc_check.py ===
-已核对 50 条聚合行的 how、10 条忽略理由；例外命中 0 条
+已核对 54 条聚合行的 how、11 条忽略理由；例外命中 0 条
 例外类别 8 类：真触发 8 类，空过 0 类
 
 === python tools/m94_check.py ===
