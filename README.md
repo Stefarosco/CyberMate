@@ -81,6 +81,14 @@ Report    findings / skipped / counters / coverage / message_warnings
 
 已知边界见 `docs/3.0-结项.md` §五（不联网不扫描、不解压正文、不支持 HTTP/2、无公共后缀表）。
 
+## 复检（改完后对比）
+
+```bash
+python -m src.report 客户.har --format json -o 改前.json
+python -m src.report 客户.har --format json -o 改后.json
+python -m src.diff 改前.json 改后.json -o 复检差异.md   # 已修 / 仍差 / 新增
+```
+
 ## 文档索引
 
 | 文档 | 内容 |
