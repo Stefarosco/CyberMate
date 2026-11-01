@@ -83,9 +83,11 @@ def declared_tests(tree):
     for node in ast.walk(tree):
         if not isinstance(node, ast.ClassDef):
             continue
+        # 类体内的任意深度（if/with/try 里藏着的也算）——只扫直接子节点会被绕过
         for inner in node.body:
-            if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)) and                     inner.name.startswith("test_"):
-                found.append(f"{node.name}.{inner.name}")
+            for sub in ast.walk(inner):
+                if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and                         sub.name.startswith("test_"):
+                    found.append(f"{node.name}.{sub.name}")
     return found
 
 

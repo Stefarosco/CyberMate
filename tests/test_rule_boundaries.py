@@ -43,6 +43,30 @@ def rules_for(headers=(), *, url="/p", method="GET", request_headers=(),
     return {finding.rule_id for finding in report.findings}
 
 
+def findings_for(headers=(), **kwargs):
+    """同 rules_for，但返回 finding 对象——档位/证据类断言需要它。"""
+    lines = [f"{kwargs.pop('method', 'GET')} {kwargs.pop('url', '/p')} HTTP/1.1",
+             "Host: a.example"]
+    lines += list(kwargs.pop("request_headers", ()))
+    lines.append("")
+    body = kwargs.pop("body", "")
+    if body:
+        lines.append(body)
+    lines.append("HTTP/1.1 200 OK")
+    content_type = kwargs.pop("content_type", "text/html")
+    if content_type:
+        lines.append(f"Content-Type: {content_type}")
+    lines += list(headers)
+    lines.append("")
+    raw = CRLF.join(lines).encode("latin-1")
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        path = Path(td) / "x.raw"
+        path.write_bytes(raw)
+        loaded = ld.load_exchange(path)
+    return az.analyze(loaded.exchange, https_hint=kwargs.pop("https", True)).findings
+
+
 class TestCookieBoundaries(unittest.TestCase):
 
     def test_samesite_none_needs_secure(self):
@@ -53,6 +77,8 @@ class TestCookieBoundaries(unittest.TestCase):
 
     def test_samesite_lax_is_clean(self):
         self.assertNotIn("cookie.missing-samesite", rules_for(["Set-Cookie: s=1; SameSite=Lax"]))
+        # 反向锚：规则被改名/删掉时，上面那条 NotIn 会恒真
+        self.assertIn("cookie.missing-samesite", rules_for(["Set-Cookie: s=1"]))
 
     def test_domain_single_label_is_too_wide(self):
         self.assertIn("cookie.domain-too-wide", rules_for(["Set-Cookie: s=1; Domain=com"]))
@@ -90,9 +116,15 @@ class TestFrameAndCspBoundaries(unittest.TestCase):
                          rules_for(["Content-Security-Policy: script-src 'self'"]))
         self.assertIn("header.weak-csp",
                       rules_for(["Content-Security-Policy: script-src 'unsafe-inline'"]))
-        # 非脚本指令：仍报，但档位降到 info（见模块 docstring）
-        self.assertIn("header.weak-csp",
-                      rules_for(["Content-Security-Policy: style-src 'unsafe-inline'"]))
+        # 非脚本指令：仍报，但档位必须降到 info（只验"报了"会漏掉档位回归）
+        style = [f for f in findings_for(["Content-Security-Policy: style-src 'unsafe-inline'"])
+                 if f.rule_id == "header.weak-csp"]
+        self.assertEqual([f.severity for f in style], ["info"],
+                         "style-src 的 unsafe-inline 必须降为 info，不能与脚本类同档")
+        script = [f for f in findings_for(["Content-Security-Policy: script-src 'unsafe-inline'"])
+                  if f.rule_id == "header.weak-csp"]
+        self.assertEqual([f.severity for f in script], ["medium"],
+                         "script-src 的 unsafe-inline 必须是 medium")
 
     def test_wildcard_allowlist(self):
         self.assertIn("header.csp-wildcard-allowlist",
@@ -107,6 +139,8 @@ class TestFrameAndCspBoundaries(unittest.TestCase):
     def test_non_html_does_not_require_csp(self):
         self.assertNotIn("header.csp-missing",
                          rules_for([], content_type="application/json"))
+        # 反向锚：HTML 上必须报，否则上面那条 NotIn 可能只是"规则永不触发"
+        self.assertIn("header.csp-missing", rules_for([]))
 
 
 class TestHstsAndCorsBoundaries(unittest.TestCase):

@@ -72,6 +72,9 @@ class TestRawAndHttp2HarAgree(unittest.TestCase):
             text = out.read_text(encoding="utf-8")
         self.assertIn("输入注记", text, "报告里必须有输入注记这一行")
         self.assertRegex(text, r"归一为 HTTP/2\.0", "读者必须能看到版本串被归一过")
+        # 注记说"归一"，证据就不能印原文：否则同一份报告自相矛盾
+        self.assertIn("HTTP/2.0 200", text, "证据行必须写归一后的版本串")
+        self.assertNotIn("`h2 200`", text, "证据行不许残留未归一的 `h2 200`")
 
 
 if __name__ == "__main__":                      # pragma: no cover

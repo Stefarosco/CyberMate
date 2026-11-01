@@ -498,6 +498,9 @@ def adapt_har(data: bytes, path: Path, notes: list):
             if not resp_version:
                 notes.append(f"{label}: 响应缺 httpVersion，按 HTTP/1.1")
                 resp_version = "HTTP/1.1"
+            # 响应状态行的版本串也要归一：否则同一份报告里注记写「归一为 HTTP/2.0」，
+            # 证据却印原文 `h2 200`——读者会以为我们没归一、或以为证据不可信。
+            resp_version = normalize_request_version(resp_version, notes, f"{label} 响应")
             if status is None:
                 raise AdapterError(f"{path.name}: {label} 的 response 缺少 status")
             status_line = f"{resp_version} {int(status)} {status_text}".rstrip()

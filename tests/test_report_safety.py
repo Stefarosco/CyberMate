@@ -62,13 +62,26 @@ class TestOutputPathSafety(unittest.TestCase):
         self.assertEqual(victim.read_bytes(), before, "输入文件不许被改动一个字节")
 
     def test_refuses_directory_target(self):
-        rc = rp.main([str(SAMPLE), "-o", str(self.dir)])
+        import contextlib
+        import io
+        before = sorted(p.name for p in self.dir.iterdir())
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            rc = rp.main([str(SAMPLE), "-o", str(self.dir)])
         self.assertEqual(rc, 2, "目标是目录时应干净报错 rc=2，而不是抛 traceback")
+        message = buf.getvalue()
+        self.assertIn("目录", message, "报错必须说清是目录，而不是只给一个退出码")
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), before,
+                         "拒绝写入时不许在目标目录里留下任何文件")
 
     def test_normal_write_still_works(self):
         out = self.dir / "r.md"
         self.assertEqual(rp.main([str(SAMPLE), "--no-timestamp", "-o", str(out)]), 0)
-        self.assertTrue(out.read_text(encoding="utf-8").startswith("# "))
+        text = out.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# "), "正常写入应以标题开头")
+        # 只验开头等于只验"产生了文件"；这里要求正文里真有内容
+        self.assertIn("输入明细", text, "正常写入必须包含输入明细")
+        self.assertRegex(text, r"\| `header\.", "正常写入必须包含规则行")
 
 
 class TestRedactedOutputStaysWellFormed(unittest.TestCase):

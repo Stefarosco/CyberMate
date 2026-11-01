@@ -111,6 +111,23 @@ class TestGateSelfRegistration(unittest.TestCase):
         self.assertEqual(sorted(fast - set(self.executed)), [],
                          f"没标 GATE_SLOW 的项被跳过了：{sorted(fast - set(self.executed))}")
 
+    def test_gate_slow_semantics_with_a_probe(self):
+        """当前树没有 GATE_SLOW=True 的项，所以"跳过语义"必须用探针自证，不能靠现状。"""
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        slow = Path(sandbox.name) / "zz_slow_probe.py"
+        slow.write_text("GATE_LABEL = '慢探针（测试用）'\nGATE_ORDER = 9\nGATE_SLOW = True\n",
+                        encoding="utf-8")
+        env = {"CYBERMATE_TOOLS_DIR": sandbox.name}
+        rc_skip, out_skip = run_gate("--skip-slow", env=env)
+        rc_full, out_full = run_gate("--skip-tests", env=env)
+        self.assertEqual(rc_skip, 0, out_skip[-300:])
+        self.assertNotIn("慢探针（测试用）", executed_labels(out_skip),
+                         "标了 GATE_SLOW 的项在 --skip-slow 下不许执行")
+        self.assertIn("慢探针（测试用）", executed_labels(out_full),
+                      "不带 --skip-slow 时必须执行")
+        self.assertEqual(rc_full, 0, out_full[-300:])
+
     def test_publish_check_is_never_skipped(self):
         """发布件检查是发布前唯一闸门，`--skip-slow` 不许跳过它。"""
         publish = [gate for gate in self.gates if gate["script"] == "publish_site.py"]
@@ -138,6 +155,11 @@ class TestGateSelfRegistration(unittest.TestCase):
         wire_line = next(line for line in self.output.splitlines()
                          if "cross=" in line and "cross=None" not in line)
         self.assertIn("cross=[", wire_line, "wire 那层必须给出 cross_viewpoint_ports 列表，而不是空")
+        self.assertIn("inputs=data/wire", self.output, "必须能看到 data/wire 那一层真的跑了")
+        self.assertIn("inputs=data/real", self.output, "必须能看到 data/real 那一层真的跑了")
+        wire = next(l for l in self.output.splitlines() if "inputs=data/wire" in l)
+        real = next(l for l in self.output.splitlines() if "inputs=data/real" in l)
+        self.assertNotEqual(wire.strip(), real.strip(), "两层的详情一模一样＝其中一层跑错了目录")
         occurrences = len(re.findall(r"reconciled=", self.output))
         self.assertEqual(occurrences, 2,
                          f"ZAP 只跑了 {occurrences} 层（应为 data/wire + data/real 各一次）")
@@ -217,33 +239,19 @@ class TestGateSelfRegistration(unittest.TestCase):
                              "打印的 [FAIL] 行数与自报失败项数不一致")
 
     def test_meta_file_has_no_hardcoded_checklist(self):
-        """本文件自己不许回退成"手写清单"——这是被反复报的同一个形状，钉死它。
+        """本文件不许回退成"手写清单"——判据是**递归找真标签**，不是挑某种字面形态。
 
-        判据是**形态**不是名字：模块级常量里的字符串元组/列表，元素是真标签
-        （不带换行、长度 >= 3 项）就算清单。`PROBE`（多行脚本，含换行）和
-        单项的其它常量自然不算——所以这里是规则，不是白名单。
+        只认"字符串元组"会被 `[("a","b","c")]` 这类结构绕过（实测过），
+        所以这里递归 ast.walk 收集所有字符串常量，与 tools/ 里实际发现的标签求交。
         """
         tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
-        offenders = []
-        newline = chr(10)
-        for node in tree.body:
-            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
-                continue
-            name = getattr(node.targets[0], "id", "")
-            if not name.isupper():
-                continue
-            value = node.value
-            if not isinstance(value, (ast.Tuple, ast.List)):
-                continue
-            items = []
-            for element in value.elts:
-                if not (isinstance(element, ast.Constant) and isinstance(element.value, str)):
-                    items = []
-                    break
-                items.append(element.value)
-            if len(items) >= 3 and all(newline not in item for item in items):
-                offenders.append(f"{name}[{len(items)}]")
-        self.assertEqual(offenders, [], f"本文件又出现了手写清单常量：{offenders}")
+        gate_labels = {gate["label"] for gate in self.gates}
+        strings = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                strings.add(node.value)
+        hits = sorted(strings & gate_labels)
+        self.assertEqual(hits, [], f"本文件里出现了门禁标签的字面量（等于手写清单）：{hits}")
 
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""

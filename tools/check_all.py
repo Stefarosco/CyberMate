@@ -35,6 +35,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# 解析失败的守卫脚本：语法错误＝这个守卫"消失"，但对账两边会同时少掉它，仍然相等。
+# 所以必须单独记下来并让门禁失败（3BOT 在 ea4db9c 指出）。
+BROKEN_GUARDS = []
 # 守卫目录可被覆盖：测试要在里面放临时探针时，指向临时目录，
 # 否则"登记的发现面"就是一棵可被测试临时改写的共享状态（真发生过竞态）。
 TOOLS = Path(os.environ.get("CYBERMATE_TOOLS_DIR") or (ROOT / "tools"))
@@ -66,7 +69,8 @@ def discover_gates():
             continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
-        except (SyntaxError, UnicodeDecodeError):
+        except (SyntaxError, UnicodeDecodeError) as exc:
+            BROKEN_GUARDS.append((path.name, str(exc).splitlines()[0]))
             continue
         fields = {}
         for node in tree.body:
@@ -116,7 +120,9 @@ def record(name, ok, detail):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--skip-slow", action="store_true", help="跳过全量用例")
+    ap.add_argument("--skip-slow", action="store_true", help="跳过标了 GATE_SLOW 的项")
+    ap.add_argument("--skip-tests", action="store_true",
+                    help="只跳过全量用例（测试里递归调门禁时用，避免自己跑自己）")
     args = ap.parse_args()
 
     print(f"=== CyberMate 结项自检（{ROOT}）===")
@@ -136,11 +142,15 @@ def main():
     print()
 
     gates = discover_gates()
+    if BROKEN_GUARDS:
+        record("门禁脚本可解析", False,
+               "这些守卫脚本语法错误，等于从门禁里消失了：" +
+               "; ".join(f"{name}（{detail}）" for name, detail in BROKEN_GUARDS))
     if not gates:
         print("[FAIL] 门禁登记自检\n        没有发现任何 GATE_LABEL 守卫脚本——自注册被改坏了")
         return 1
 
-    if not args.skip_slow:
+    if not (args.skip_slow or args.skip_tests):
         run("全量用例", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"])
 
     skipped = []
@@ -193,14 +203,15 @@ def main():
                 ok = bool(summary.get("reconciled")) is want
                 if inputs == "data/wire":
                     ok = ok and bool(summary.get("cross_viewpoint_ports"))
-                detail = (f"reconciled={summary.get('reconciled')} both={summary.get('both')} "
+                detail = (f"inputs={inputs} reconciled={summary.get('reconciled')} "
+                          f"both={summary.get('both')} "
                           f"cross={summary.get('cross_viewpoint_ports')}")
                 record(label, ok, detail)
 
     # 7. 登记自检：跑过的 == 登记过的。少跑一项（被注释、被改名、被 assert 掉）立刻红。
     executed = [name for name, _, _ in RESULTS]
     declared = {label for label in INLINE_LABELS
-                if not (args.skip_slow and label in INLINE_SLOW)}
+                if not ((args.skip_slow or args.skip_tests) and label in INLINE_SLOW)}
     declared |= {gate["label"] for gate in gates if gate["label"] not in skipped}
     missing = sorted(declared - set(executed))
     if missing:
