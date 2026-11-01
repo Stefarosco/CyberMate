@@ -775,3 +775,41 @@ class TestAnalyzerIntegration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestHarHttp2VersionAliases(unittest.TestCase):
+    """Chrome 导出的 HAR 在 HTTP/2 站点上写 `"httpVersion": "h2"`。
+
+    这不是"边角料"：现代站点几乎都是 h2，而 HAR 是最常见的客户输入。
+    原来的版本校验只认 `HTTP/<主>.<次>`，`h2` 会让整份 HAR 解析失败——
+    实测：同一份 HAR 改成 `h2` → `成功 0 / 失败 1`，报「非法 HTTP 版本：'h2'」。
+    """
+
+    def _har(self, version):
+        return {"log": {"version": "1.2", "entries": [{
+            "request": {"method": "GET", "url": "https://h2.example/",
+                        "httpVersion": version,
+                        "headers": [{"name": "Host", "value": "h2.example"}],
+                        "queryString": [], "headersSize": -1, "bodySize": 0},
+            "response": {"status": 200, "statusText": "", "httpVersion": version,
+                         "headers": [{"name": "content-type", "value": "text/html"}],
+                         "content": {"size": 4, "mimeType": "text/html", "text": "<x>"},
+                         "headersSize": -1, "bodySize": 4},
+            "startedDateTime": "2026-11-01T00:00:00Z", "time": 1}]}}
+
+    def test_all_common_har_versions_parse(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        for version in ("h2", "h3", "h2c", "HTTP/2.0", "HTTP/1.1"):
+            with tempfile.TemporaryDirectory() as td:
+                path = Path(td) / "x.har"
+                path.write_text(json.dumps(self._har(version)), encoding="utf-8")
+                exchange = ld.load_exchange(path)       # 解析失败会直接抛
+                self.assertIn("HTTP/", exchange.canonical_text,
+                              f"{version} 的版本串未被归一")
+
+    def test_alias_is_noted(self):
+        notes = []
+        self.assertEqual(ld.normalize_request_version("h2", notes, "x.har"), "HTTP/2.0")
+        self.assertTrue(notes, "归一必须留痕（否则读者不知道工具对版本做了什么）")

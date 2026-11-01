@@ -220,6 +220,18 @@ def normalize_request_version(version: str, notes: list, label: str) -> str:
     号（同一版本的两种写法），**不**据此宣称支持 HTTP/2 的长连接或帧层语义。
     """
     text = str(version or "").strip()
+    # Chrome / Firefox 导出的 HAR 在 HTTP/2 站点上写的是 `h2`（不是 `HTTP/2`），
+    # Safari 与部分工具写 `h2c` / `HTTP/2.0`。`h2` 直接进请求行会被 2.2 的版本校验拒掉，
+    # 于是**最常见的一种客户输入（Chrome HAR + 现代站点）会整份解析失败**。
+    _ALIASES = {"h2": "HTTP/2.0", "h2c": "HTTP/2.0", "h3": "HTTP/3.0", "h3c": "HTTP/3.0",
+                "http/2": "HTTP/2.0", "http/3": "HTTP/3.0"}
+    alias = _ALIASES.get(text.lower())
+    if alias and alias != text:
+        notes.append(
+            f"{label}: 版本串 {text!r} 归一为 {alias}"
+            f"（浏览器 HAR 常用 h2/h3 写法；本工具不实现帧层语义，只保证版本串可校验）"
+        )
+        return alias
     if re.fullmatch(r"HTTP/\d", text):
         notes.append(
             f"{label}: 版本串 {text!r} 补为 {text}.0"

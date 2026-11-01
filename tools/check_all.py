@@ -52,6 +52,9 @@ def main():
     run("渲染基线 --check", [sys.executable, "tools/gen_baseline.py", "--check"])
     run("四节守恒探针", [sys.executable, "tools/check_sections.py", "data/real"])
     run("结论与聚合探针", [sys.executable, "tools/check_totals.py", "data/real"])
+    # 3BOT：publish_site 是"发布前检查"，但它自己也得进门禁——
+    # 否则"发布前跑一下"仍然靠人记得，和"守卫只存在于本地"是同一个形态。
+    run("发布件一致性", [sys.executable, "tools/publish_site.py"])
 
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:
