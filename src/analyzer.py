@@ -727,15 +727,22 @@ def _judge_cookie(ctx, cookie: Cookie):
             ),
         )
 
-    # cookie.missing-samesite
-    if not cookie.has("samesite"):
+    # cookie.missing-samesite（3.0-B.4-E4）：只认 strict / lax / none 三个合法值。
+    # 取值无法识别时浏览器会忽略整个属性，效果与"没写"相同——所以按未设置判，
+    # 而不是安静地当成"配过了"。两种处境的判法必须一致，否则同一份风险两套口径。
+    _same_site_raw = cookie.get("samesite")
+    _same_site = (_same_site_raw or "").strip().lower()
+    if _same_site not in ("strict", "lax", "none"):
+        _shown = (_same_site_raw or "").strip() or "（空值）"
+        _why = (f"「{cookie.name}」的 SameSite 取值「{_shown}」无法识别，"
+                "浏览器会忽略该属性（等同于未设置）；现代浏览器默认按 Lax 处理，"
+                "旧内核则按「不设」处理（会被跨站请求携带）。"
+                if _same_site_raw is not None else
+                f"「{cookie.name}」没有 SameSite 属性，跨站请求可能带上它"
+                "（浏览器默认策略因版本而异，不能当作已设置）。")
         ctx.emit(
             "cookie.missing-samesite", evidence=evidence, where="response",
-            header="Set-Cookie",
-            rationale=(
-                f"「{cookie.name}」没有 SameSite 属性，跨站请求可能带上它"
-                "（浏览器默认策略因版本而异，不能当作已设置）。"
-            ),
+            header="Set-Cookie", rationale=_why,
         )
 
     # cookie.samesite-none-without-secure
