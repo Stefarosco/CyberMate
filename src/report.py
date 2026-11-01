@@ -565,6 +565,7 @@ def render_third_party(meta) -> list[str]:
         + "。"
     )
     constraint = ("> 这批条目不进结论计数、不进「现在就要动手」、不参与 --fail-on 与退出码；"
+                  "其 severity 由来源工具给出，同样不参与 --min-severity 过滤；"
                   "「本工具无对应规则」不是漏报，是我们没有这条判据")
     if hidden:
         constraint += f"；另有 {hidden} 条被 min-severity 隐藏"
