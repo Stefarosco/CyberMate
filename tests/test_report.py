@@ -10,6 +10,7 @@
 4. **批量与门禁**：单文件失败不中断、全失败 rc=2、部分失败 rc=1、`--fail-on` 生效。
 """
 
+import json
 import sys
 import tempfile
 import os
@@ -670,3 +671,39 @@ class TestThirdPartyDoesNotAffectGates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class TestOutputExtensionInference(unittest.TestCase):
+    """3 BOT：`-o report.html` 曾经静默写出 Markdown（PDF 转出来 48 页源码）。
+
+    扩展名必须决定格式——三种都认；`.html` 与 `.md` 不许互串。
+    """
+
+    def _run(self, out_name):
+        out = Path(self.tmp.name) / out_name
+        rc = rp.main([str(PROJECT_ROOT / "data" / "wire" / "wire_gzip-session.raw"),
+                      "-o", str(out)])
+        self.assertEqual(rc, 0, f"rc 应为 0（实际 {rc}）")
+        return out.read_text(encoding="utf-8")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_html_extension_emits_html(self):
+        text = self._run("r.html")
+        self.assertTrue(text.lstrip().startswith("<!DOCTYPE html>"),
+                        "前置：.html 必须产出真正的 HTML，不是 Markdown 源码")
+        self.assertNotIn("| # | 问题 |", text, "HTML 里不应出现 Markdown 表格源码")
+
+    def test_htm_extension_also_html(self):
+        self.assertTrue(self._run("r.htm").lstrip().startswith("<!DOCTYPE html>"))
+
+    def test_markdown_extension_never_emits_html(self):
+        text = self._run("r.md")
+        self.assertFalse(text.lstrip().startswith("<!"), ".md 不许出 HTML")
+        self.assertIn("## ", text, "前置：.md 里应真有 Markdown 标题")
+
+    def test_json_extension_emits_json(self):
+        text = self._run("r.json")
+        json.loads(text)                      # 解析失败会直接抛
+        self.assertFalse(text.lstrip().startswith("# "))

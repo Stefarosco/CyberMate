@@ -1112,7 +1112,8 @@ h2 { font-size: 1.25rem; margin-top: 2.5rem; border-bottom: 1px solid #8884; pad
 h3 { font-size: 1.05rem; margin-top: 1.75rem; }
 table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .92rem; }
 th, td { border: 1px solid #8886; padding: .35rem .5rem; text-align: left; vertical-align: top; }
-th { background: #8881; }
+th { background: #8881; white-space: nowrap; }   /* 表头别被挤成竖排（"问/题"）*/
+td:first-child { white-space: nowrap; }            /* 序号列 */
 code, mark { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
 code { background: #8882; padding: 0 .2rem; border-radius: 3px; word-break: break-all; }
 mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
@@ -1573,8 +1574,19 @@ def main(argv=None) -> int:
             print("先跑：python -m src.ingest humble <原始文件> --input <抓包目录> -o agree.json",
                   file=sys.stderr)
             return 2
-    # E1（3.0-B.6）：扩展名 .json → JSON；显式 --format 优先，冲突时提示一次
-    inferred = "json" if str(args.output or "").lower().endswith(".json") else None
+    # E1（3.0-B.6）：扩展名 → 格式；显式 --format 优先，冲突时提示一次
+    # 3 BOT：原来只认 .json，`-o report.html` 会**静默写出 Markdown**——
+    # 客户按扩展名打开拿到的是源码文本（实测 PDF 转出来 48 页全是 `#` 和 `|`）。
+    # 扩展名与内容必须一致，三种都认。
+    _out = str(args.output or "").lower()
+    if _out.endswith(".json"):
+        inferred = "json"
+    elif _out.endswith((".html", ".htm")):
+        inferred = "html"
+    elif _out.endswith((".md", ".markdown")):
+        inferred = "markdown"
+    else:
+        inferred = None
     if args.format is None and inferred:
         args.format = inferred
     elif args.format and inferred and args.format != inferred:

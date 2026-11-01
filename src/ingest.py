@@ -1017,6 +1017,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.format is None:
         # 3.0-B.6-E1：扩展名写 .json 却出 Markdown = 骗人（下游必然解析失败，却怪下游）
         low = str(args.output or "").lower()
+        if low.endswith((".html", ".htm")):
+            # 对账只有 md / json 两种渲染；写 .html 不报错会得到"一坨 Markdown 却叫 .html"。
+            # 宁可当场拒绝，也不给一份"扩展名与内容不一致"的交付件（3 BOT：PDF 转出来 48 页源码）。
+            print(f"错误：对账不支持 --format html（本模块只有 markdown / json）。"
+                  f"要 HTML 报告请用：python -m src.report <抓包> -o 报告.html", file=sys.stderr)
+            return 2
         args.format = "json" if low.endswith(".json") else "markdown"
     if args.format == "json" and str(args.output or "") and not str(args.output).lower().endswith(".json"):
         print(f"提示：--format json 与输出文件 {args.output} 的扩展名不一致，以 --format 为准",
