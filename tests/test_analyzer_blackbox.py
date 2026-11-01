@@ -4420,3 +4420,101 @@ class TestHeaderValueSemantics(BlackboxCase):
         """反向锚：真的没写 HttpOnly 时必须照旧报，否则上一条会被"永远不报"糊弄。"""
         _, report = self.analyze_headers("Set-Cookie: sid=abc; Secure; SameSite=Lax")
         self.assert_single(report, "cookie.missing-httponly", "medium")
+
+
+# ===========================================================================
+# 3.1 / 3.0-B.2-E4：SameSite 取值白名单
+#
+# 裁决：`strict` / `lax` / `none`（大小写不敏感）→ 不报；
+# **其它值（含空值、Banana）→ 按"未设置"处理**，报 cookie.missing-samesite，
+# 档位与缺失相同；rationale 必须写明双面事实：
+#   无法识别的值会被浏览器忽略、等同未设置；现代浏览器默认 Lax，旧内核默认 None（可被 CSRF）。
+#
+# 为什么"非法值也要报"：我们对"完全不写"是报的，若"写了非法值"反而不报，
+# 同一处境两种判法 —— 而且非法值的处境更差（作者以为设了）。
+#
+# 若将来决定"缺失也不报"，两条必须同时改 —— 所以这里把两者绑在同一条用例里。
+# ===========================================================================
+SAMESITE_SAFE = ("Strict", "Lax", "None", "strict", "lax", "none", "STRICT", "Lax ")
+SAMESITE_UNSAFE = ("Banana", "", "Invalid", "Strictly")
+
+
+class TestSameSiteWhitelist(BlackboxCase):
+    """裁决 3.1：白名单之外一律按"未设置"处理。"""
+
+    def report_with_cookie(self, cookie):
+        document = make_document(response_headers=[HTML, cookie])
+        return self.analyze(document, https_hint=True)
+
+    def test_whitelisted_values_are_silent(self):
+        for value in SAMESITE_SAFE:
+            with self.subTest(samesite=value):
+                report = self.report_with_cookie(
+                    f"Set-Cookie: sid=abc; SameSite={value}; Secure")
+                self.assert_absent(report, "cookie.missing-samesite")
+                self.assertEqual(report.coverage.get("cookie.missing-samesite"), "clean",
+                                 f"SameSite={value!r} 是合法取值，应记 clean（查过且没问题）")
+
+    def test_unrecognized_values_are_reported_like_missing(self):
+        missing_report = self.report_with_cookie("Set-Cookie: sid=abc; Secure")
+        missing = self.for_rule(missing_report, "cookie.missing-samesite")
+        self.assertEqual(len(missing), 1, "前置：完全缺失时必须报一条")
+        for value in SAMESITE_UNSAFE:
+            with self.subTest(samesite=value):
+                report = self.report_with_cookie(
+                    f"Set-Cookie: sid=abc; SameSite={value}; Secure")
+                found = self.for_rule(report, "cookie.missing-samesite")
+                self.assertEqual(len(found), 1,
+                                 f"SameSite={value!r} 无法识别，必须按未设置处理并报出")
+                self.assertEqual(found[0].severity, missing[0].severity,
+                                 f"非法值的档位必须与缺失相同（{missing[0].severity}），"
+                                 f"实际 {found[0].severity}")
+
+    def test_unrecognized_rationale_states_both_facts(self):
+        """rationale 必须同时说明：浏览器忽略该属性 + 旧内核默认 None 可被 CSRF。"""
+        report = self.report_with_cookie("Set-Cookie: sid=abc; SameSite=Banana; Secure")
+        finding = self.for_rule(report, "cookie.missing-samesite")[0]
+        text = finding.rationale
+        self.assertTrue(any(word in text for word in ("忽略", "无法识别", "等同")),
+                        f"rationale 必须说明该值会被忽略/等同未设置，实际 {text!r}")
+        self.assertTrue(any(word in text for word in ("Lax", "默认")),
+                        f"rationale 必须说明浏览器默认策略，实际 {text!r}")
+        self.assertTrue(any(word in text for word in ("CSRF", "跨站")),
+                        f"rationale 必须说明后果（可被 CSRF / 跨站带 Cookie），实际 {text!r}")
+
+    def test_missing_and_invalid_are_judged_consistently(self):
+        """反向守卫：这两条必须同进退 —— 一条报另一条不报是不可接受的。"""
+        missing_hits = len(self.for_rule(
+            self.report_with_cookie("Set-Cookie: sid=abc; Secure"), "cookie.missing-samesite"))
+        invalid_hits = len(self.for_rule(
+            self.report_with_cookie("Set-Cookie: sid=abc; SameSite=Banana; Secure"),
+            "cookie.missing-samesite"))
+        self.assertEqual(missing_hits, invalid_hits,
+                         f"缺失报 {missing_hits} 条、非法值报 {invalid_hits} 条 —— "
+                         f"同一处境两种判法；要改必须两条一起改")
+
+
+class TestWireCorpusXpdpNoneAndSamesite(RealCorpusCase):
+    """定点：`X-Permitted: none` 必须不报；SameSite 非法值/空值必须报。
+
+    前者的意义是**"等于关闭"也算合法值**（不报但要记 clean）；
+    后者的意义是 `95dce27` 之后这两份语料从"静默"变成"有 finding"——
+    **改判据时必须同步扫"依赖它的既有样本"**，否则一条用例会从"验正确"退化成"验不适用"。
+    """
+
+    def test_xpdp_none_is_clean(self):
+        self.assert_clean("wire_xpdp-none.raw",
+                          "header.cross-domain-policies-not-none",
+                          "X-Permitted-Cross-Domain-Policies: none")
+
+    def test_samesite_invalid_value_is_reported(self):
+        finding = self.assert_branch("wire_cookie-samesite-invalid.raw",
+                                     "cookie.missing-samesite", "low", "SameSite=Banana")
+        self.assertIn("Banana", finding.rationale,
+                      f"rationale 必须点名那个无法识别的取值，实际 {finding.rationale[:120]!r}")
+
+    def test_samesite_empty_value_is_reported(self):
+        finding = self.assert_branch("wire_cookie-samesite-empty.raw",
+                                     "cookie.missing-samesite", "low", "SameSite=")
+        self.assertTrue(any(word in finding.rationale for word in ("空", "未设置", "忽略")),
+                        f"空值必须按「未设置」解释，实际 {finding.rationale[:120]!r}")
