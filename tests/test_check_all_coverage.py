@@ -187,13 +187,16 @@ class TestGateSelfRegistration(unittest.TestCase):
 
         评审方拿到一段输出就能确认它验的是哪棵树；否则"我看的是旧锚"这种事会反复发生。
         """
-        match = re.search(r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动)$",
-                          self.output, re.M)
+        match = re.search(
+            r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动) ｜ 门禁目录 (.+)$",
+            self.output, re.M)
         self.assertIsNotNone(match, f"输出里没有状态指纹：{self.output.splitlines()[:3]}")
         # 只验形状不够：写死一个 sha 也会绿。必须等于真实的 HEAD。
         real = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT),
                               capture_output=True, text=True).stdout.strip()
         self.assertEqual(match.group(1), real, "指纹里的 HEAD 与真实 HEAD 不一致（写死或没取到）")
+        self.assertIn("门禁目录", match.group(0), "指纹必须带本次扫描的门禁目录")
+        self.assertIn("默认", match.group(3), "正常运行时门禁目录应为默认的 tools/")
 
     def test_failure_has_a_second_independent_source(self):
         """判决不许只依赖 RESULTS：`record()` 记失败时必须同时进 PRINTED_FAILURES。

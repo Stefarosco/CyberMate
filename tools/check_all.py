@@ -135,7 +135,15 @@ def main():
                                capture_output=True, text=True).stdout.strip()
     except OSError:
         head, dirty = "unknown", ""
-    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}")
+    default_dir = (ROOT / "tools").resolve()
+    try:
+        is_default = TOOLS.resolve() == default_dir
+    except OSError:
+        is_default = False
+    gate_dir = f"tools（默认）" if is_default else f"{TOOLS}（已重定向）"
+    # 门禁目录是可注入输入（CYBERMATE_TOOLS_DIR）：可注入的东西不进指纹，等于指纹只覆盖一半。
+    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}"
+          f" ｜ 门禁目录 {gate_dir}")
     if dirty:
         # 真发生过：评审方把 record(...) 改成恒 True 的变异后没复原，门禁照样全绿。
         print("[WARN] 工作树有未提交改动：本次结果只代表这棵树，不代表任何已提交状态")
