@@ -1,0 +1,14 @@
+GET /hsts-no-subdomains HTTP/1.1
+Host: 127.0.0.1:18443
+User-Agent: CyberMate-wire-capture/1.0
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Server: BaseHTTP Python/3.15.2
+Date: Sun, 01 Nov 2026 08:10:58 GMT
+Content-Type: text/html
+Strict-Transport-Security: max-age=31536000
+Content-Length: 28
+
+<html><body>ok</body></html>

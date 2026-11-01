@@ -1,0 +1,11 @@
+GET /status-204 HTTP/1.1
+Host: 127.0.0.1:18080
+User-Agent: CyberMate-wire-capture/1.0
+Accept: */*
+Connection: close
+
+HTTP/1.1 204 No Content
+Server: BaseHTTP Python/3.15.2
+Date: Sun, 01 Nov 2026 08:10:10 GMT
+Content-Type: text/html
+
