@@ -644,27 +644,32 @@ def render_markdown(results, *, meta) -> str:
                 f" | {markdown_cell(entry['impact'])} | {entry['count']} |"
             )
     lines.append("")
-    # 动手表只列前 N 条规则：把截断量算出来并明示（不许硬编码）
-    shown_counts = sum(entry.get("count", 0) for entry in visible_top)
+    # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
+    # （表里的 count 是该规则全部命中数，可能含 optional 的那部分；
+    #   这里的 shown/rest 只在 must/should 的逐条 finding 上算，才与结论句的 13+83 对得上）
     actionable = [finding for finding in gathered_all
                   if ac.effective_action(finding) is not None
                   and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
                   and not ac.is_optional_hardening(finding)]
-    actionable_total = len(actionable)
-    remainder = actionable_total - shown_counts
-    if remainder > 0:
-        shown_ids = {entry["rule_id"] for entry in visible_top}
-        rest = {}
-        for finding in actionable:
-            if finding.rule_id in shown_ids:
-                continue
-            rest[finding.rule_id] = rest.get(finding.rule_id, 0) + 1
+    actionable_rules = {finding.rule_id for finding in actionable}
+    shown_ids = {entry["rule_id"] for entry in visible_top}
+    shown_actionable = sum(1 for finding in actionable if finding.rule_id in shown_ids)
+    rest_counts = {}
+    for finding in actionable:
+        if finding.rule_id in shown_ids:
+            continue
+        rest_counts[finding.rule_id] = rest_counts.get(finding.rule_id, 0) + 1
+    rest_total = sum(rest_counts.values())
+    assert shown_actionable + rest_total == len(actionable), "截断说明的两个数必须覆盖全部动手档"
+    if len(visible_top) < len(actionable_rules):
         rest_txt = "、".join(f"{markdown_code(rule)}（{count}）"
-                            for rule, count in sorted(rest.items(),
+                            for rule, count in sorted(rest_counts.items(),
                                                       key=lambda item: -item[1]))
         lines.append(
-            f"> 本表按命中数列出前 {len(visible_top)} 条规则（共 {shown_counts} 条）；"
-            f"其余 {remainder} 条分属以下规则，逐条见 `--json`：{rest_txt}")
+            f"> 本表按命中数列出前 {len(visible_top)} 条规则（按动手档计 {shown_actionable} 条，"
+            f"表内「命中」列含该规则的非动手档命中，故可能更大）；"
+            f"其余 {rest_total} 条分属第 {len(visible_top) + 1} 名之后的规则，"
+            f"逐条见 `--json`：{rest_txt}")
         lines.append("")
 
     by_verdict = {"ignore": [], "optional": []}
