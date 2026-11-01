@@ -282,11 +282,15 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     scope_name, scoped = pick_reconciled_input(info, ours)
     payload["reconciled_input"] = scope_name or "（未定位到 humble 分析的那份输入，按全部输入对账）"
     sections = reconcile(mapped, scoped, ours)
+    # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
     payload["sections"] = {
-        "both": sections["both"],
-        "third_party_only": sections["third_party_only"],
-        "ours_only": sections["ours_only"],
+        "both": {"unit": "humble-entry", "items": sections["both"]},
+        "third_party_only": {"unit": "humble-entry", "items": sections["third_party_only"]},
+        "ours_only": {"unit": "our-finding", "items": sections["ours_only"]},
     }
+    matched_rule_ids = {entry["rule_id"] for entry in sections["both"]}
+    ours_matched = sum(1 for finding in ours
+                       if finding["rule_id"] in matched_rule_ids)
     summary.update({
         "both": len(sections["both"]),
         "third_party_only": len(sections["third_party_only"]),
@@ -297,6 +301,13 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         "inputs_ok": input_summary["ok"],
         "inputs_failed": input_summary["failed"],
         "ours_findings": input_summary["findings"],
+        "ours_matched_by_rule": ours_matched,
+        "units": {
+            "both": "humble-entry",
+            "third_party_only": "humble-entry",
+            "ours_only": "our-finding",
+            "note": "三节单位不同（来源条目 vs 我们的 finding），不可相加、不可互相除",
+        },
     })
     payload["summary"] = summary
     return payload
@@ -320,17 +331,26 @@ def build_markdown(payload: dict) -> str:
             f"- 我们的输入：{summary['inputs']} 份（ok {summary['inputs_ok']} / failed {summary['inputs_failed']}）",
             f"- 我们的信号：{summary['ours_findings']} 条",
             "",
-            f"## 双方一致（{summary['both']} 条）",
+            f"## 双方一致（{summary['both']} 条 humble 条目）",
             "",
         ]
-        for entry in payload["sections"]["both"]:
+        for entry in payload["sections"]["both"]["items"]:
             lines.append(f"- `{entry['rule_id']}`（{entry['severity']}）：{entry['evidence']}")
-        lines += ["", f"## 仅第三方（{summary['third_party_only']} 条）", ""]
-        for entry in payload["sections"]["third_party_only"]:
+        lines += ["", f"## 仅第三方（{summary['third_party_only']} 条 humble 条目）", ""]
+        for entry in payload["sections"]["third_party_only"]["items"]:
             lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
-        lines += ["", f"## 仅我们自己（{summary['ours_only']} 条）", ""]
+        lines += [
+            "",
+            f"## 仅我们自己（{summary['ours_only']} 条我们的 finding）",
+            "",
+            f"> 单位说明：三节单位不同——「双方一致 / 仅第三方」按 humble 条目计，"
+            f"「仅我们自己」按我们的 finding 计（{summary['ours_findings']} 条中有 "
+            f"{summary.get('ours_matched_by_rule', 0)} 条落在 humble 也报过的 rule_id 上，"
+            f"余下 {summary['ours_only']} 条才是我们独有的）。**不可相加、不可互相除。**",
+            "",
+        ]
         rule_counts: dict[str, int] = {}
-        for finding in payload["sections"]["ours_only"]:
+        for finding in payload["sections"]["ours_only"]["items"]:
             rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
         for rule_id in sorted(rule_counts):
             lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")

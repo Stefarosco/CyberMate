@@ -135,6 +135,10 @@ class TestIngestPayload(unittest.TestCase):
                     "ours_only", "verified", "unverified"):
             self.assertIn(key, payload["summary"])
         summary = payload["summary"]
+        self.assertIn("units", summary)
+        self.assertIn("ours_matched_by_rule", summary)
+        self.assertEqual(summary["ours_only"] + summary["ours_matched_by_rule"],
+                         summary["ours_findings"])
         self.assertEqual(summary["mapped"] + summary["unmapped"], summary["entries"])
         self.assertEqual(summary["both"] + summary["third_party_only"],
                          summary["verified"] + summary["unverified"])
@@ -143,6 +147,9 @@ class TestIngestPayload(unittest.TestCase):
         payload = ig.ingest(str(SAMPLE), ["data/real/"])
         self.assertEqual(set(payload["sections"]),
                          {"both", "third_party_only", "ours_only"})
+        self.assertEqual(payload["sections"]["both"]["unit"], "humble-entry")
+        self.assertEqual(payload["sections"]["ours_only"]["unit"], "our-finding")
+        self.assertIsInstance(payload["sections"]["both"]["items"], list)
 
     def test_markdown_has_three_headings(self):
         text = ig.build_markdown(ig.ingest(str(SAMPLE), ["data/real/"]))

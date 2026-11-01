@@ -5,3 +5,4 @@ data/reports/
 /_*.py
 /tmp/
 /scratch_out/
+agree.json
