@@ -33,8 +33,18 @@ def headline_of(text):
 
 
 def pdf_pages(path):
+    """数 PDF 页数：`/Type /Page` 出现次数减去 `/Type /Pages`。
+
+    **这只在"未压缩明文对象"的 PDF 上成立**（Chrome --print-to-pdf 就是这种）；
+    若生成器改用对象流（/ObjStm）或写成 `/Type/Page` 无空格，计数会变 0——
+    那时必须让它**响亮失败**，不能为了变绿改成 `>= 0`（那就成了永真判据）。
+    """
     data = path.read_bytes()
-    return data.count(b"/Type /Page") - data.count(b"/Type /Pages")
+    pages = data.count(b"/Type /Page") - data.count(b"/Type /Pages")
+    assert pages > 0, (
+        f"{path.name}: 按明文对象数出 0 页——PDF 可能已被压缩/换格式；"
+        "此时应修正计数方式，而不是放宽判据")
+    return pages
 
 
 class TestSiteMatchesItsSample(unittest.TestCase):
