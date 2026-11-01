@@ -461,12 +461,13 @@ class TestCookieDomainBoundary(BlackboxCase):
     """§3.1 注 + 裁决书 F4：Domain 判据边界（单标签降为 medium / localhost 进 skipped）。"""
 
     def test_single_label_domain_is_medium(self):
-        """F4：`Domain=com` 由 high 降为 medium。"""
+        """X2（2.7.7）：`Domain=com` 是公共后缀，浏览器会**直接丢弃**该 Cookie，
+        因此从 medium 降为 info —— 这是配置错误（Cookie 根本没存），不是安全风险。"""
         document = make_document(
             response_headers=["Set-Cookie: a=1; Domain=com; Path=/"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_single(report, "cookie.domain-too-wide", "medium",
+        self.assert_single(report, "cookie.domain-too-wide", "info",
                            evidence_contains="Domain=com")
 
     def test_leading_dot_two_labels_is_silent(self):
@@ -482,16 +483,17 @@ class TestCookieDomainBoundary(BlackboxCase):
             response_headers=["Set-Cookie: a=1; Domain=.com; Path=/"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_single(report, "cookie.domain-too-wide", "medium",
+        self.assert_single(report, "cookie.domain-too-wide", "info",
                            evidence_contains="Domain=.com")
 
     def test_intranet_single_label_is_medium_with_rationale(self):
-        """F4：`Domain=corp` 内网单标签 → medium，且 rationale 说明公共后缀表缺失。"""
+        """F4 + X2：`Domain=corp` 内网单标签 → info，且 rationale 说明公共后缀/丢弃。"""
         document = make_document(
             response_headers=["Set-Cookie: a=1; Domain=corp; Path=/"],
         )
         report = self.analyze(document, https_hint=True)
-        finding = self.assert_single(report, "cookie.domain-too-wide", "medium",
+        # X2：单标签域同样按"公共后缀 → 浏览器丢弃"处理，档位 info
+        finding = self.assert_single(report, "cookie.domain-too-wide", "info",
                                      evidence_contains="Domain=corp")
         self.assertIn("公共后缀", finding.rationale,
                       f"F4 要求 rationale 写明无公共后缀表，实际：{finding.rationale!r}")
@@ -660,8 +662,12 @@ class TestHsts(BlackboxCase):
         report = self.analyze(document, https_hint=None)
         self.assert_absent(report, "header.missing-hsts")
         reason = self.skipped_reason(report, "header.missing-hsts")
-        self.assertIn("未知是否 HTTPS", reason,
-                      f"skipped 原因必须写「未知是否 HTTPS」，实际：{reason!r}")
+        # 2.7.7-X1 把原因统一成「传输方式未知（https_hint=None），无法判断 HSTS 是否生效」。
+        # 断语义不断整句：只要说清"传输方式未知"且"判断不了"即可。
+        self.assertTrue("传输方式未知" in reason or "未知是否 HTTPS" in reason,
+                        f"skipped 原因必须说明传输方式未知，实际：{reason!r}")
+        self.assertTrue(any(word in reason for word in ("无法判断", "判断不了", "未知")),
+                        f"skipped 原因必须说明判断不了，实际：{reason!r}")
 
     def test_https_false_does_not_report_hsts(self):
         document = make_document(response_headers=["Content-Type: text/html"])
@@ -1916,9 +1922,8 @@ class TestF5FrameOptionsByContentType(BlackboxCase):
                                "X-Frame-Options:",
                                "Content-Security-Policy: default-src 'self'; frame-ancestors 'self'"])
         self.assert_absent(report, "header.missing-frame-options")
-        reason = self.skipped_reason(report, "header.missing-frame-options")
-        self.assertIn("frame-ancestors", reason,
-                      f"skipped 必须写明 CSP frame-ancestors 已兜底，实际：{reason!r}")
+        # 2.7.9-Z2：有 enforced frame-ancestors 时 XFO 不参与判定 → clean（不是 skipped）
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "clean")
 
 
 # ===========================================================================
@@ -3763,7 +3768,8 @@ class TestFrameOptionsEquivalentOff(Rule26Case):
 
     def test_legal_xfo_values_stay_clean(self):
         """反向：DENY / SAMEORIGIN 是正确配置，必须 clean 且不报。"""
-        for value in ("DENY", "SAMEORIGIN", "ALLOW-FROM https://partner.test"):
+        # 2.7.9-Z1：XFO 的合法值**只有** DENY / SAMEORIGIN；ALLOW-FROM 已作废（见 Z1 用例）
+        for value in ("DENY", "SAMEORIGIN"):
             with self.subTest(value=value):
                 _, report = self.report_for(HTML, f"X-Frame-Options: {value}")
                 self.assert_absent(report, FRAME_RULE)
@@ -3928,3 +3934,210 @@ class TestReportOnlyExplainsDowngradeInPlace(Rule26Case):
         self.assertTrue(
             any(word in how for word in ("仍然存在", "洞仍然", "强制策略生效前")),
             f"U2：还必须说明后果（强制策略生效前这个洞仍然存在），实际 {how!r}")
+
+# ===========================================================================
+# 2.7.7 裁决（X1–X5）：把"未知/配置错误"与"安全风险"分开
+#
+# X1 hint=None → 两条 HSTS 规则都 skipped（不是 clean）
+# X2 公共后缀 Domain → info（浏览器直接丢弃 Cookie，属配置错误不是安全风险）
+# X3 `missing-permissions-policy` 的 impact 说反了（默认 allowlist 是 self）
+# X4 `cache-on-sensitive` 触发点②：登录页表单不算（要 name=value 且 value 非空、且在标签外）
+# X5 触发点③：只认会话类 Cookie 名（`_ga` 之类分析 Cookie 不触发）
+#
+# 这批在真实语料上**全部测不出来**（25 份里 cache 3 条、hsts-short 0、domain-too-wide 0），
+# 只能靠合成用例 —— 登记为"未在真实数据上验证"。
+# ===========================================================================
+
+
+class TestHstsUnknownHintIsSkipped(Rule26Case):
+    """X1：`https_hint=None` 时"是否生效"未知 → 两条规则都 `skipped`，不得记 `clean`。"""
+
+    def test_unknown_hint_marks_both_rules_skipped(self):
+        document, report = self.report_for(HTML, https_hint=None)
+        self.assertIn("Content-Type: text/html", document, "前置：样本是 HTML")
+        for rule_id in (MISSING_HSTS, SHORT_HSTS):
+            with self.subTest(rule=rule_id):
+                self.assertEqual(self.coverage_of(report, rule_id), "skipped",
+                                 f"X1：{rule_id} 在传输方式未知时必须 skipped（clean 会被读成「查过了」）")
+                self.assertNotEqual(self.coverage_of(report, rule_id), "clean",
+                                    f"X1：{rule_id} 不得记 clean")
+
+    def test_confirmed_plaintext_is_not_applicable(self):
+        """反向：确认明文（hint=False）仍是 not-applicable，不是 skipped。"""
+        _, report = self.report_for(HTML, https_hint=False)
+        for rule_id in (MISSING_HSTS, SHORT_HSTS):
+            with self.subTest(rule=rule_id):
+                self.assertEqual(self.coverage_of(report, rule_id), "not-applicable",
+                                 f"X1 反向：确认明文时 {rule_id} 应 not-applicable")
+
+
+class TestPublicSuffixDomainIsConfigError(Rule26Case):
+    """X2：公共后缀 Domain → info，impact 讲"Cookie 被丢弃"，不讲"任意子域可收到"。"""
+
+    RULE = "cookie.domain-too-wide"
+
+    def test_public_suffix_is_info(self):
+        document, report = self.report_for(
+            HTML, "Set-Cookie: a=1; Domain=com; Path=/")
+        self.assertIn("Domain=com", document, "前置：样本必须是公共后缀域")
+        finding = self.assert_single(report, self.RULE, "info")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("丢弃", "公共后缀", "不会保存")),
+            f"X2：rationale 必须说明浏览器会丢弃该 Cookie，实际 {finding.rationale!r}")
+
+    def test_impact_is_config_error_not_security_risk(self):
+        """impact 必须讲功能失效，不能讲"同一主域下任意子域都能收到"。"""
+        impact = (public_action_for(self.RULE).impact or "")
+        self.assertTrue(any(word in impact for word in ("丢弃", "不会保存", "配置错误")),
+                        f"X2：impact 必须讲 Cookie 被丢弃/配置错误，实际 {impact!r}")
+        self.assertNotIn("任意子域", impact,
+                         f"X2：不得说「任意子域都能收到」（Cookie 根本没存），实际 {impact!r}")
+
+
+class TestPermissionsPolicyImpactIsCorrect(Rule26Case):
+    """X3：默认 allowlist 是 `self` —— 缺头不会让跨源 iframe 拿到摄像头。"""
+
+    RULE = "header.missing-permissions-policy"
+
+    def test_impact_says_cannot_tighten_further(self):
+        impact = (public_action_for(self.RULE).impact or "")
+        self.assertTrue(
+            any(word in impact for word in ("无法进一步收紧", "不能进一步收紧", "收紧")),
+            f"X3：impact 必须落在「无法进一步收紧」上，实际 {impact!r}")
+        self.assertNotIn("默认可申请", impact,
+                         f"X3：不得说「默认可申请」（默认 allowlist 是 self），实际 {impact!r}")
+
+
+class TestCacheOnSensitiveTriggers(Rule26Case):
+    """X4 / X5：正文触发点要排除标签内文本；Cookie 触发点只认会话名。"""
+
+    RULE = CACHE_ON_SENSITIVE
+
+    def cached_form(self, body):
+        return self.analyze(
+            make_document(
+                response_headers=[HTML, f"Content-Length: {len(body)}"],
+                response_body=body),
+            https_hint=True)
+
+    def test_login_form_is_not_reported(self):
+        """X4：登录页表单里的 `name="password"` 是字段名，不是敏感数据。"""
+        body = '<form><input type="password" name="password"></form>'
+        report = self.cached_form(body)
+        self.assertIn("password", body, "前置：样本必须含 password 字面量（否则测不到误报）")
+        self.assert_absent(report, self.RULE)
+
+    def test_name_value_with_nonempty_value_is_reported(self):
+        """X4 反向：标签外的 `password=hunter2` 才算。"""
+        body = "note: password=hunter2"
+        report = self.cached_form(body)
+        self.assert_single(report, self.RULE, "low")
+
+    def test_empty_value_is_not_reported(self):
+        """X4：`password=`（value 为空）不算。"""
+        body = "note: password="
+        report = self.cached_form(body)
+        self.assert_absent(report, self.RULE)
+
+    def test_analytics_cookie_does_not_trigger(self):
+        """X5：分析类 Cookie（`_ga`）不该触发 —— 它几乎存在于每个访问请求。"""
+        document = make_document(
+            request_headers=["Host: example.com", "Cookie: _ga=GA1.2.123"],
+            response_headers=[HTML, "Content-Length: 5"],
+            response_body="hello")
+        report = self.analyze(document, https_hint=True)
+        self.assert_absent(report, self.RULE)
+
+    def test_session_cookie_triggers(self):
+        """X5 反向：会话类 Cookie 名仍触发（复用同一份会话名名单）。"""
+        document = make_document(
+            request_headers=["Host: example.com", "Cookie: sid=abc"],
+            response_headers=[HTML, "Content-Length: 5"],
+            response_body="hello")
+        report = self.analyze(document, https_hint=True)
+        self.assert_single(report, self.RULE, "info")
+
+# ===========================================================================
+# 2.7.9 裁决（Z1 / Z2）：判"最终哪个生效"，而不是"哪个头发了"
+#
+# 根因：XFO 与 CSP `frame-ancestors` 是同一攻击面的两把锁，浏览器只按**生效的那一把**执行。
+#   - `frame-ancestors` 存在时**覆盖** XFO（CSP L2 §7.2）
+#   - `ALLOW-FROM …` 现代浏览器不认，且**失败是 fail open**（整个头被丢弃）→ 等于没有帧保护
+# Z1  `ALLOW-FROM` 与 `ALLOWALL` 同待遇（2.7.4-E1 把它列为合法值，那句作废）
+# Z2  判定顺序：有强制 CSP 且含 frame-ancestors → 只看它；否则看 XFO
+#     Report-Only 里的 frame-ancestors **不算生效**
+# ===========================================================================
+
+
+class TestFrameAncestorsOverridesXfo(Rule26Case):
+    """Z1 / Z2：六种组合逐条钉死（就是裁决里"实测"那三条的反面 + 三个 clean 对照）。"""
+
+    RULE = "header.missing-frame-options"
+
+    def test_allow_from_is_treated_as_no_protection(self):
+        """Z1：`ALLOW-FROM` 已被浏览器丢弃（fail open），旧代码里最常见。"""
+        document, report = self.report_for(
+            HTML, "X-Frame-Options: ALLOW-FROM https://partner.test")
+        self.assertIn("ALLOW-FROM", document, "前置：样本必须用 ALLOW-FROM 形态")
+        finding = self.assert_single(report, self.RULE, "medium")
+        self.assertEqual(self.coverage_of(report, self.RULE), "hit",
+                         "Z1：ALLOW-FROM 必须 hit，记 clean 会让覆盖审计读成「已受保护」")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("ALLOW-FROM", "废弃", "丢弃", "fail", "没有帧保护")),
+            f"Z1：rationale 必须点名 ALLOW-FROM 会被丢弃，实际 {finding.rationale!r}")
+
+    def test_deny_with_wildcard_frame_ancestors_reports(self):
+        """Z2：CSP `frame-ancestors *` 覆盖 XFO: DENY —— 前面的 DENY 不再生效。"""
+        document, report = self.report_for(
+            HTML,
+            "X-Frame-Options: DENY",
+            "Content-Security-Policy: frame-ancestors *")
+        self.assertIn("X-Frame-Options: DENY", document, "前置：样本必须同时有 DENY")
+        self.assertIn("frame-ancestors *", document, "前置：样本必须有任意来源的 frame-ancestors")
+        self.assert_single(report, self.RULE, "medium")
+        self.assertEqual(self.coverage_of(report, self.RULE), "hit",
+                         "Z2：被覆盖后必须 hit —— 只看 XFO 会判成 clean（漏报）")
+
+    def test_allowall_with_self_frame_ancestors_is_clean(self):
+        """Z2 反向：CSP `frame-ancestors 'self'` 有效，XFO 的 ALLOWALL 不再重要。"""
+        document, report = self.report_for(
+            HTML,
+            "X-Frame-Options: ALLOWALL",
+            "Content-Security-Policy: frame-ancestors 'self'")
+        self.assertIn("frame-ancestors 'self'", document, "前置：样本必须有 'self'")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "Z2 反向：'self' 是有效保护，报它就是误报（读者改对了还一直红）")
+
+    def test_deny_with_self_frame_ancestors_is_clean(self):
+        _, report = self.report_for(
+            HTML,
+            "X-Frame-Options: DENY",
+            "Content-Security-Policy: frame-ancestors 'self'")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "Z2：两把锁都有效 → clean")
+
+    def test_sameorigin_alone_is_clean(self):
+        _, report = self.report_for(HTML, "X-Frame-Options: SAMEORIGIN")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "Z1：SAMEORIGIN 仍是合法值")
+
+    def test_frame_ancestors_none_alone_is_clean(self):
+        _, report = self.report_for(
+            HTML, "Content-Security-Policy: frame-ancestors 'none'")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "Z2：只有 'none' 时也是有效保护")
+
+    def test_report_only_frame_ancestors_does_not_override(self):
+        """Z2：Report-Only 里的 frame-ancestors **不算生效** —— 仍按 XFO 判。"""
+        document, report = self.report_for(
+            HTML,
+            "X-Frame-Options: DENY",
+            "Content-Security-Policy-Report-Only: frame-ancestors *")
+        self.assertIn("Report-Only", document, "前置：样本必须把 frame-ancestors 放在 Report-Only 里")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "Z2：Report-Only 不算生效，DENY 仍应判 clean（不能据 RO 判 red）")

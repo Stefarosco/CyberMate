@@ -954,14 +954,21 @@ class TestResponseHeaderRules(unittest.TestCase):
                    ("Content-Security-Policy", "default-src 'self'; frame-ancestors 'self'")]
         self.assertNotIn("header.missing-frame-options", self.ids_with(headers))
 
-    def test_empty_frame_options_with_csp_goes_to_skipped(self):
+    def test_empty_frame_options_with_csp_is_clean(self):
+        """2.7.9-Z2：有强制生效的 frame-ancestors → 只看它，XFO 一律忽略。
+
+        改判说明：以前这里记 skipped（"空 XFO 但 CSP 兜底"）。Z2 之后
+        XFO 在 enforced frame-ancestors 面前**根本不参与判定**，
+        "跳过"这个词也就不成立——它是 clean（检查过、有保护）。
+        """
         headers = [("Content-Type", "text/html"),
                    ("X-Frame-Options", ""),
                    ("Content-Security-Policy", "frame-ancestors 'none'")]
         report = self.report_with(headers)
         self.assertNotIn("header.missing-frame-options", ids_of(report))
-        self.assertIn("空 XFO，但 CSP frame-ancestors 已提供保护",
-                      skipped_reasons(report, "header.missing-frame-options"))
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "clean")
+        self.assertNotIn("header.missing-frame-options",
+                         [s.get("rule_id") for s in getattr(report, "skipped", [])])
 
     def test_empty_frame_options_without_csp_fires(self):
         headers = [("Content-Type", "text/html"), ("X-Frame-Options", "")]
