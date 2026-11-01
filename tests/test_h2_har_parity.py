@@ -55,11 +55,21 @@ class TestRawAndHttp2HarAgree(unittest.TestCase):
             self.assertIn("h2", loaded.canonical_text.lower(),
                           "版本串必须被归一进规范化文本（否则上面的相等可能是两条都空）")
 
-    def test_har_version_alias_noted(self):
-        """归一必须留痕：读者要知道工具对版本串做了什么。"""
-        _, loaded = verdicts_of(H2 / PAIRS[0][1])
-        joined = " ".join(loaded.notes)
-        self.assertIn("h2", joined.lower(), f"notes 里应写明版本串归一：{loaded.notes}")
+    def test_har_version_alias_reaches_the_reader(self):
+        """归一必须留痕，**而且读者要看得到**。
+
+        3BOT：这条原来的断言只查到 `loaded.notes`（loader 层），而 docstring 写的是
+        "读者要知道"——**断言比它的承诺短了一层**。而当时那条 note 根本不进报告。
+        所以这里把断言推到最后一层：渲染出来的 Markdown 里必须能找到它。
+        """
+        import report as rp
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "r.md"
+            self.assertEqual(rp.main([str(H2 / PAIRS[0][1]), "--no-timestamp",
+                                      "-o", str(out)]), 0)
+            text = out.read_text(encoding="utf-8")
+        self.assertIn("输入注记", text, "报告里必须有输入注记这一行")
+        self.assertRegex(text, r"归一为 HTTP/2\.0", "读者必须能看到版本串被归一过")
 
 
 if __name__ == "__main__":                      # pragma: no cover
