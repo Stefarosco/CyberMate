@@ -261,7 +261,11 @@ ACTIONS = {
              "并说明：OAuth / 支付回调这类 openers 场景（页面被第三方开窗/弹窗被调用）需要与对端确认用 "
              "postMessage 传值；同一站点下的多个子域（如 a.example.com / b.example.com）"
              "要逐个单独评估，不能一把改成 same-origin。不要退回到 unsafe-none："
-             "它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护（与不设这个头等价）"),
+             "它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护（与不设这个头等价）。"
+             "边界情况：如果你的页面确实被别人跨域开窗、且依赖 window.opener 回传结果，"
+             "这一项在当前架构下没有既安全又可用的取值（same-origin 与 same-origin-allow-popups "
+             "都会切断回传）——此时正确的做法是拆分独立子域或改用 postMessage 传值，"
+             "而不是退回 unsafe-none"),
         verify="curl -sI https://<域名>/ | grep -i '^cross-origin-opener-policy'",
         impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
     ),

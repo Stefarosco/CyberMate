@@ -44,13 +44,19 @@ HUMBLE_HEADER_MAP = {
 
 # §四 明确不映射（保留条目，标「来源建议，本工具未覆盖」）
 UNMAPPED_NOTE = {
-    "clear-site-data": "本工具不判定该头（humble 判缺失，我们没有对应规则）",
+    "clear-site-data": (
+        "本工具不判定该头：Clear-Site-Data 是代理信号且不唯一（浏览器支持度与作用范围都受限），"
+        "而误加会清掉用户整站数据，代价远大于漏报"
+    ),
     "integrity-policy": "本工具不判定该头（实验性标准，未建规则）",
     "nel": "本工具不判定该头（Network Error Logging 不在规则集内）",
     "x-permitted-cross-domain-policies": (
         "语义不同：humble 判「缺失」，我们判「值不是 none」，硬映射会产生假一致"
     ),
-    "cache-control": "本工具不判定该头（缓存策略不在规则集内）",
+    "cache-control": (
+        "本工具的敏感数据缓存判定已覆盖**未压缩**响应（cookie.cache-on-sensitive）；"
+        "gzip 正文不解压，此时该规则是 not-applicable——属已知边界，不是漏检"
+    ),
 }
 
 MISSING_SECTION = "Missing HTTP Security Headers"
