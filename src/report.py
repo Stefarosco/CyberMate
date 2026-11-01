@@ -737,13 +737,18 @@ def render_markdown(results, *, meta) -> str:
         entry = dict(meta_by_rule.get(rule_id) or {})
         if not entry:
             # 该规则不在 blocks["top"]（被截断或只有 should-fix 的个别命中）→ 直接取 Action 字段
-            action = ac.ACTION_BY_RULE.get(rule_id) if hasattr(ac, "ACTION_BY_RULE") else None
+            # 4 BOT：`ac.ACTION_BY_RULE` 这个属性不存在，`hasattr` 让整个分支
+            # 静默降级成空壳行（who 落兜底"开发"、how/verify/impact 全空串）。
+            # 兜底默认值越多，静默退化越深 —— 这里必须取真的 Action。
+            action = ac.ACTIONS.get(rule_id)
+            if action is None:
+                raise AssertionError(f"规则 {rule_id} 没有 Action 元数据（动手表不许出现空壳行）")
             entry = {
                 "rule_id": rule_id,
-                "who": getattr(action, "who", "开发"),
-                "how": getattr(action, "how", ""),
-                "verify": getattr(action, "verify", ""),
-                "impact": getattr(action, "impact", ""),
+                "who": action.who,
+                "how": action.how,
+                "verify": action.verify,
+                "impact": action.impact,
             }
         entry["rule_id"] = rule_id
         entry["count"] = count
@@ -766,6 +771,14 @@ def render_markdown(results, *, meta) -> str:
             entry["other_note"] = (f"（另有 {sum(extra.values())} 条"
                                    f"{' / '.join(_label[v] for v in sorted(extra))}，见{where}）")
         visible_top.append(entry)
+    # 4 BOT：动手表不许出现空壳行（who 落兜底、how/verify/impact 全空）——
+    # 那会让"照做"这件事从"具体指引"退化成"一句话"。当场炸，不静默降级。
+    for _entry in visible_top:
+        missing = [k for k in ("how", "verify", "impact") if not str(_entry.get(k) or "").strip()]
+        assert not missing, (f"动手表 {_entry['rule_id']} 缺 {missing}："
+                             "空壳行会让读者无从下手")
+        assert _entry.get("who") in ac.WHO_ORDER, (
+            f"动手表 {_entry['rule_id']} 的 who={_entry.get('who')!r} 不在责任方清单里")
     lines.append(f"## 现在就要动手（{len(actionable)} 条）")
     lines.append("")
     lines.append("> 同一规则可能同时出现在两节：档位按条判定（CSRF / 分析类 cookie 等例外），"

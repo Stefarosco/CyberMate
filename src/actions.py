@@ -396,8 +396,18 @@ def sort_key(rule_id: str):
     return (-VERDICT_WEIGHT[action.verdict], who_rank, rule_id)
 
 
-def actionable(rule_id: str) -> bool:
-    """是否属于 M1「现在就要动手」——must-fix 与 should-fix。"""
+def actionable(rule_id: str, finding=None) -> bool:
+    """是否属于 M1「现在就要动手」——must-fix 与 should-fix。
+
+    4 BOT：原来只读静态表 `ACTIONS[rule_id].verdict`，于是 `missing-corp` 在
+    COEP 生效时（逐条已升 should-fix）被 `top_actions` 排除，而「动手」表按逐条口径
+    收进来了——**同一份报告里 JSON 2 行、Markdown 3 行**。
+    给了 finding 就按逐条判；不给才退回静态表（保持旧调用方行为）。
+    """
+    if finding is not None:
+        action = effective_action(finding)
+        if action is not None:
+            return action.verdict in ("must-fix", "should-fix")
     action = ACTIONS.get(rule_id)
     return action is not None and action.verdict in ("must-fix", "should-fix")
 
@@ -439,7 +449,9 @@ def top_actions(findings, *, limit: int = 10):
     """
     grouped = {}
     for finding in findings:
-        if not actionable(finding.rule_id):
+        # 4 BOT：必须按**逐条**档位判（`actionable(rule_id)` 只读静态表，
+        # 会把 COEP 下已升档的 missing-corp 漏掉 → JSON 2 行 / Markdown 3 行）
+        if not actionable(finding.rule_id, finding):
             continue
         # 3.0-B（B1/B.1）：走**同一个判定函数**，不再各写一份——常量表负责"谁能进来"，
         # is_optional_hardening() 负责"这一条进不进"（含 severity / COEP 组合的动态门）
