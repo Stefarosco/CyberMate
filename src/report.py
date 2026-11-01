@@ -608,6 +608,9 @@ def render_markdown(results, *, meta) -> str:
     lines.append("")
     lines.append(blocks["headline"])
     lines.append("")
+    # 动手清单 = top_actions 剔除可选加固（与 is_optional_hardening 同一口径）
+    visible_top = [entry for entry in blocks["top"]
+                   if entry["rule_id"] not in optional_rules]
     lines.append("## 现在就要动手")
     lines.append("")
     if not blocks["top"]:
@@ -620,8 +623,6 @@ def render_markdown(results, *, meta) -> str:
         lines.append("")
         lines.append("| # | 问题 | 谁改 | 改什么 | 怎么验证 | 不改会怎样 | 命中 |")
         lines.append("| --- | --- | --- | --- | --- | --- | --- |")
-        visible_top = [entry for entry in blocks["top"]
-                       if entry["rule_id"] not in optional_rules]
         if not visible_top:
             lines.append("（没有必须立刻处理的项；下方「可选加固」另列）")
             lines.append("")
@@ -633,6 +634,29 @@ def render_markdown(results, *, meta) -> str:
                 f" | {markdown_cell(entry['impact'])} | {entry['count']} |"
             )
     lines.append("")
+    # 动手表只列前 N 条规则：把截断量算出来并明示（不许硬编码）
+    shown_counts = sum(entry.get("count", 0) for entry in visible_top)
+    actionable = [finding for finding in gathered_all
+                  if ac.effective_action(finding) is not None
+                  and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
+                  and not ac.is_optional_hardening(finding)]
+    actionable_total = len(actionable)
+    remainder = actionable_total - shown_counts
+    if remainder > 0:
+        shown_ids = {entry["rule_id"] for entry in visible_top}
+        rest = {}
+        for finding in actionable:
+            if finding.rule_id in shown_ids:
+                continue
+            rest[finding.rule_id] = rest.get(finding.rule_id, 0) + 1
+        rest_txt = "、".join(f"{markdown_code(rule)}（{count}）"
+                            for rule, count in sorted(rest.items(),
+                                                      key=lambda item: -item[1]))
+        lines.append(
+            f"> 本表按命中数列出前 {len(visible_top)} 条规则（共 {shown_counts} 条）；"
+            f"其余 {remainder} 条分属以下规则，逐条见 `--json`：{rest_txt}")
+        lines.append("")
+
     by_verdict = {"ignore": [], "optional": []}
     for finding in blocks["ignorable"]:
         action = ac.effective_action(finding)
@@ -664,29 +688,6 @@ def render_markdown(results, *, meta) -> str:
             lines.append(f"| {markdown_code(rule_id)} | {len(grouped[rule_id])}"
                          f" | {markdown_cell(reason)} |")
         lines.append("")
-
-        # 动手表只列前 N 条规则：把截断量算出来并明示（不许硬编码）
-        shown_counts = sum(entry.get("count", 0) for entry in visible_top)
-        actionable = [finding for finding in gathered_all
-                      if ac.effective_action(finding) is not None
-                      and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
-                      and not ac.is_optional_hardening(finding)]
-        actionable_total = len(actionable)
-        remainder = actionable_total - shown_counts
-        if remainder > 0:
-            shown_ids = {entry["rule_id"] for entry in visible_top}
-            rest = {}
-            for finding in actionable:
-                if finding.rule_id in shown_ids:
-                    continue
-                rest[finding.rule_id] = rest.get(finding.rule_id, 0) + 1
-            rest_txt = "、".join(f"{markdown_code(rule)}（{count}）"
-                                for rule, count in sorted(rest.items(),
-                                                          key=lambda item: -item[1]))
-            lines.append(
-                f"> 本表按命中数列出前 {len(visible_top)} 条规则（共 {shown_counts} 条）；"
-                f"其余 {remainder} 条分属以下规则，逐条见 `--json`：{rest_txt}")
-            lines.append("")
 
     # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
     # 注意：report.py 里已有同名函数 all_findings()，这里不抢它的名字
