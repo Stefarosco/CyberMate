@@ -1435,13 +1435,16 @@ def build_json_text(results, meta) -> str:
         "summary": meta["summary"],
         "decision": decision_payload,
         "top_actions": decision_payload["top_actions"],
-        # Y1（2.7.8）：静态登记表里的档位改名 verdict_default——
-        # 权威来源只有 findings[].verdict，同名会让"查哪儿得什么"必然分歧
-        "actions": {
+        # 4 BOT：`verdict_default` 与 `findings[].verdict` 平级躺着，任何 `grep verdict`
+        # 的下游都会抓错字段——实测危害是把 CSRF token cookie 的 HttpOnly 建议当必修执行，
+        # 前端读不到 token、防护直接失效。**文档约束人，约束不了 grep。**
+        # 所以键名里不要出现 verdict：默认档叫 default_level，判定只叫 findings[].verdict。
+        "rule_catalog": {
             rule_id: {
-                "verdict_default": action.verdict,
-                "verdict_note": ("该规则在默认前提下的档位；实际处置以 findings[].verdict 为准"
-                                 "（RO 降档、COEP+COOP 升档等按条变化）"),
+                "default_level": action.verdict,
+                "default_level_note": ("该规则在默认前提下的档位（**不是判定**）；"
+                                       "实际处置以 findings[].verdict 为准"
+                                       "（RO 降档、COEP+COOP 升档等按条变化）"),
                 "who": action.who,
                 "how": action.how,
                 "verify": action.verify,

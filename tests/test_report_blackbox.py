@@ -1263,7 +1263,9 @@ class TestActionsMetadata(ReportCase):
     def test_all_rules_have_action(self):
         """M2 硬要求：23 条规则一条不许缺。"""
         payload = json_report(self, self._sample())
-        actions = payload.get("actions") or {}
+        # 4 BOT：容器改名 actions → rule_catalog，且默认档键名不许含 "verdict"
+        # （否则 `grep verdict` 的下游会抓到默认档当判定）
+        actions = payload.get("rule_catalog") or {}
         missing = sorted(set(RULE_SPECS) - set(actions))
         self.assertEqual(missing, [], f"M2：以下规则缺 Action 元数据：{missing}")
 
