@@ -54,6 +54,24 @@ def tests_inside_main_guard(tree):
     return found
 
 
+def tests_in_dead_code(tree):
+    """`if False:` / `if 0:` 这类永不执行的分支里定义的测试（存在但永不注册）。"""
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If) or is_main_guard(node):
+            continue
+        try:
+            truth = ast.literal_eval(node.test)
+        except (ValueError, SyntaxError):
+            continue
+        if truth:
+            continue
+        for inner in ast.walk(node):
+            if isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef)) and inner.name.startswith("test_"):
+                found.append(inner.name)
+    return found
+
+
 def declared_tests(tree):
     """模块里**作为类方法**定义的测试。
 
@@ -102,6 +120,15 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
         self.assertEqual(offenders, [],
                          "这些测试定义在 `if __name__ == \"__main__\"` 块体内，永远不会被收集："
                          + "; ".join(offenders))
+
+    def test_no_test_defined_in_dead_code(self):
+        offenders = []
+        for path in test_files():
+            dead = tests_in_dead_code(parsed(path))
+            if dead:
+                offenders.append(f"{path.name}: {dead}")
+        self.assertEqual(offenders, [],
+                         "这些测试写在永不执行的分支里，永远不会被收集：" + "; ".join(offenders))
 
     def test_collected_count_matches_declared_count(self):
         """收集数必须等于定义数——少一条就是「存在但没注册」。"""

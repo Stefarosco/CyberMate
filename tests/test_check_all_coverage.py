@@ -141,6 +141,18 @@ class TestGateSelfRegistration(unittest.TestCase):
         self.assertIsNotNone(
             re.search(r"inputs \d+ / ok \d+ / failed \d+", self.output),
             "门禁输出里没有真实的 inputs/ok/failed 统计行")
+        # 只验形状 → "永远通过"的改动不可检测。独立复算一遍再比对。
+        import json as _json
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "real.json"
+            subprocess.run([sys.executable, "-m", "src.report", "data/real",
+                            "--format", "json", "--no-timestamp", "-o", str(out)],
+                           cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+            summary = _json.loads(out.read_text(encoding="utf-8"))["summary"]
+        expected = (f"inputs {summary['inputs']} / ok {summary['ok']} / "
+                    f"failed {summary['failed']}")
+        self.assertIn(expected, self.output,
+                      f"门禁印出的统计与独立复算不一致（应为 {expected}）")
 
     def test_output_carries_state_fingerprint(self):
         """门禁输出必须自带"这是哪棵树"——HEAD + 工作树状态。
@@ -150,6 +162,10 @@ class TestGateSelfRegistration(unittest.TestCase):
         match = re.search(r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动)$",
                           self.output, re.M)
         self.assertIsNotNone(match, f"输出里没有状态指纹：{self.output.splitlines()[:3]}")
+        # 只验形状不够：写死一个 sha 也会绿。必须等于真实的 HEAD。
+        real = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT),
+                              capture_output=True, text=True).stdout.strip()
+        self.assertEqual(match.group(1), real, "指纹里的 HEAD 与真实 HEAD 不一致（写死或没取到）")
 
     def test_failure_has_a_second_independent_source(self):
         """判决不许只依赖 RESULTS：`record()` 记失败时必须同时进 PRINTED_FAILURES。

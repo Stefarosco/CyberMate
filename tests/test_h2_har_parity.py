@@ -52,8 +52,10 @@ class TestRawAndHttp2HarAgree(unittest.TestCase):
                 har_set, raw_set,
                 f"{raw_name} 的 raw 与 h2-HAR 判定不一致：仅 raw 有 {raw_set - har_set}，"
                 f"仅 HAR 有 {har_set - raw_set}")
-            self.assertIn("h2", loaded.canonical_text.lower(),
-                          "版本串必须被归一进规范化文本（否则上面的相等可能是两条都空）")
+            # 不能用 `"h2" in text` 当反空过守卫：原文状态行就是 `h2 200`，
+            # 哪怕归一被整段删掉它也满足。必须要求**归一后的**版本串出现。
+            self.assertIn("HTTP/2.0", loaded.canonical_text,
+                          "规范化文本里必须有归一后的 HTTP/2.0（否则上面的相等可能是两条都空）")
 
     def test_har_version_alias_reaches_the_reader(self):
         """归一必须留痕，**而且读者要看得到**。
