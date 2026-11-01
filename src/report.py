@@ -1103,7 +1103,8 @@ def build_json_text(results, meta) -> str:
     }
     payload = {
         "meta": {key: meta[key] for key in
-                 ("title", "time", "version", "https_hint", "min_severity")},
+                 ("title", "time", "version", "https_hint", "min_severity",
+                  "failed") if key in meta},
         "summary": meta["summary"],
         "decision": decision_payload,
         "top_actions": decision_payload["top_actions"],
