@@ -79,3 +79,8 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+# --- 门禁自注册：写在这里就等于接进 tools/check_all.py，不需要有人记得登记 ---
+GATE_LABEL = "渲染基线 --check"
+GATE_ARGS = ("--check",)
+GATE_ORDER = 1

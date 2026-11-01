@@ -87,3 +87,8 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":                      # pragma: no cover
     raise SystemExit(main())
+
+# --- 门禁自注册：写在这里就等于接进 tools/check_all.py，不需要有人记得登记 ---
+GATE_LABEL = "发布件一致性"
+GATE_ARGS = ()
+GATE_ORDER = 5

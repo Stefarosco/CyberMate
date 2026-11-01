@@ -10,21 +10,81 @@
   5. 真实语料 `failed == 0`（这条救过一次：helper 缺失让 9/25 输入静默失败）
   6. ZAP 对账两个验收命令（主机口径）
 
+**登记方式：自注册，不是清单。** `tools/` 下的守卫脚本只要在模块级写下
+
+    GATE_LABEL = "标签"          # 必填，出现即代表"我是门禁项"
+    GATE_ARGS  = ("--check",)    # 可选，运行参数
+    GATE_ORDER = 2               # 可选，越小越先跑（默认 50）
+    GATE_SLOW  = True            # 可选，`--skip-slow` 时跳过
+
+就会被自动发现并执行——**加守卫的人不需要再想起这里**。此前是手工 `run(...)`
+一行行登记，漏一行就等于"这个守卫永远不会被跑"（3BOT 报过三次同类）。
+
 用法：
   python tools/check_all.py                 # 全跑
   python tools/check_all.py --skip-slow     # 跳过全量用例（改文档时用）
 """
 
 import argparse
+import ast
 import json
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
 RESULTS = []
+
+# 由本文件自己执行、不在 tools/ 里的检查项（也要登记，才能与"实际跑了什么"对账）
+INLINE_LABELS = (
+    "全量用例",
+    "真实语料 failed==0",
+    "ZAP 跨视角（data/wire）",
+    "ZAP 无交集（data/real）",
+)
+
+# 其中 `--skip-slow` 时允许不跑的（只有全量用例）
+INLINE_SLOW = ("全量用例",)
+
+
+def discover_gates():
+    """扫描 tools/*.py 里带 `GATE_LABEL` 的脚本，返回执行计划（按 GATE_ORDER 排序）。
+
+    用 ast 读模块级赋值，不用正则：注释里写一句不该被当成登记。
+    """
+    gates = []
+    for path in sorted(TOOLS.glob("*.py")):
+        if path.name == "check_all.py":
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (SyntaxError, UnicodeDecodeError):
+            continue
+        fields = {}
+        for node in tree.body:
+            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+                continue
+            target = node.targets[0]
+            if not isinstance(target, ast.Name) or not target.id.startswith("GATE_"):
+                continue
+            try:
+                fields[target.id] = ast.literal_eval(node.value)
+            except (ValueError, SyntaxError):
+                continue
+        label = fields.get("GATE_LABEL")
+        if not label:
+            continue
+        gates.append({
+            "label": label,
+            "script": path.name,
+            "args": list(fields.get("GATE_ARGS", ())),
+            "slow": bool(fields.get("GATE_SLOW", False)),
+            "order": int(fields.get("GATE_ORDER", 50)),
+        })
+    gates.sort(key=lambda gate: (gate["order"], gate["script"]))
+    return gates
 
 
 def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
@@ -39,6 +99,11 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
     return proc
 
 
+def record(name, ok, detail):
+    RESULTS.append((name, ok, None))
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}\n        {detail}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-slow", action="store_true", help="跳过全量用例")
@@ -46,22 +111,27 @@ def main():
 
     print(f"=== CyberMate 结项自检（{ROOT}）===\n")
 
+    gates = discover_gates()
+    if not gates:
+        print("[FAIL] 门禁登记自检\n        没有发现任何 GATE_LABEL 守卫脚本——自注册被改坏了")
+        return 1
+
     if not args.skip_slow:
         run("全量用例", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"])
 
-    run("渲染基线 --check", [sys.executable, "tools/gen_baseline.py", "--check"])
-    run("四节守恒探针", [sys.executable, "tools/check_sections.py", "data/real"])
-    run("结论与聚合探针", [sys.executable, "tools/check_totals.py", "data/real"])
-    # 3BOT：publish_site 是"发布前检查"，但它自己也得进门禁——
-    # 否则"发布前跑一下"仍然靠人记得，和"守卫只存在于本地"是同一个形态。
-    run("发布件一致性", [sys.executable, "tools/publish_site.py"])
+    skipped = []
+    for gate in gates:
+        if args.skip_slow and gate["slow"]:
+            skipped.append(gate["label"])
+            continue
+        run(gate["label"], [sys.executable, f"tools/{gate['script']}", *gate["args"]])
 
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "real.json"
-        proc = subprocess.run([sys.executable, "-m", "src.report", "data/real",
-                               "--format", "json", "--no-timestamp", "-o", str(out)],
-                              cwd=str(ROOT), capture_output=True, text=True)
+        subprocess.run([sys.executable, "-m", "src.report", "data/real",
+                        "--format", "json", "--no-timestamp", "-o", str(out)],
+                       cwd=str(ROOT), capture_output=True, text=True)
         ok = False
         detail = "无法生成报告"
         if out.exists():
@@ -70,8 +140,7 @@ def main():
             ok = summary["failed"] == 0 and summary["ok"] == summary["inputs"]
             detail = (f"inputs {summary['inputs']} / ok {summary['ok']} / "
                       f"failed {summary['failed']} / findings {summary['findings']}")
-        RESULTS.append(("真实语料 failed==0", ok, proc))
-        print(f"[{'PASS' if ok else 'FAIL'}] 真实语料 failed==0\n        {detail}")
+        record("真实语料 failed==0", ok, detail)
 
     # 6. ZAP：同一主机 → 对账；无交集 → 拒绝出数字
     zap = ROOT / "data" / "external" / "zap_example.json"
@@ -94,8 +163,18 @@ def main():
                     ok = ok and bool(summary.get("cross_viewpoint_ports"))
                 detail = (f"reconciled={summary.get('reconciled')} both={summary.get('both')} "
                           f"cross={summary.get('cross_viewpoint_ports')}")
-                RESULTS.append((label, ok, None))
-                print(f"[{'PASS' if ok else 'FAIL'}] {label}\n        {detail}")
+                record(label, ok, detail)
+
+    # 7. 登记自检：跑过的 == 登记过的。少跑一项（被注释、被改名、被 assert 掉）立刻红。
+    executed = [name for name, _, _ in RESULTS]
+    declared = {label for label in INLINE_LABELS
+                if not (args.skip_slow and label in INLINE_SLOW)}
+    declared |= {gate["label"] for gate in gates if gate["label"] not in skipped}
+    missing = sorted(declared - set(executed))
+    if missing:
+        record("门禁登记自检", False, f"登记了但没执行：{missing}")
+    elif len(executed) != len(set(executed)):
+        record("门禁登记自检", False, "同名检查出现两次（会掩盖其中一项失败）")
 
     bad = [name for name, ok, _ in RESULTS if not ok]
     print()

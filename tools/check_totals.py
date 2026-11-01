@@ -180,3 +180,8 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# --- 门禁自注册：写在这里就等于接进 tools/check_all.py，不需要有人记得登记 ---
+GATE_LABEL = "结论与聚合探针"
+GATE_ARGS = ("data/real",)
+GATE_ORDER = 4
