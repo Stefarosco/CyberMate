@@ -403,7 +403,9 @@ def decision_blocks(results, meta) -> dict:
             top.append(dict(entry, verdicts={}, count=entry.get("count", 0)))
         if len(top) >= 10:
             break
-    headline = ac.summary_line(findings, inputs=meta["summary"]["ok"])
+    headline = ac.summary_line(
+        findings, inputs=meta["summary"]["ok"],
+        optional_hardening=sum(1 for f in findings if ac.is_optional_hardening(f)))
     if suppressed:
         # 总数必须与 analyze() 的 findings 数一致（137），分析类 cookie 只注明、不扣减
         analytics_ignored = [

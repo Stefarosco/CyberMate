@@ -24,9 +24,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # 3.0-B 规格 §B1 的「可选加固」常量表（黑盒按**规格**抄一份，
 # 不从实现反射取——否则实现把名单改窄了，断言会跟着一起变，等于没验）。
 OPTIONAL_RULES = frozenset({
-    # 3.0-B.1 C1/C2：missing-coop / missing-coep / referrer-policy-unsafe 的 verdict 是
-    # should-fix（有可被利用的路径：window.opener、URL 里的 token），**不许**进可选加固
+    # 3.0-B.1 C1/C2：missing-coop / referrer-policy-unsafe 的 verdict 是 should-fix
+    # （有可被利用的路径：window.opener、URL 里的 token），**不许**进可选加固。
+    # 3.0-C（`docs/3.0-C-裁决.md`）：missing-coep 已降为 optional 并进可选加固——
+    # 理由只用代价/收益（启用即打断未声明 CORP/CORS 的第三方资源），**不用命中率**。
     "header.missing-corp",
+    "header.missing-coep",
     "header.cross-domain-policies-not-none",
     "header.missing-permissions-policy",
     "header.missing-referrer-policy",

@@ -29,6 +29,8 @@ OPTIONAL_HARDENING_RULES = frozenset({
     # （window.opener、URL 里的 token），属 should-fix，**不许**搬进可选加固
     # C1（3.0-B.1）：missing-coep 的 verdict 是 should-fix，不满足准入条件 → 不在表内
     "header.missing-corp",
+    # 3.0-C：COEP 降档后进可选加固（依据见 ACTIONS 里 missing-coep 的注释）
+    "header.missing-coep",
     "header.cross-domain-policies-not-none",
     "header.missing-permissions-policy",
     "header.missing-referrer-policy",
@@ -312,8 +314,11 @@ ACTIONS = {
     # --- §2.7 新增（4 条） --------------------------------------------------
     "header.missing-coop": Action(
         verdict="should-fix", who="后端",
-        how=("响应头加 Cross-Origin-Opener-Policy: same-origin；需要被别的站点开窗调用的"
-             "页面（OAuth 回调、嵌入式登录）改用 same-origin-allow-popups，"
+        how=("先判断：你的页面会被**别的站点**开窗或弹窗调用吗（OAuth 回调、嵌入式登录）？"
+             "不会被调用 → 用 Cross-Origin-Opener-Policy: same-origin（最简单，直接切断 window.opener）；"
+             "会被调用 → 用 same-origin-allow-popups，并让对端改用 postMessage 传值。"
+             "（原文保留如下）响应头加 Cross-Origin-Opener-Policy: same-origin；"
+             "需要被别的站点开窗调用的页面（OAuth 回调、嵌入式登录）改用 same-origin-allow-popups，"
              "并说明：OAuth / 支付回调这类 openers 场景（页面被第三方开窗/弹窗被调用）需要与对端确认用 "
              "postMessage 传值；同一站点下的多个子域（如 a.example.com / b.example.com）"
              "要逐个单独评估，不能一把改成 same-origin。不要退回到 unsafe-none："
@@ -326,8 +331,16 @@ ACTIONS = {
         impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
     ),
     "header.missing-coep": Action(
-        verdict="should-fix", who="后端",
+        # 3.0-C（3BOT 判档）：**代价 > 收益 → 降 optional**。
+        # 收益只有"跨源隔离"（SharedArrayBuffer / 高精度计时 / Spectre 缓解），
+        # 对营销站、企业站、博客 = 0；代价是"启用即打断未声明 CORP/CORS 的第三方资源"。
+        # 一条"照做会让页面坏掉"的建议不能放在「尽快修」里 —— 那是档位与文案自相矛盾。
+        # 降档理由只用代价/收益，**不用命中率**（"大厂也没配"不构成理由）。
+        verdict="optional", who="后端",
         how=("注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载（图片/脚本/iframe 会缺）。"
+             "**先判断你要不要跨源隔离**：只有需要 SharedArrayBuffer / 高精度计时 / "
+             "Spectre 类隔离的应用（视频编辑、Web 游戏、WASM 高性能计算）才需要它；"
+             "普通站点、营销页、博客不需要，加了只会增加页面损坏风险。"
              "做法：① 盘点页面上的第三方资源并逐一给它们声明 CORP 或 CORS 头；"
              "② 给本页面加 Cross-Origin-Embedder-Policy: require-corp，"
              "过渡期可用 credentialless 或先灰度一个页面；③ 观察异常后再扩大。"
@@ -433,8 +446,13 @@ def group_findings(findings):
     return groups
 
 
-def summary_line(findings, *, inputs: int) -> str:
-    """M1 第一块：一句话结论（人话，带数字，不出现规则 id）。"""
+def summary_line(findings, *, inputs: int, optional_hardening: int = 0) -> str:
+    """M1 第一块：一句话结论（人话，带数字，不出现规则 id）。
+
+    **唯一出处**：Markdown 与 HTML 都读这里。曾经 render_markdown 自己又算了一遍，
+    于是同一份 HTML 的节头写「可选加固 8 条」、结论句却写「17 条有空再修或可选加固」
+    ——两份输出各自自洽，只有对齐才会露（见 tests/test_md_html_parity.py）。
+    """
     total = len(findings)
     if total == 0:
         return f"{inputs} 份报文没有发现信号。"
@@ -444,6 +462,16 @@ def summary_line(findings, *, inputs: int) -> str:
     should = len(groups.get("should-fix", ()))
     optional = len(groups.get("optional", ()))
     ignore = len(groups.get("ignore", ()))
+    hardening = max(0, min(optional_hardening, optional))
+    if hardening:
+        # 五段必须是一次完整切分：optional 拆成「可选加固」（名单内）+「有空再修」
+        fine = optional - hardening
+        parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
+                 f"{hardening} 条可选加固", f"{fine} 条加固建议（有空再修）",
+                 f"{ignore} 条可忽略"]
+        return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
+                + f"。五项相加等于总数（{hardening} + {fine} = {optional} 条 optional）；"
+                  "下面按影响排序列出该动手的部分。")
     parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
              f"{optional} 条有空再修或可选加固", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
