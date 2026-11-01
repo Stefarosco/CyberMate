@@ -36,6 +36,21 @@ def load_findings(path) -> Counter:
     return counter
 
 
+def realign(old: Counter, new: Counter) -> Counter:
+    """把旧报告的输入名按**排序后一一对应**改成新报告的名字。
+
+    复检时最常见的情况是文件名不同（`改前.har` / `改后.har`），但页面是同一批。
+    这里只做一件事：两次输入数量相同 → 按文件名排序配对；数量不同 → 原样返回，
+    让上层的"输入集合不同"告警继续生效（**不猜**）。
+    """
+    old_inputs = sorted({key[0] for key in old})
+    new_inputs = sorted({key[0] for key in new})
+    if len(old_inputs) != len(new_inputs):
+        return old
+    mapping = dict(zip(old_inputs, new_inputs))
+    return Counter({(mapping[key[0]], key[1]): count for key, count in old.items()})
+
+
 def compare(old: Counter, new: Counter) -> dict:
     """三节差异。返回 ``{"fixed": [...], "remaining": [...], "added": [...], ...}``。"""
     fixed, remaining, added = [], [], []
@@ -127,6 +142,9 @@ def main(argv=None) -> int:
     parser.add_argument("old", help="改之前的 JSON 报告")
     parser.add_argument("new", help="改之后的 JSON 报告")
     parser.add_argument("-o", "--output", help="写到文件；不给则输出到 stdout")
+    parser.add_argument("--allow-rename", action="store_true",
+                        help="两次抓包文件名不同但是同一批页面：按文件名排序一一对应后再比"
+                             "（数量不同则不猜，仍告警）")
     parser.add_argument("--old-label", default="复检前")
     parser.add_argument("--new-label", default="复检后")
     args = parser.parse_args(argv)
@@ -137,6 +155,11 @@ def main(argv=None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 
+    if args.allow_rename:
+        renamed = realign(old, new)
+        if renamed is not old:
+            print("已按文件名排序把改前/改后一一对应（--allow-rename）", file=sys.stderr)
+        old = renamed
     text = render_markdown(compare(old, new),
                            old_label=args.old_label, new_label=args.new_label)
     if args.output:

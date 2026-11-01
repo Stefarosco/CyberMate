@@ -87,6 +87,7 @@ Report    findings / skipped / counters / coverage / message_warnings
 python -m src.report 客户.har --format json -o 改前.json
 python -m src.report 客户.har --format json -o 改后.json
 python -m src.diff 改前.json 改后.json -o 复检差异.md   # 已修 / 仍差 / 新增
+python -m src.diff 改前.json 改后.json --allow-rename    # 文件名变了但是同一批页面
 ```
 
 ## 文档索引

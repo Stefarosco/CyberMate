@@ -95,3 +95,24 @@ class TestDiff(unittest.TestCase):
             rc = df.main([str(bad), str(bad)])
         self.assertEqual(rc, 2)
         self.assertIn("findings", err.getvalue())
+
+    def test_allow_rename_maps_inputs_in_order(self):
+        """复检最常见的用法：`改前.har` / `改后.har` 文件名不同但页面是同一批。"""
+        o = write_report(self.tmp.name, "before.json",
+                         [f("客户站.har", "header.missing-hsts")])
+        n = write_report(self.tmp.name, "after.json",
+                         [f("客户站-已改.har", "header.missing-hsts")])
+        old, new = df.load_findings(o), df.load_findings(n)
+        self.assertEqual(len(df.compare(old, new)["inputs_only_old"]), 1,
+                         "前置：不改名时必然会报输入集合不同")
+        diff = df.compare(df.realign(old, new), new)
+        self.assertEqual(diff["inputs_only_old"], [])
+        self.assertEqual(len(diff["remaining"]), 1, "同一页面改完后应落在 remaining，不是 fixed")
+        self.assertEqual(diff["added"], [], "改名配对后不许把同一规则算成新增")
+
+    def test_allow_rename_refuses_when_counts_differ(self):
+        """数量不同就不猜——继续让"输入集合不同"的告警生效。"""
+        old = df.load_findings(write_report(self.tmp.name, "o2.json",
+                                            [f("a", "r"), f("b", "r")]))
+        new = df.load_findings(write_report(self.tmp.name, "n2.json", [f("a2", "r")]))
+        self.assertIs(df.realign(old, new), old, "数量不同必须原样返回，不许硬配")
