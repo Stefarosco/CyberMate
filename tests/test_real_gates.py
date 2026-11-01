@@ -116,7 +116,18 @@ class TestG3CompressedBody(unittest.TestCase):
         body = self.loaded.exchange.response.raw_body_bytes
         self.assertTrue(body.startswith(b"\x1f\x8b"), "正文必须保持 gzip 原始字节")
 
-    def test_coverage_is_not_applicable_not_clean(self):
+    def test_coverage_is_skipped_after_s3(self):
+        """S1/S3 之后：压缩响应的 cache-on-sensitive 是 **skipped**（判不了），不是 not-applicable。
+
+        S3 把压缩豁免收窄到"正文字面量"这一个触发点：该触发点判不了 → skipped；
+        而"会话 Cookie 名 / 带 Cookie 的 GET"两个触发点不受压缩影响，照常判。
+        """
+        coverage = self.report.coverage.get("header.cache-on-sensitive")
+        self.assertEqual(coverage, "skipped",
+                         f"S3：压缩响应应是 skipped（判不了），实际 {coverage}")
+        self.assertNotEqual(coverage, "clean", "S3：绝不能记 clean（会被读成已受保护）")
+
+    def _legacy_coverage_is_not_applicable_not_clean(self):
         self.assertEqual(
             self.report.coverage["header.cache-on-sensitive"], "not-applicable",
             "压缩正文没查过，判 clean 会变成假干净",

@@ -62,10 +62,12 @@ ACTIONS = {
     ),
     "cookie.missing-secure": Action(
         verdict="must-fix", who="后端",
-        how="在 Set-Cookie 里补 Secure 属性：`Set-Cookie: sid=...; Secure`，"
-            "并确认站点只走 HTTPS",
+        how=("第一步：先把站点切到 HTTPS 并下发 HSTS——否则这条改不了："
+             "Strict Secure Cookies 下，非安全源上带 Secure 的 Cookie 会被浏览器拒绝，"
+             "照做会直接丢登录态；第二步：切到 HTTPS 之后再加 Secure 属性，"
+             "例如 Set-Cookie: sid=...; Secure; HttpOnly; SameSite=Lax"),
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i secure",
-        impact="同一枚 Cookie 会在明文 HTTP 请求里明文发送，公共 Wi-Fi 上可被直接抓走。",
+        impact="Cookie 会在明文链路上被发送，同网段任何人都能直接读走登录态。",
     ),
     "cookie.missing-samesite": Action(
         verdict="should-fix", who="后端",

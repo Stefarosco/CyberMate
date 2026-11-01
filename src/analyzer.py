@@ -915,8 +915,15 @@ def _rule_response_headers(ctx):
 
 
 def _rule_hsts(ctx):
-    """header.missing-hsts / header.hsts-short-max-age。"""
+    """header.missing-hsts / header.hsts-short-max-age。
+
+    S1（RFC 6797 §8）：非安全传输收到的 HSTS 头 UA **必须忽略**，
+    所以明文响应上这两条都 `not-applicable`——**不许记 clean**
+    （clean 的含义是"检查过且正确"，这里根本没生效）。
+    """
     response = ctx.response
+    if ctx.https_hint is False:
+        return                      # 明文：两条都 not-applicable，不标 checked
     pairs = response.headers.get_all_raw("Strict-Transport-Security")
     if not pairs:
         if ctx.https_hint is True:
@@ -943,6 +950,17 @@ def _rule_hsts(ctx):
         return
     ctx.checked("header.hsts-short-max-age")
     max_age = int(match.group(1))
+    if max_age == 0:
+        # S2：显式关闭 ≠ 配置正确，与 C1（unsafe-none）同一原则
+        ctx.emit(
+            "header.missing-hsts", evidence=line, where="response",
+            header="Strict-Transport-Security", severity="low",
+            rationale=(
+                "Strict-Transport-Security 的 max-age=0：这等于**删除**已下发的策略，"
+                "与不设该头等价（显式关闭不是配置正确）。"
+            ),
+        )
+        return
     if max_age < HSTS_MIN_MAX_AGE:
         ctx.emit(
             "header.hsts-short-max-age", evidence=line, where="response",
@@ -1601,6 +1619,15 @@ def _response_has_body(response) -> bool:
     return len(response.body_bytes) > 0 or len(response.raw_body_bytes) > 0
 
 
+def _has_private_cache(headers) -> bool:
+    """``Cache-Control`` 里是否声明了 ``private``（禁止共享缓存存储）。"""
+    for value in headers.get_all("Cache-Control"):
+        for token in value.split(","):
+            if token.strip().split("=")[0].strip().lower() == "private":
+                return True
+    return False
+
+
 def _rule_cache_on_sensitive(ctx):
     """header.cache-on-sensitive（裁决 §B-F8 收窄 + §E-R3 恢复 GET 触发）。
 
@@ -1613,13 +1640,13 @@ def _rule_cache_on_sensitive(ctx):
        1/2 与 3 互不影响，可同时出现。
     """
     response = ctx.response
-    # 裁决 2.5.5-G3：正文是压缩块时不判「正文含敏感字面量」——不解压就看不见原文，
-    # 静默判 clean 比报错更危险，所以整条规则按 not-applicable 处理。
+    # S3：压缩只影响**正文字面量**这一个触发点（②会话 Cookie 名、③带 Cookie 的 GET
+    # 都不需要正文）。此前整条规则一起 return，等于把 ②③ 也一起豁免了。
     encodings = " ".join(response.headers.get_all("Content-Encoding")).lower()
-    if any(token in encodings for token in ("gzip", "deflate", "br", "zstd")):
-        return
+    compressed = any(token in encodings for token in ("gzip", "deflate", "br", "zstd"))
     ctx.checked("header.cache-on-sensitive")
-    if _has_no_store(response.headers):
+    # S4：`Cache-Control: private` 已禁止共享缓存存储（RFC 9111 §5.2.2.7）→ clean
+    if _has_no_store(response.headers) or _has_private_cache(response.headers):
         return
 
     explicit_cookies = [
@@ -1648,6 +1675,12 @@ def _rule_cache_on_sensitive(ctx):
         ctx.skip(
             "header.cache-on-sensitive",
             "正文不完整（truncated/opaque），无法检查正文内容",
+        )
+    elif compressed:
+        # 判不了 ≠ 不适用：压缩响应里的正文内容没检查过
+        ctx.skip(
+            "header.cache-on-sensitive",
+            "压缩正文不解压，无法检查正文中的敏感字面量（Cookie 类触发点不受影响）",
         )
     elif body_line is not None:
         # 裁决 2.5.2-D12：证据优先级 Set-Cookie 行 → 响应起始行 → 请求 Cookie 行，
