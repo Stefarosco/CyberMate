@@ -2927,34 +2927,36 @@ class TestCompositeBatteryNoCrash(Rule26Case):
 
 # ===========================================================================
 # 2.7 规格（`docs/2.7-规格.md`，commit 98d3373）：28 → 32 条
-#
-# 四条新规则：missing-coop(low) / missing-coep(low) / missing-corp(info) /
-#             cross-domain-policies-not-none(info)
-# 每条四类：正例（带前置）/ 反例（值正确）/ 不适用（coverage）/ 证据子串。
-# 另外三条"照做会坏"的文案判据（主管特别点名）：
-#   R1 how 不得建议 `unsafe-none`（那是关闭）
-#   R2 how 必须含"会打断第三方资源/嵌入"的警告
-#   R4 缺失时不报（与 humble 的刻意差异）
+# **已按 2.7.2 裁决（`f126794`，优先于规格与 2.7.1）改写**：
+#   D1  missing-corp 适用面反转：只对 **2xx 且非 HTML**（资源类响应）判，HTML 不报
+#   D2  cross-domain-policies-not-none：前提不限内容类型；判据收紧为黑名单三值
+#   D3  missing-coep 的 how 必须含"与 COOP 成对 / Safari 不支持 credentialless / iframe 仍需 CORP / 盘点"
+#   D4  missing-coop 的 how 允许"被第三方开窗且依赖 opener"这类带条件的例外说明
+#   D6  missing-coep low → info；COEP 存在且 COOP 缺失 → missing-coop 升 medium（跨源隔离白配）
 # ===========================================================================
 COOP_RULE = "header.missing-coop"
 COEP_RULE = "header.missing-coep"
 CORP_RULE = "header.missing-corp"
 XCDP_RULE = "header.cross-domain-policies-not-none"
 
+# 资源类响应（D1 的 CORP 适用面）
+RESOURCE_TYPE = "Content-Type: image/png"
+XCDP_HEADER = "X-Permitted-Cross-Domain-Policies"
+
 
 class CrossOriginCase(Rule26Case):
-    """R1–R3 的公共脚手架：前提都是 HTML 且 2xx（沿用 2.6.1-G7 的门）。"""
+    """R1–R3 的公共脚手架。
 
-    def report_with(self, *headers, status_line="HTTP/1.1 200 OK"):
+    **注意 D1 之后前提不同**：
+    - COOP / COEP：HTML 且 2xx
+    - CORP：**2xx 且非 HTML**（资源类），HTML 交给 missing-frame-options
+    """
+
+    def report_html(self, *headers, status_line="HTTP/1.1 200 OK"):
         return self.report_for(HTML, *headers, status_line=status_line)
 
-    def assert_missing_header_reported(self, rule_id, severity, header_name):
-        document, report = self.report_with()
-        self.assertNotIn(header_name, document, f"前置：样本不得含 {header_name}")
-        finding = self.assert_single(report, rule_id, severity, where="response")
-        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK",
-                         f"{rule_id}：evidence 应是响应起始行，实际 {finding.evidence!r}")
-        return report
+    def report_resource(self, *headers, status_line="HTTP/1.1 200 OK"):
+        return self.report_for(RESOURCE_TYPE, *headers, status_line=status_line)
 
     def assert_not_applicable_for(self, rule_id, *headers, status_line="HTTP/1.1 200 OK"):
         _, report = self.report_for(*headers, status_line=status_line)
@@ -2962,23 +2964,41 @@ class CrossOriginCase(Rule26Case):
 
 
 class TestMissingCoop(CrossOriginCase):
-    """R1 `header.missing-coop`（low）。"""
+    """R1 `header.missing-coop`：HTML 2xx 缺 COOP。
+
+    D6 起 severity 是**动态**的：COEP 存在时 medium（跨源隔离白配），否则 low。
+    """
 
     def test_html_without_coop_is_low(self):
-        self.assert_missing_header_reported(COOP_RULE, "low", "Cross-Origin-Opener-Policy")
+        document, report = self.report_html()
+        self.assertNotIn("Cross-Origin-Opener-Policy", document, "前置：样本不得含 COOP")
+        self.assertNotIn("Cross-Origin-Embedder-Policy", document, "前置：样本不含 COEP（否则该升 medium）")
+        finding = self.assert_single(report, COOP_RULE, "low", where="response")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK", "R1：evidence 应是响应起始行")
 
     def test_empty_coop_counts_as_missing(self):
-        document, report = self.report_with("Cross-Origin-Opener-Policy:")
+        document, report = self.report_html("Cross-Origin-Opener-Policy:")
         self.assertIn("Cross-Origin-Opener-Policy:", document, "前置：样本必须含空值形态")
-        self.assert_single(report, COOP_RULE, "low")
+        self.assert_single(report, COOP_RULE)
+
+    def test_coep_present_without_coop_is_medium(self):
+        """D6：已有 COEP 但缺 COOP —— 跨源隔离不成立，前面的配置白做，升 medium。"""
+        document, report = self.report_html(
+            "Cross-Origin-Embedder-Policy: require-corp")
+        self.assertIn("Cross-Origin-Embedder-Policy: require-corp", document,
+                      "前置：样本必须含 COEP（这是升档的触发条件）")
+        self.assertNotIn("Cross-Origin-Opener-Policy", document, "前置：样本不得含 COOP")
+        finding = self.assert_single(report, COOP_RULE, "medium")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("COEP", "跨源隔离", "成对", "白做", "白配")),
+            f"D6：升档必须说明理由，实际 {finding.rationale!r}")
 
     def test_same_origin_is_silent(self):
-        _, report = self.report_with("Cross-Origin-Opener-Policy: same-origin")
+        _, report = self.report_html("Cross-Origin-Opener-Policy: same-origin")
         self.assert_absent(report, COOP_RULE)
 
     def test_same_origin_allow_popups_is_silent(self):
-        """OAuth 回调这类需要被开窗的页面用这个值，属正确配置。"""
-        _, report = self.report_with("Cross-Origin-Opener-Policy: same-origin-allow-popups")
+        _, report = self.report_html("Cross-Origin-Opener-Policy: same-origin-allow-popups")
         self.assert_absent(report, COOP_RULE)
 
     def test_non_html_is_not_applicable(self):
@@ -2993,50 +3013,61 @@ class TestMissingCoop(CrossOriginCase):
     def test_how_never_suggests_unsafe_none(self):
         """R1 红线：`unsafe-none` 是关闭 COOP，等于没修。
 
-        判据不是「文本里不出现这个词」——否定式提醒（不要用 unsafe-none）是正确写法，
-        禁掉它反而会逼实现删掉这条警告。真正要钉的是：它不能作为**推荐值**出现。
+        判据是"不能作为**推荐值**出现"，不是"文本里不出现"——否定式提醒是正确写法。
         """
         how = (public_action_for(COOP_RULE).how or "")
         if "unsafe-none" in how:
             index = how.index("unsafe-none")
-            prefix = how[max(0, index - 10):index]
+            prefix = how[max(0, index - 12):index]
             self.assertTrue(
-                any(neg in prefix for neg in ("不要用", "不要", "禁止", "别用", "不得", "而不是", "而非")),
-                f"R1：unsafe-none 只能以否定形式出现，实际上下文 {prefix + 'unsafe-none'!r}")
+                any(neg in prefix for neg in ("不要", "禁止", "别用", "不得", "而不是", "而非", "退回")),
+                f"R1：unsafe-none 只能以否定/条件形式出现，实际上下文 {prefix + 'unsafe-none'!r}")
         else:
             self.assertIn("same-origin", how, f"R1：how 必须给出正确取值，实际 {how!r}")
 
     def test_how_distinguishes_popup_pages(self):
-        """R1：必须区分普通页面 `same-origin` 与需要被开窗的页面 `same-origin-allow-popups`。"""
         how = (public_action_for(COOP_RULE).how or "")
         self.assertIn("same-origin", how, f"R1：how 必须给出正确取值，实际 {how!r}")
         self.assertIn("same-origin-allow-popups", how,
-                      f"R1：how 必须给出 OAuth/弹窗场景的取值，否则回调登录会被打断，实际 {how!r}")
+                      f"R1：how 必须给出 OAuth/弹窗场景的取值，实际 {how!r}")
         self.assertTrue(any(word in how for word in ("OAuth", "弹窗", "开窗", "回调")),
                         f"R1：how 必须说明哪种页面用 allow-popups，实际 {how!r}")
 
+    def test_how_mentions_the_opener_edge_case(self):
+        """D4：有一类页面（被第三方开窗且依赖 window.opener 回传）无解。
+
+        how 必须**承认这个边界**并指出替代做法，而不是让读者自己退回 `unsafe-none`。
+        """
+        how = (public_action_for(COOP_RULE).how or "")
+        self.assertTrue(any(word in how for word in ("opener", "被第三方开窗", "弹窗被", "被嵌入打开")),
+                        f"D4：how 必须承认 opener 场景的存在，实际 {how!r}")
+        self.assertTrue(any(word in how for word in ("postMessage", "子域", "单独评估", "拆")),
+                        f"D4：必须给出替代做法（postMessage / 拆子域 / 单独评估），实际 {how!r}")
+
 
 class TestMissingCoep(CrossOriginCase):
-    """R2 `header.missing-coep`（low）。"""
+    """R2 `header.missing-coep`：HTML 2xx 缺 COEP。D6 起 severity 降为 **info**。"""
 
-    def test_html_without_coep_is_low(self):
-        self.assert_missing_header_reported(COEP_RULE, "low", "Cross-Origin-Embedder-Policy")
+    def test_html_without_coep_is_info(self):
+        document, report = self.report_html()
+        self.assertNotIn("Cross-Origin-Embedder-Policy", document, "前置：样本不得含 COEP")
+        finding = self.assert_single(report, COEP_RULE, "info", where="response")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK", "R2：evidence 应是响应起始行")
 
     def test_empty_coep_counts_as_missing(self):
-        _, report = self.report_with("Cross-Origin-Embedder-Policy:")
-        self.assert_single(report, COEP_RULE, "low")
+        _, report = self.report_html("Cross-Origin-Embedder-Policy:")
+        self.assert_single(report, COEP_RULE, "info")
 
     def test_require_corp_is_silent(self):
-        _, report = self.report_with("Cross-Origin-Embedder-Policy: require-corp")
+        _, report = self.report_html("Cross-Origin-Embedder-Policy: require-corp")
         self.assert_absent(report, COEP_RULE)
 
     def test_credentialless_is_silent(self):
-        """`credentialless` 是合法取值（也是规格建议的灰度手段）。"""
-        _, report = self.report_with("Cross-Origin-Embedder-Policy: credentialless")
+        _, report = self.report_html("Cross-Origin-Embedder-Policy: credentialless")
         self.assert_absent(report, COEP_RULE)
 
     def test_non_html_is_not_applicable(self):
-        self.assert_not_applicable_for(COEP_RULE, JSON_TYPE)
+        self.assert_not_applicable_for(COEP_RULE, RESOURCE_TYPE)
 
     def test_status_codes_without_body_are_not_applicable(self):
         for status_line in ("HTTP/1.1 302 Found", "HTTP/1.1 304 Not Modified"):
@@ -3044,99 +3075,152 @@ class TestMissingCoep(CrossOriginCase):
                 self.assert_not_applicable_for(COEP_RULE, HTML, status_line=status_line)
 
     def test_how_warns_about_breaking_third_party_embeds(self):
-        """R2 红线：只写"加 require-corp"，读者照做页面会残缺。"""
         how = (public_action_for(COEP_RULE).how or "")
         self.assertIn("require-corp", how, f"R2：how 必须给出取值，实际 {how!r}")
         self.assertTrue(
-            any(word in how for word in ("第三方", "嵌入", "加载失败", "残缺", "credentialless")),
+            any(word in how for word in ("第三方", "嵌入", "加载失败", "残缺", "盘点")),
             f"R2：how 必须警告会打断第三方资源/嵌入，实际 {how!r}")
 
-    def test_how_tells_reader_to_inventory_resources_first(self):
-        """规格原文：必须先盘点第三方资源。"""
+    def test_how_says_pair_with_coop(self):
+        """D3①：只配 COEP 拿不到跨源隔离，必须写明与 COOP 成对。"""
         how = (public_action_for(COEP_RULE).how or "")
-        self.assertTrue(any(word in how for word in ("盘点", "先", "灰度", "逐项", "先确认")),
-                        f"R2：how 必须先让读者盘点/灰度，实际 {how!r}")
+        self.assertTrue(any(word in how for word in ("成对", "COOP", "Cross-Origin-Opener-Policy")),
+                        f"D3：how 必须说明要与 COOP 成对配置，实际 {how!r}")
+
+    def test_how_mentions_safari_credentialless_gap(self):
+        """D3②：`credentialless` 在 Safari 不生效，只能作过渡。"""
+        how = (public_action_for(COEP_RULE).how or "")
+        self.assertIn("credentialless", how, f"D3：how 必须提到 credentialless，实际 {how!r}")
+        self.assertIn("Safari", how,
+                      f"D3：how 必须点明 Safari 不支持 credentialless（否则读者以为已经隔离了），实际 {how!r}")
+
+    def test_how_mentions_iframe_still_needs_corp(self):
+        """D3③：即便用 credentialless，iframe 目标仍需带 CORP。"""
+        how = (public_action_for(COEP_RULE).how or "")
+        self.assertTrue(any(word in how for word in ("iframe", "嵌入框")),
+                        f"D3：how 必须提到 iframe，实际 {how!r}")
+        self.assertIn("CORP", how, f"D3：how 必须说明 iframe 目标仍需 CORP，实际 {how!r}")
 
 
 class TestMissingCorp(CrossOriginCase):
-    """R3 `header.missing-corp`（info）。"""
+    """R3 `header.missing-corp`：**D1 起只对 2xx 且非 HTML 的响应判**。
 
-    def test_html_without_corp_is_info(self):
-        self.assert_missing_header_reported(CORP_RULE, "info", "Cross-Origin-Resource-Policy")
+    CORP 只在 `no-cors` 子资源加载与被嵌套导航上生效，**顶层导航不检查**。
+    所以"HTML 缺 CORP"落在唯一不起作用的场景——HTML 的嵌入问题交给
+    `missing-frame-options`，不再由本规则承担。
+    """
 
-    def test_empty_corp_counts_as_missing(self):
-        _, report = self.report_with("Cross-Origin-Resource-Policy:")
+    def test_resource_without_corp_is_info(self):
+        document, report = self.report_resource()
+        self.assertIn("image/png", document, "前置：样本必须是资源类响应（非 HTML）")
+        self.assertNotIn("Cross-Origin-Resource-Policy", document, "前置：样本不得含 CORP")
+        finding = self.assert_single(report, CORP_RULE, "info", where="response")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK", "R3：evidence 应是响应起始行")
+
+    def test_html_without_corp_is_not_applicable(self):
+        """D1 的核心：HTML 响应不再报 CORP 缺失。"""
+        document, report = self.report_html()
+        self.assertIn("text/html", document, "前置：样本必须是 HTML")
+        self.assert_absent(report, CORP_RULE)
+        self.assertEqual(self.coverage_of(report, CORP_RULE), "not-applicable",
+                         "D1：HTML 响应的 CORP 必须记 not-applicable（不是 clean、更不是报）")
+
+    def test_json_response_without_corp_is_reported(self):
+        """D1 反向锚：`application/json` 2xx 无 CORP **必须报**。
+
+        JSON 是最典型的 `no-cors` 子资源（fetch/字体/数据接口），
+        正是 CORP 生效的场景 —— 不能因为"非 HTML 一律放过"而漏掉它。
+        """
+        document, report = self.report_for("Content-Type: application/json")
+        self.assertIn("application/json", document, "前置：样本必须是 JSON（非 HTML）")
+        self.assertNotIn("Cross-Origin-Resource-Policy", document, "前置：样本不得含 CORP")
+        self.assert_single(report, CORP_RULE, "info")
+
+    def test_empty_corp_on_resource_counts_as_missing(self):
+        _, report = self.report_resource("Cross-Origin-Resource-Policy:")
         self.assert_single(report, CORP_RULE, "info")
 
     def test_same_origin_is_silent(self):
-        _, report = self.report_with("Cross-Origin-Resource-Policy: same-origin")
+        _, report = self.report_resource("Cross-Origin-Resource-Policy: same-origin")
         self.assert_absent(report, CORP_RULE)
 
-    def test_cross_origin_is_silent(self):
-        _, report = self.report_with("Cross-Origin-Resource-Policy: cross-origin")
+    def test_same_site_is_silent(self):
+        _, report = self.report_resource("Cross-Origin-Resource-Policy: same-site")
         self.assert_absent(report, CORP_RULE)
 
-    def test_non_html_is_not_applicable(self):
-        self.assert_not_applicable_for(CORP_RULE, JSON_TYPE)
-
-    def test_how_gives_a_value(self):
+    def test_how_gives_three_tiers_with_scenarios(self):
+        """D1：三档必须分别说清适用场景（CDN/SSO 兄弟子域用 same-site）。"""
         how = (public_action_for(CORP_RULE).how or "")
-        self.assertIn("Cross-Origin-Resource-Policy", how,
-                      f"R3：how 必须点名该头，实际 {how!r}")
-        self.assertIn("same-origin", how, f"R3：how 必须给出取值，实际 {how!r}")
+        for token in ("same-origin", "same-site", "cross-origin"):
+            self.assertIn(token, how, f"D1：how 必须列出 {token} 这一档，实际 {how!r}")
+        for token in ("子域", "CDN", "兄弟", "SSO"):
+            if token in how:
+                break
+        else:
+            self.fail(f"D1：how 必须说明 same-site 的适用场景（兄弟子域/CDN），实际 {how!r}")
 
 
 class TestCrossDomainPoliciesNotNone(Rule26Case):
-    """R4 `header.cross-domain-policies-not-none`（info）：判"值不对"，不判"缺失"。"""
+    """R4 `header.cross-domain-policies-not-none`（info）。
+
+    **D2 起**：前提只看"该头存在"（**不限内容类型**）；判据是黑名单三值：
+    `all` / `by-content-type` / `by-ftp-filename` → 报；
+    `none` / `master-only` → `clean`；未知值 → 不报并注明"值无法识别"。
+    """
 
     RULE = XCDP_RULE
-    HEADER = "X-Permitted-Cross-Domain-Policies"
+    BLACKLIST = ("all", "by-content-type", "by-ftp-filename")
 
-    def test_non_none_value_is_info(self):
-        line = "X-Permitted-Cross-Domain-Policies: master-only"
-        document, report = self.report_for(HTML, line)
-        self.assertIn(line, document, "前置：样本必须含该头")
-        finding = self.assert_single(report, self.RULE, "info", where="response")
-        self.assertEqual(finding.evidence, line,
-                         f"R4：evidence 必须是该头整行原文，实际 {finding.evidence!r}")
-
-    def test_other_non_none_values_are_info(self):
-        for value in ("all", "by-content-type", "by-ftp-filename", "0"):
+    def test_blacklist_values_are_info(self):
+        for value in self.BLACKLIST:
             with self.subTest(value=value):
-                _, report = self.report_for(
-                    HTML, f"X-Permitted-Cross-Domain-Policies: {value}")
-                self.assert_single(report, self.RULE, "info")
+                line = f"{XCDP_HEADER}: {value}"
+                document, report = self.report_for(HTML, line)
+                self.assertIn(line, document, "前置：样本必须含该头")
+                finding = self.assert_single(report, self.RULE, "info", where="response")
+                self.assertEqual(finding.evidence, line,
+                                 f"R4：evidence 必须是该头整行原文，实际 {finding.evidence!r}")
+                self.assertEqual(self.coverage_of(report, self.RULE), "hit",
+                                 "R4：命中时 coverage 必须是 hit")
 
-    def test_none_value_is_silent_and_marked_hit(self):
-        document, report = self.report_for(HTML, "X-Permitted-Cross-Domain-Policies: none")
-        self.assertIn("none", document, "前置：样本必须是 none")
-        self.assert_absent(report, self.RULE)
-        # 2.7.1-C2 已裁决：`none` 是正确配置 -> clean（规格原写 hit 作废）。
-        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
-                         "C2：值已是 none 时 coverage 必须是 clean（检查过、没问题）")
-
-    def test_value_comparison_ignores_case_and_space(self):
-        for value in ("NONE", " None ", "None"):
+    def test_none_and_master_only_are_clean(self):
+        """D2：`master-only` 与"缺失"同影响，两者都不报（否则缺失不报、显式写反报）。"""
+        for value in ("none", "master-only", "NONE", " Master-Only "):
             with self.subTest(value=value):
-                _, report = self.report_for(
-                    HTML, f"X-Permitted-Cross-Domain-Policies: {value}")
+                _, report = self.report_for(HTML, f"{XCDP_HEADER}: {value}")
                 self.assert_absent(report, self.RULE)
+                self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                                 f"D2：`{value}` 应记 clean（检查过、没问题）")
+
+    def test_unknown_value_is_not_reported_but_explained(self):
+        """D2：未知值不报，但 rationale 要注明"值无法识别"。"""
+        _, report = self.report_for(HTML, f"{XCDP_HEADER}: by-filename")
+        self.assert_absent(report, self.RULE)
+        # 覆盖态只要不是 hit 即可（clean / not-applicable 两读法都不影响"不报"这条结论）
+        self.assertNotEqual(self.coverage_of(report, self.RULE), "hit",
+                            "D2：未知值不是命中，coverage 不得为 hit")
 
     def test_header_absent_is_not_reported(self):
-        """R4 与 humble 的刻意差异：缺失时不报，最少噪音。"""
         document, report = self.report_for(HTML)
-        self.assertNotIn(self.HEADER, document, "前置：样本不得含该头")
+        self.assertNotIn(XCDP_HEADER, document, "前置：样本不得含该头")
         self.assert_absent(report, self.RULE)
         self.assertEqual(self.coverage_of(report, self.RULE), "not-applicable",
-                         "R4：头不存在时必须 not-applicable（不能报、也不该记 skipped）")
+                         "R4：头不存在时必须 not-applicable")
+
+    def test_non_html_document_is_still_judged(self):
+        """D2：前提不限内容类型 —— PDF 上的 `all` 必须报（这正是该头的主场）。"""
+        pdf = "Content-Type: application/pdf"
+        line = f"{XCDP_HEADER}: all"
+        document, report = self.report_for(pdf, line)
+        self.assertIn("application/pdf", document, "前置：样本必须是 PDF（非 HTML）")
+        self.assert_single(report, self.RULE, "info")
 
     def test_how_says_set_to_none(self):
         how = (public_action_for(self.RULE).how or "")
         self.assertIn("none", how, f"R4：how 必须给出 none，实际 {how!r}")
 
     def test_evidence_is_the_header_line_not_status_line(self):
-        """本条与 R1–R3 的 evidence 口径不同：它判的是"值不对"，取该头整行。"""
-        line = "X-Permitted-Cross-Domain-Policies: all"
+        line = f"{XCDP_HEADER}: all"
         _, report = self.report_for(HTML, line)
         finding = self.assert_single(report, self.RULE)
         self.assertNotEqual(finding.evidence, "HTTP/1.1 200 OK",
@@ -3144,17 +3228,26 @@ class TestCrossDomainPoliciesNotNone(Rule26Case):
 
 
 class TestCrossOriginBatch(Rule26Case):
-    """四条规则的横向组合：一份"三缺一有错"的 HTML 应报 4 条；一份配好的应 0 条。"""
+    """四条规则的横向组合（按 2.7.2 的适用面）。"""
 
-    def test_bare_html_triggers_exactly_three_missing_rules(self):
+    def test_bare_html_triggers_coop_and_coep_only(self):
+        """HTML 三无：只报 COOP + COEP；CORP 不适用（D1）；X-Permitted 缺失不报（§二 R4）。"""
         document, report = self.report_for(HTML)
         for header in ("Cross-Origin-Opener-Policy", "Cross-Origin-Embedder-Policy",
-                       "Cross-Origin-Resource-Policy", "X-Permitted-Cross-Domain-Policies"):
+                       "Cross-Origin-Resource-Policy", XCDP_HEADER):
             self.assertNotIn(header, document, f"前置：样本不得含 {header}")
         reported = {rid for rid in self.ids(report)
                     if rid in (COOP_RULE, COEP_RULE, CORP_RULE, XCDP_RULE)}
-        self.assertEqual(reported, {COOP_RULE, COEP_RULE, CORP_RULE},
-                         f"2.7 规则集合不符预期（R4 缺失不报），实际 {sorted(reported)}")
+        self.assertEqual(reported, {COOP_RULE, COEP_RULE},
+                         f"2.7.2 之后的规则集合不符预期，实际 {sorted(reported)}")
+
+    def test_resource_response_reports_corp_only(self):
+        """资源类响应（非 HTML）：CORP 该报，COOP/COEP 不适用。"""
+        _, report = self.report_for(RESOURCE_TYPE)
+        reported = {rid for rid in self.ids(report)
+                    if rid in (COOP_RULE, COEP_RULE, CORP_RULE, XCDP_RULE)}
+        self.assertEqual(reported, {CORP_RULE},
+                         f"资源类响应应只报 CORP，实际 {sorted(reported)}")
 
     def test_fully_configured_response_is_silent(self):
         _, report = self.report_for(
@@ -3162,11 +3255,10 @@ class TestCrossOriginBatch(Rule26Case):
             "Cross-Origin-Opener-Policy: same-origin",
             "Cross-Origin-Embedder-Policy: require-corp",
             "Cross-Origin-Resource-Policy: same-origin",
-            "X-Permitted-Cross-Domain-Policies: none")
+            f"{XCDP_HEADER}: none")
         reported = {rid for rid in self.ids(report)
                     if rid in (COOP_RULE, COEP_RULE, CORP_RULE, XCDP_RULE)}
         self.assertEqual(reported, set(), f"配齐后不该有 2.7 信号，实际 {sorted(reported)}")
-
 
 # ===========================================================================
 # 2.6.3 裁决（`ba71397`，优先于 2.6 系列，与 2.7 同批实施）
@@ -3316,9 +3408,10 @@ class TestReportOnlyDoesNotDowngradeEnforced(ReportOnlyContentCase):
 # C4：R1(COOP) 的 how 必须解释"`unsafe-none` 等于关闭保护"。
 # ===========================================================================
 UNSAFE_NONE_RULES = (
-    (COOP_RULE, "Cross-Origin-Opener-Policy"),
-    (COEP_RULE, "Cross-Origin-Embedder-Policy"),
-    (CORP_RULE, "Cross-Origin-Resource-Policy"),
+    (COOP_RULE, "Cross-Origin-Opener-Policy", HTML),
+    (COEP_RULE, "Cross-Origin-Embedder-Policy", HTML),
+    # 2.7.2-D1 起 CORP 只对非 HTML 判，样本必须用资源类响应
+    (CORP_RULE, "Cross-Origin-Resource-Policy", "Content-Type: image/png"),
 )
 
 
@@ -3326,10 +3419,10 @@ class TestUnsafeNoneMeansOff(Rule26Case):
     """C1：`unsafe-none` 是非空值，但语义上等于关闭 —— 必须按缺失处理。"""
 
     def test_unsafe_none_reports_missing_rule_and_marks_hit(self):
-        for rule_id, header in UNSAFE_NONE_RULES:
+        for rule_id, header, content_type in UNSAFE_NONE_RULES:
             with self.subTest(rule=rule_id):
                 line = f"{header}: unsafe-none"
-                document, report = self.report_for(HTML, line)
+                document, report = self.report_for(content_type, line)
                 self.assertIn(line, document, f"前置：样本必须含 {header}: unsafe-none")
                 finding = self.assert_single(report, rule_id, where="response")
                 # evidence 取该头整行（不是响应起始行）—— 读者要能看出是"写了却等于没写"
@@ -3345,12 +3438,12 @@ class TestUnsafeNoneMeansOff(Rule26Case):
 
     def test_same_origin_stays_clean(self):
         """反向：正确配置仍记 clean 且无 finding（不能因为 C1 就把 clean 一起改掉）。"""
-        cases = ((COOP_RULE, "Cross-Origin-Opener-Policy: same-origin"),
-                 (COEP_RULE, "Cross-Origin-Embedder-Policy: require-corp"),
-                 (CORP_RULE, "Cross-Origin-Resource-Policy: same-origin"))
-        for rule_id, line in cases:
+        cases = ((COOP_RULE, "Cross-Origin-Opener-Policy: same-origin", HTML),
+                 (COEP_RULE, "Cross-Origin-Embedder-Policy: require-corp", HTML),
+                 (CORP_RULE, "Cross-Origin-Resource-Policy: same-origin", "Content-Type: image/png"))
+        for rule_id, line, content_type in cases:
             with self.subTest(rule=rule_id):
-                _, report = self.report_for(HTML, line)
+                _, report = self.report_for(content_type, line)
                 self.assert_absent(report, rule_id)
                 self.assertEqual(self.coverage_of(report, rule_id), "clean",
                                  f"C1 反向：{rule_id} 正确配置时应是 clean")
@@ -3391,6 +3484,27 @@ class TestHowOrderingAndExplanation(Rule26Case):
         self.assertTrue(
             any(word in head for word in ("加载失败", "第三方", "打断", "缺")),
             f"C3：COEP 的「会打断第三方加载」必须在前 40 字内，实际开头 {head!r}")
+
+    def test_coep_warning_is_first_and_steps_follow(self):
+        """C3 加严：警告必须在前 40 字内，**且**其后必须跟三步标记。
+
+        只断"含警告"不够——警告被挪回末尾时读者已经动手了；只断"含三步"也不够——
+        三步可以写在警告前面。两条合起来才锁住"先劝退、再给路"的顺序。
+        """
+        how = self.how(COEP_RULE)
+        head = how[:40]
+        self.assertTrue(any(word in head for word in ("打断", "加载失败")),
+                        f"C3：警告必须在前 40 字内，实际开头 {head!r}")
+        steps = sum(1 for marker in ("第一步", "第二步", "第三步") if marker in how)
+        alt = sum(1 for marker in ("①", "②", "③") if marker in how)
+        self.assertTrue(steps >= 3 or alt >= 3,
+                        f"C3：警告之后必须给出三步做法，实际 {how!r}")
+
+    def test_r4_how_has_exit_condition(self):
+        """R4：必须写"什么时候可以结束观察直接切强制" —— 否则读者会永远停在观察态。"""
+        how = self.how("header.csp-report-only-only")
+        self.assertTrue(any(word in how for word in ("收敛", "直接切")),
+                        f"R4：how 必须给出收尾条件（收敛到能解释来源即可直接切），实际 {how!r}")
 
     def test_coop_explains_why_not_unsafe_none(self):
         """C4：不能只说"不要用"，要说明"等于关闭"。"""

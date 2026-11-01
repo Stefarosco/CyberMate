@@ -1,0 +1,478 @@
+"""3.0-A 黑盒：humble 接入（第三方结果 → 我们的 finding 模型 + 一致性对账）。
+
+纪律（与本项目前几个阶段一致）：
+- **只读规格** `docs/3.0-A-规格.md`，不读 `src/ingest.py` 实现；
+- 全部断言走 **CLI**（`python -m src.ingest`），不 import 内部函数——契约是 CLI + JSON；
+- 每个正例自带**前置断言**（先证明样本确实含该形态，否则是空过）；
+- 判据只钉机制与字段语义，不绑具体措辞（除规格明文要求的那几句）。
+
+规格要点（§三/§四/§五/§六）：
+- 映射表 9 条；匹配前去掉 `(*)` 前缀与首尾空白，大小写不敏感；
+- 不映射的 5 条**必须保留条目**且 `rule_id=null`，不许静默丢弃；
+- `evidence` 必须是**来源原文**（humble 的 `Header` 值），不改写不补全；
+- 三种 agreement：both / third-party-only / null（不给 `--input`）；
+- 报告三节分开：`双方一致` / `仅第三方` / `仅我们自己`，不许合并成总条数；
+- `failed`（没读进来）与 `verified_in_input=false`（读进来了但对不上）必须分开。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+MISSING_SECTION = "[2. Missing HTTP Security Headers]"
+DEPRECATED_SECTION = "[4. Deprecated HTTP Response Headers/Protocols and Insecure Values]"
+INFO_SECTION = "[0. Info]"
+
+# 规格 §四 映射表（逐条钉，不从实现反射取）
+MAPPING = {
+    "Strict-Transport-Security": "header.missing-hsts",
+    "X-Frame-Options": "header.missing-frame-options",
+    "X-Content-Type-Options": "header.missing-nosniff",
+    "Referrer-Policy": "header.missing-referrer-policy",
+    "(*) Permissions-Policy": "header.missing-permissions-policy",
+    "Content-Security-Policy": "header.csp-missing",
+    "Cross-Origin-Opener-Policy": "header.missing-coop",
+    "Cross-Origin-Embedder-Policy": "header.missing-coep",
+    "Cross-Origin-Resource-Policy": "header.missing-corp",
+}
+
+# 规格 §四 明确不映射的 5 条
+UNMAPPED_HEADERS = (
+    "Clear-Site-Data",
+    "Integrity-Policy",
+    "(*) NEL",
+    "X-Permitted-Cross-Domain-Policies",
+    "Cache-Control",
+)
+
+
+def make_humble(missing=(), deprecated=(), info=None):
+    """按调研文档记录的真实 humble 结构（键名带序号）拼一份 JSON。"""
+    payload = {
+        INFO_SECTION: info if info is not None else {
+            "Generator": "humble",
+            "URL": "https://example.com",
+            "File": "har_multi_2entries.har",
+        },
+    }
+    if missing:
+        payload[MISSING_SECTION] = [
+            {"Header": header, "Details": "humble 认为该头缺失", "References": []}
+            for header in missing
+        ]
+    if deprecated:
+        payload[DEPRECATED_SECTION] = [
+            {"Issue": issue, "Details": ["humble 认为取值不当"], "References": []}
+            for issue in deprecated
+        ]
+    return payload
+
+
+# 一份"我们自己的分析"会报 Referrer-Policy / X-Frame-Options / XCTO 缺失，
+# 但 CSP 已存在（所以 csp-missing 不该报）的抓包。
+CAPTURE = (
+    "========== REQUEST ==========\r\n"
+    "GET / HTTP/1.1\r\n"
+    "Host: example.com\r\n"
+    "\r\n"
+    "========== RESPONSE ==========\r\n"
+    "HTTP/1.1 200 OK\r\n"
+    "Content-Type: text/html\r\n"
+    "Content-Security-Policy: default-src 'self'\r\n"
+    "\r\n"
+)
+
+
+class IngestCase(unittest.TestCase):
+    """公共脚手架：CLI 驱动 + 临时目录隔离（每个用例自建，禁止共用固定路径）。"""
+
+    maxDiff = None
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
+
+    # ---- 输入构造 ----
+    def write_humble(self, payload, name="humble.json"):
+        path = self.dir / name
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def write_capture_dir(self, document=CAPTURE, name="cap.raw"):
+        folder = self.dir / "captures"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_bytes(document.encode("latin-1"))
+        return folder
+
+    # ---- CLI ----
+    def run_cli(self, *args, expect_rc=0):
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", *[str(a) for a in args]],
+            cwd=str(ROOT), capture_output=True, text=True, timeout=180)
+        if expect_rc is not None:
+            self.assertEqual(
+                proc.returncode, expect_rc,
+                f"3.0-A：`src.ingest {' '.join(str(a) for a in args)}` 期望 rc={expect_rc}，"
+                f"实际 rc={proc.returncode}\nstdout={proc.stdout[-800:]}\nstderr={proc.stderr[-800:]}")
+        return proc
+
+    def ingest_json(self, *args, expect_rc=0):
+        proc = self.run_cli(*args, "--format", "json", expect_rc=expect_rc)
+        try:
+            return json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:  # pragma: no cover - 明确的失败信息
+            self.fail(f"3.0-A：--format json 的输出不是合法 JSON：{exc}\n"
+                      f"stdout={proc.stdout[:800]!r}\nstderr={proc.stderr[:400]!r}")
+
+    # ---- 断言小工具 ----
+    def entries(self, payload):
+        for key in ("entries", "findings", "items"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return value
+        self.fail(f"3.0-A：JSON 里找不到条目列表，顶层键={sorted(payload)}")
+
+    def by_header(self, payload, header):
+        for entry in self.entries(payload):
+            raw = entry.get("raw") or {}
+            if raw.get("Header") == header:
+                return entry
+        self.fail(f"3.0-A：条目里找不到 Header={header!r} 的那一条；"
+                  f"实际 Header 列表={sorted({(e.get('raw') or {}).get('Header') for e in self.entries(payload)})}")
+
+
+# ===========================================================================
+# §四 映射表：9 条逐条
+# ===========================================================================
+class TestMappingTable(IngestCase):
+    """规格 §四：9 条映射必须逐条对上，含 `(*)` 前缀、大小写、首尾空白。"""
+
+    def test_each_mapping_entry(self):
+        humble = self.write_humble(make_humble(missing=list(MAPPING)))
+        payload = self.ingest_json("humble", humble)
+        self.assertEqual(len(self.entries(payload)), len(MAPPING),
+                         "前置：9 条 humble 条目应一条不少地进入结果")
+        for header, rule_id in MAPPING.items():
+            with self.subTest(header=header):
+                entry = self.by_header(payload, header)
+                self.assertEqual(entry.get("rule_id"), rule_id,
+                                 f"3.0-A §四：`{header}` 应映射到 `{rule_id}`，"
+                                 f"实际 {entry.get('rule_id')!r}")
+
+    def test_parenthesis_prefix_is_stripped(self):
+        """`(*) Permissions-Policy` 的 `(*)` 前缀必须去掉后才能匹配。"""
+        humble = self.write_humble(make_humble(missing=["(*) Permissions-Policy"]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, "(*) Permissions-Policy")
+        self.assertEqual(entry.get("rule_id"), "header.missing-permissions-policy",
+                         f"3.0-A §四：`(*)` 前缀必须被去掉，实际 {entry.get('rule_id')!r}")
+        # 反向：前缀不能把"证据原文"也一起洗掉
+        self.assertIn("(*) Permissions-Policy", entry.get("evidence", ""),
+                      f"3.0-A §三：evidence 必须是来源原文（含 `(*)`），实际 {entry.get('evidence')!r}")
+
+    def test_matching_is_case_insensitive(self):
+        humble = self.write_humble(make_humble(missing=["x-frame-options", "REFERRER-POLICY"]))
+        payload = self.ingest_json("humble", humble)
+        self.assertEqual(self.by_header(payload, "x-frame-options").get("rule_id"),
+                         "header.missing-frame-options",
+                         "3.0-A §四：匹配必须大小写不敏感")
+        self.assertEqual(self.by_header(payload, "REFERRER-POLICY").get("rule_id"),
+                         "header.missing-referrer-policy",
+                         "3.0-A §四：匹配必须大小写不敏感")
+
+    def test_surrounding_whitespace_is_trimmed(self):
+        humble = self.write_humble(make_humble(missing=["  Referrer-Policy  "]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, "  Referrer-Policy  ")
+        self.assertEqual(entry.get("rule_id"), "header.missing-referrer-policy",
+                         "3.0-A §四：首尾空白必须被去掉")
+
+    def test_prefix_and_case_combined(self):
+        humble = self.write_humble(make_humble(missing=["  (*)   permissions-policy  "]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, "  (*)   permissions-policy  ")
+        self.assertEqual(entry.get("rule_id"), "header.missing-permissions-policy",
+                         "3.0-A §四：前缀 + 空白 + 大小写三者要能同时处理")
+
+
+# ===========================================================================
+# §四 不映射的 5 条：必须保留条目
+# ===========================================================================
+class TestUnmappedEntriesAreKept(IngestCase):
+    """规格 §四：不映射的条目 `rule_id=null`，但**必须保留**，不许静默丢弃。"""
+
+    def test_unmapped_entries_survive_with_null_rule_id(self):
+        humble = self.write_humble(make_humble(missing=list(UNMAPPED_HEADERS)))
+        payload = self.ingest_json("humble", humble)
+        self.assertEqual(len(self.entries(payload)), len(UNMAPPED_HEADERS),
+                         f"3.0-A §四：5 条未映射条目必须全部保留，实际只有 "
+                         f"{len(self.entries(payload))} 条")
+        for header in UNMAPPED_HEADERS:
+            with self.subTest(header=header):
+                entry = self.by_header(payload, header)
+                self.assertIsNone(entry.get("rule_id"),
+                                  f"3.0-A §四：`{header}` 必须 rule_id=null，"
+                                  f"实际 {entry.get('rule_id')!r}")
+
+    def test_x_permitted_is_never_hard_mapped(self):
+        """`X-Permitted-Cross-Domain-Policies` 尤其不能硬映射。
+
+        humble 判"缺失"，我们判"值不是 none" —— 语义不同。
+        硬映射会在对账时产生**假一致**（看起来双方都报了，其实是两件事）。
+        """
+        humble = self.write_humble(make_humble(missing=["X-Permitted-Cross-Domain-Policies"]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, "X-Permitted-Cross-Domain-Policies")
+        self.assertIsNone(entry.get("rule_id"),
+                          "3.0-A §四：X-Permitted 必须 rule_id=null（语义不同，硬映射会造假一致）")
+        self.assertNotEqual(entry.get("rule_id"), "header.cross-domain-policies-not-none",
+                            "3.0-A §四：不许把 humble 的「缺失」硬映射到我们的「值不是 none」")
+
+    def test_unmapped_entries_are_labelled_in_output(self):
+        """未映射条目要标"来源建议，本工具未覆盖"，不能看起来像我们认了这条。"""
+        humble = self.write_humble(make_humble(missing=["Clear-Site-Data"]))
+        proc = self.run_cli("humble", humble)
+        text = proc.stdout
+        self.assertIn("Clear-Site-Data", text, "3.0-A：未映射条目必须出现在人读输出里")
+        self.assertTrue(
+            any(word in text for word in ("未覆盖", "来源建议", "未映射")),
+            f"3.0-A §四：未映射条目必须标明「本工具未覆盖」，实际输出片段 {text[:600]!r}")
+
+    def test_mapped_and_unmapped_split_in_summary(self):
+        humble = self.write_humble(make_humble(
+            missing=list(MAPPING) + list(UNMAPPED_HEADERS)))
+        payload = self.ingest_json("humble", humble)
+        summary = payload.get("summary") or {}
+        self.assertEqual(summary.get("entries"), len(MAPPING) + len(UNMAPPED_HEADERS),
+                         f"3.0-A：summary.entries 应等于全部条目数，实际 {summary.get('entries')}")
+        self.assertEqual(summary.get("mapped"), len(MAPPING),
+                         f"3.0-A：summary.mapped 应为 9，实际 {summary.get('mapped')}")
+        self.assertEqual(summary.get("unmapped"), len(UNMAPPED_HEADERS),
+                         f"3.0-A：summary.unmapped 应为 5，实际 {summary.get('unmapped')}")
+        self.assertEqual(summary.get("mapped", 0) + summary.get("unmapped", 0),
+                         summary.get("entries"),
+                         "3.0-A：mapped + unmapped 必须等于 entries（可复算）")
+
+
+# ===========================================================================
+# §三 evidence 必须是来源原文
+# ===========================================================================
+class TestEvidenceIsThirdPartyText(IngestCase):
+    """规格 §三/§六：evidence 是来源工具的原文片段，不许改写、不许补全。"""
+
+    def test_evidence_equals_source_header_value(self):
+        header = "(*) Permissions-Policy"
+        humble = self.write_humble(make_humble(missing=[header]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, header)
+        self.assertIn(header, entry.get("evidence", ""),
+                      f"3.0-A §三：evidence 必须保留来源原文（含 `(*)`），"
+                      f"实际 {entry.get('evidence')!r}")
+        self.assertEqual(entry.get("evidence_source"), "third-party",
+                         "3.0-A §三：evidence_source 固定为 third-party")
+
+    def test_evidence_is_not_our_own_evidence(self):
+        """不许把我们自己抓到的证据行塞进第三方条目。"""
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        capture_dir = self.write_capture_dir()
+        payload = self.ingest_json("humble", humble, "--input", capture_dir)
+        entry = self.by_header(payload, "Referrer-Policy")
+        evidence = entry.get("evidence") or ""
+        self.assertNotIn("HTTP/1.1 200 OK", evidence,
+                         f"3.0-A §六：第三方条目的 evidence 不得塞我们的证据行，实际 {evidence!r}")
+        self.assertNotIn("=====", evidence,
+                         f"3.0-A §六：evidence 不得包含抓包标记行，实际 {evidence!r}")
+
+    def test_raw_is_preserved(self):
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        payload = self.ingest_json("humble", humble)
+        entry = self.by_header(payload, "Referrer-Policy")
+        self.assertIn("raw", entry, "3.0-A §三：必须保留 raw 原始条目以便追溯")
+        self.assertEqual(entry["raw"].get("Header"), "Referrer-Policy",
+                         "3.0-A §三：raw.Header 必须是来源原值")
+
+
+# ===========================================================================
+# §五 三种 agreement
+# ===========================================================================
+class TestAgreementModes(IngestCase):
+    """规格 §五：both / third-party-only / null（不给 --input）。"""
+
+    def test_no_input_means_unverified_and_null_agreement(self):
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        payload = self.ingest_json("humble", humble)
+        for entry in self.entries(payload):
+            with self.subTest(header=(entry.get("raw") or {}).get("Header")):
+                self.assertIsNone(entry.get("verified_in_input"),
+                                  "3.0-A §五：不给 --input 时 verified_in_input 必须是 null")
+                self.assertIsNone(entry.get("agreement"),
+                                  "3.0-A §五：不给 --input 时 agreement 必须是 null")
+
+    def test_no_input_output_says_not_reconciled(self):
+        """输出里必须写明"未与输入对账"，否则读者会以为已经核过。"""
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        proc = self.run_cli("humble", humble)
+        self.assertIn("未与输入对账", proc.stdout,
+                      f"3.0-A §五：无 --input 时必须写明未对账，实际输出 {proc.stdout[:600]!r}")
+
+    def test_both_when_we_also_report_the_rule(self):
+        """我们自己的分析也报 Referrer-Policy 缺失 -> both / verified=true。"""
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        capture_dir = self.write_capture_dir()
+        payload = self.ingest_json("humble", humble, "--input", capture_dir)
+        entry = self.by_header(payload, "Referrer-Policy")
+        self.assertIs(entry.get("verified_in_input"), True,
+                      f"3.0-A §五：双方都报应 verified_in_input=true，实际 {entry.get('verified_in_input')!r}")
+        self.assertEqual(entry.get("agreement"), "both",
+                         f"3.0-A §五：双方都报应 agreement=both，实际 {entry.get('agreement')!r}")
+
+    def test_third_party_only_when_we_do_not_report_it(self):
+        """抓包里已有 CSP，我们不会报 csp-missing -> third-party-only / verified=false。"""
+        humble = self.write_humble(make_humble(missing=["Content-Security-Policy"]))
+        capture_dir = self.write_capture_dir()
+        payload = self.ingest_json("humble", humble, "--input", capture_dir)
+        entry = self.by_header(payload, "Content-Security-Policy")
+        self.assertIs(entry.get("verified_in_input"), False,
+                      "3.0-A §五：我们对不上时应 verified_in_input=false")
+        self.assertEqual(entry.get("agreement"), "third-party-only",
+                         f"3.0-A §五：应 agreement=third-party-only，实际 {entry.get('agreement')!r}")
+
+    def test_summary_counts_agree_with_entries(self):
+        humble = self.write_humble(make_humble(
+            missing=["Referrer-Policy", "Content-Security-Policy"]))
+        capture_dir = self.write_capture_dir()
+        payload = self.ingest_json("humble", humble, "--input", capture_dir)
+        summary = payload.get("summary") or {}
+        both = sum(1 for e in self.entries(payload) if e.get("agreement") == "both")
+        third = sum(1 for e in self.entries(payload) if e.get("agreement") == "third-party-only")
+        self.assertEqual(summary.get("both"), both,
+                         f"3.0-A：summary.both 必须由条目复算，实际 {summary.get('both')} vs {both}")
+        self.assertEqual(summary.get("third_party_only"), third,
+                         f"3.0-A：summary.third_party_only 必须由条目复算，"
+                         f"实际 {summary.get('third_party_only')} vs {third}")
+
+
+# ===========================================================================
+# §五 报告三节必须分开
+# ===========================================================================
+class TestThreeSectionsAreSeparate(IngestCase):
+    """规格 §五：`双方一致` / `仅第三方` / `仅我们自己` 三节分开，不许合并成总条数。"""
+
+    def render(self, humble_payload, with_input=True):
+        humble = self.write_humble(humble_payload)
+        if with_input:
+            capture_dir = self.write_capture_dir()
+            return self.run_cli("humble", humble, "--input", capture_dir).stdout
+        return self.run_cli("humble", humble).stdout
+
+    def test_all_three_sections_present(self):
+        text = self.render(make_humble(missing=["Referrer-Policy"]))
+        for section in ("双方一致", "仅第三方", "仅我们自己"):
+            self.assertIn(section, text,
+                          f"3.0-A §五：报告必须有「{section}」这一节，实际输出缺它")
+
+    def test_ours_only_section_is_not_always_empty(self):
+        """必须有"只报我们"的样本，否则那一节永远是空的，等于没验。
+
+        抓包缺 Referrer-Policy / X-Frame-Options / XCTO 等多个头，
+        而 humble 只报 1 条 —— 我们独有的信号一定非空。
+        """
+        text = self.render(make_humble(missing=["Referrer-Policy"]))
+        start = text.index("仅我们自己")
+        tail = text[start:start + 1200]
+        numbers = [int(token) for token in __import__("re").findall(r"\d+", tail[:200])]
+        self.assertTrue(numbers, f"3.0-A §五：仅我们自己 一节必须给出条数，实际 {tail[:200]!r}")
+        self.assertGreater(max(numbers), 0,
+                           f"3.0-A §五：仅我们自己 必须有内容（否则该节等于没验），实际 {tail[:200]!r}")
+
+    def test_third_party_only_section_lists_the_entry(self):
+        text = self.render(make_humble(missing=["Content-Security-Policy"]))
+        start = text.index("仅第三方")
+        tail = text[start:start + 800]
+        self.assertIn("Content-Security-Policy", tail,
+                      f"3.0-A §五：仅第三方 一节必须列出该条目，实际 {tail[:400]!r}")
+
+    def test_sections_are_not_merged_into_one_total(self):
+        """三节各有各的条数，不能只给一个合并总数。"""
+        text = self.render(make_humble(missing=["Referrer-Policy"]))
+        positions = [text.index(name) for name in ("双方一致", "仅第三方", "仅我们自己")]
+        self.assertEqual(positions, sorted(positions),
+                         "3.0-A §五：三节应按固定顺序出现")
+        self.assertGreater(len(set(positions)), 2,
+                           "3.0-A §五：三节必须是三个独立小节，不能合并")
+
+
+# ===========================================================================
+# §六 failed 与 verified=false 不许混
+# ===========================================================================
+class TestFailedIsNotUnverified(IngestCase):
+    """规格 §六：`failed` 是"没读进来"，`verified_in_input=false` 是"读进来了但对不上"。"""
+
+    def test_broken_humble_json_is_a_failure_not_unverified(self):
+        broken = self.dir / "broken.json"
+        broken.write_text("{ this is not json", encoding="utf-8")
+        proc = self.run_cli("humble", broken, expect_rc=None)
+        self.assertNotEqual(proc.returncode, 0,
+                            "3.0-A §六：humble JSON 读不进来时必须非零退出，"
+                            f"实际 rc={proc.returncode}")
+        self.assertIn("失败", proc.stdout + proc.stderr,
+                      "3.0-A §六：读不进来必须报「失败」，而不是当成「对不上」")
+
+    def test_verified_false_records_no_failure(self):
+        """读进来了但对不上 -> failed=0，只是 verified_in_input=false。"""
+        humble = self.write_humble(make_humble(missing=["Content-Security-Policy"]))
+        capture_dir = self.write_capture_dir()
+        payload = self.ingest_json("humble", humble, "--input", capture_dir)
+        summary = payload.get("summary") or {}
+        self.assertEqual(summary.get("failed", 0), 0,
+                         f"3.0-A §六：对不上不是读失败，summary.failed 必须为 0，"
+                         f"实际 {summary.get('failed')}")
+        entry = self.by_header(payload, "Content-Security-Policy")
+        self.assertIs(entry.get("verified_in_input"), False,
+                      "3.0-A §六：对不上应体现在 verified_in_input=false 上")
+
+    def test_unreadable_input_is_not_reported_as_third_party_only(self):
+        """抓包目录读不进来时，条目不能记成 `third-party-only`。
+
+        规格 §六 的红线：`failed`（没读进来）与 `verified_in_input=false`（读进来了但对不上）
+        必须分开。若一份输入都没读到，却把 humble 的每条都标成"仅第三方"，
+        读者会以为"我们查了、但没报" —— 那是把"没查"说成"没报"，
+        与本项目从 2.5 起一直在防的 not-applicable / clean 混用是同一个错误。
+        """
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        missing_dir = self.dir / "no_such_dir"
+        payload = self.ingest_json("humble", humble, "--input", missing_dir, expect_rc=None)
+        summary = payload.get("summary") or {}
+        # 前置：确实一份输入都没读进来（否则这条用例测的不是这个场景）
+        self.assertGreaterEqual(summary.get("inputs_failed", 0), 1,
+                                f"3.0-A §六：读失败必须被计数，实际 summary={summary}")
+        self.assertEqual(summary.get("inputs_ok", 0), 0,
+                         f"前置：本场景应一份输入都没读成功，实际 {summary.get('inputs_ok')}")
+        self.assertFalse(summary.get("reconciled"),
+                         "3.0-A §六：一份输入都没读进来，却声称已对账（reconciled=true）")
+        for entry in self.entries(payload):
+            with self.subTest(header=(entry.get("raw") or {}).get("Header")):
+                self.assertNotEqual(
+                    entry.get("agreement"), "third-party-only",
+                    "3.0-A §六：读不进来不等于「我们没报」。"
+                    f"该条目被标成 third-party-only（{entry.get('agreement')}），"
+                    "把 failed 混成了 verified_in_input=false")
+
+    def test_unreadable_input_still_reports_failure(self):
+        """读失败必须被明确报出来（这一半实现已经做到，钉住防退）。"""
+        humble = self.write_humble(make_humble(missing=["Referrer-Policy"]))
+        missing_dir = self.dir / "no_such_dir"
+        payload = self.ingest_json("humble", humble, "--input", missing_dir, expect_rc=None)
+        summary = payload.get("summary") or {}
+        self.assertGreaterEqual(summary.get("inputs_failed", 0), 1,
+                                f"3.0-A §六：summary 必须给出 inputs_failed，实际 {summary}")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()
