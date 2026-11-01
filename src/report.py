@@ -540,20 +540,19 @@ def render_third_party(meta) -> list[str]:
     mapped_n = sum(1 for entry in entries if entry.get("rule_id"))
     eq_n = len(equivalents)
     lines = [f"## 第三方建议（humble，未在本工具复核）（{len(entries)} 条）", ""]
+    # 节首引用块最多两行：一行构成、一行约束（三行会让人以为有三批）
     lines.append(
-        f"> humble 输出 {len(entries)} 条 → 纳入对账 {mapped_n} / 本工具无对应规则 {unmapped_n}"
-        + (f"；另有 {eq_n} 条同义异节条目单独列出" if eq_n else "")
+        f"> humble 输出 {len(entries)} 条 → 纳入对账 {mapped_n}"
+        f"（其中 {verified} 条本工具也在同一份输入里报了同一规则）"
+        f" / 本工具无对应规则 {unmapped_n}"
+        + (f" / 另有 {eq_n} 条同义异节单列" if eq_n else "")
+        + "。"
     )
-    lines.append(
-        f"> 另有 {len(entries)} 条来自 humble 的建议，"
-        f"其中 {verified} 条在本工具同一份输入上也报了同一规则。"
-        "这批条目不进上面的结论计数、不进「现在就要动手」、不参与 --fail-on 与退出码。"
-    )
+    constraint = ("> 这批条目不进结论计数、不进「现在就要动手」、"
+                  "不参与 --fail-on 与退出码")
     if hidden:
-        lines.append(f"> 另有 {hidden} 条被 min-severity 隐藏。")
-    if unmapped_n:
-        lines.append(f"> 其中 {unmapped_n} 条本工具没有对应规则，"
-                     "标「来源建议，本工具未覆盖」（这类不是漏报：我们没有这条判据）。")
+        constraint += f"；另有 {hidden} 条被 min-severity 隐藏"
+    lines.append(constraint + "。")
     lines.append("")
     lines.append("| 第三方条目 | 本工具对应规则 | 复核状态 |")
     lines.append("| --- | --- | --- |")
