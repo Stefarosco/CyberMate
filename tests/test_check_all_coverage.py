@@ -147,9 +147,9 @@ class TestGateSelfRegistration(unittest.TestCase):
         """
         expected = {gate["label"] for gate in self.gates if not gate["slow"]}
         expected |= set(self.inline) - set(self.inline_slow)
-        self.assertEqual(len(self.executed), len(expected),
-                         f"跑了 {len(self.executed)} 项，发现面推出应为 {len(expected)} 项："
-                         f"{sorted(expected)}")
+        # 集合相等，不是只比长度：求和相等只证明总数没丢，集合相等才证明没有重复/错位。
+        self.assertEqual(set(self.executed), expected,
+                         f"执行项 {sorted(set(self.executed))} ≠ 发现面 {sorted(expected)}")
         self.assertGreaterEqual(len(expected), 1, "前置：发现面不该为空")
 
     def test_zap_layers_both_really_ran(self):
