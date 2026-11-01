@@ -39,6 +39,9 @@ ROOT = Path(__file__).resolve().parent.parent
 # 否则"登记的发现面"就是一棵可被测试临时改写的共享状态（真发生过竞态）。
 TOOLS = Path(os.environ.get("CYBERMATE_TOOLS_DIR") or (ROOT / "tools"))
 RESULTS = []
+# 判决的第二来源：即使有人把 RESULTS.append 删掉（变异），
+# "打印过 [FAIL]" 也必须让门禁失败——告警不能走被检查的那条通路。
+PRINTED_FAILURES = []
 
 # 由本文件自己执行、不在 tools/ 里的检查项（也要登记，才能与"实际跑了什么"对账）
 INLINE_LABELS = (
@@ -95,6 +98,8 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
                           encoding="utf-8", errors="replace")
     ok = proc.returncode in ok_codes
     RESULTS.append((name, ok, proc))
+    if not ok:
+        PRINTED_FAILURES.append(name)
     tail = (proc.stdout or proc.stderr or "").strip().splitlines()
     print(f"[{'PASS' if ok else 'FAIL'}] {name}")
     for line in tail[-2:]:
@@ -104,6 +109,8 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
 
 def record(name, ok, detail):
     RESULTS.append((name, ok, None))
+    if not ok:
+        PRINTED_FAILURES.append(name)
     print(f"[{'PASS' if ok else 'FAIL'}] {name}\n        {detail}")
 
 
@@ -193,7 +200,7 @@ def main():
     elif len(executed) != len(set(executed)):
         record("门禁登记自检", False, "同名检查出现两次（会掩盖其中一项失败）")
 
-    bad = [name for name, ok, _ in RESULTS if not ok]
+    bad = sorted({name for name, ok, _ in RESULTS if not ok} | set(PRINTED_FAILURES))
     print()
     if bad:
         print(f"未通过 {len(bad)} 项：" + "、".join(bad))

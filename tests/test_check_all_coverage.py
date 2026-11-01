@@ -151,6 +151,22 @@ class TestGateSelfRegistration(unittest.TestCase):
                           self.output, re.M)
         self.assertIsNotNone(match, f"输出里没有状态指纹：{self.output.splitlines()[:3]}")
 
+    def test_failure_has_a_second_independent_source(self):
+        """判决不许只依赖 RESULTS：`record()` 记失败时必须同时进 PRINTED_FAILURES。
+
+        评审方的变异：删掉 record() 里的 RESULTS.append →
+        告警照打、判决却是绿的。第二来源就是为这一刻存在的。
+        """
+        sys.path.insert(0, str(TOOLS))
+        import check_all
+        check_all.RESULTS.clear()
+        check_all.PRINTED_FAILURES.clear()
+        check_all.record("假失败探针", False, "detail")
+        self.assertIn("假失败探针", check_all.PRINTED_FAILURES,
+                      "record() 失败时必须进 PRINTED_FAILURES（否则判决仍会绿）")
+        check_all.PRINTED_FAILURES.clear()
+        check_all.RESULTS.clear()
+
     def test_alarm_and_verdict_share_one_source(self):
         """告警与判决必须同源：打印了 [FAIL] 就必须 rc!=0，反之亦然。
 
