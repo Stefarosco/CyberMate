@@ -134,6 +134,54 @@ class TestGateSelfRegistration(unittest.TestCase):
             re.search(r"inputs \d+ / ok \d+ / failed \d+", self.output),
             "门禁输出里没有真实的 inputs/ok/failed 统计行")
 
+    def test_output_carries_state_fingerprint(self):
+        """门禁输出必须自带"这是哪棵树"——HEAD + 工作树状态。
+
+        评审方拿到一段输出就能确认它验的是哪棵树；否则"我看的是旧锚"这种事会反复发生。
+        """
+        match = re.search(r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动)$",
+                          self.output, re.M)
+        self.assertIsNotNone(match, f"输出里没有状态指纹：{self.output.splitlines()[:3]}")
+
+    def test_alarm_and_verdict_share_one_source(self):
+        """告警与判决必须同源：打印了 [FAIL] 就必须 rc!=0，反之亦然。
+
+        这是评审方那处变异的正解——它把 record() 改成"打印 FAIL 但仍记 True"，
+        于是告警响了、判决却是绿的，而所有断言都在看标签。
+        """
+        has_fail = "[FAIL]" in self.output
+        self.assertEqual(has_fail, self.rc != 0,
+                         f"告警与判决不同源：输出含 [FAIL]={has_fail}，rc={self.rc}")
+
+    def test_meta_file_has_no_hardcoded_checklist(self):
+        """本文件自己不许回退成"手写清单"——这是被反复报的同一个形状，钉死它。
+
+        判据是**形态**不是名字：模块级常量里的字符串元组/列表，元素是真标签
+        （不带换行、长度 >= 3 项）就算清单。`PROBE`（多行脚本，含换行）和
+        单项的其它常量自然不算——所以这里是规则，不是白名单。
+        """
+        tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+        offenders = []
+        newline = chr(10)
+        for node in tree.body:
+            if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+                continue
+            name = getattr(node.targets[0], "id", "")
+            if not name.isupper():
+                continue
+            value = node.value
+            if not isinstance(value, (ast.Tuple, ast.List)):
+                continue
+            items = []
+            for element in value.elts:
+                if not (isinstance(element, ast.Constant) and isinstance(element.value, str)):
+                    items = []
+                    break
+                items.append(element.value)
+            if len(items) >= 3 and all(newline not in item for item in items):
+                offenders.append(f"{name}[{len(items)}]")
+        self.assertEqual(offenders, [], f"本文件又出现了手写清单常量：{offenders}")
+
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
         probe = TOOLS / "zz_selfreg_probe.py"

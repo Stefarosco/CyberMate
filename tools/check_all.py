@@ -109,7 +109,17 @@ def main():
     ap.add_argument("--skip-slow", action="store_true", help="跳过全量用例")
     args = ap.parse_args()
 
-    print(f"=== CyberMate 结项自检（{ROOT}）===\n")
+    print(f"=== CyberMate 结项自检（{ROOT}）===")
+    # 状态指纹：每个读输出的人（和每个评审 Agent）第一眼就能确认"这是哪棵树"。
+    # 反复被拿旧锚报同一个已修问题，根因就是输出里没有"我验的是哪棵树"。
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
+                              capture_output=True, text=True).stdout.strip() or "unknown"
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
+                               capture_output=True, text=True).stdout.strip()
+    except OSError:
+        head, dirty = "unknown", ""
+    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}\n")
 
     gates = discover_gates()
     if not gates:
