@@ -12,6 +12,7 @@
 
 import sys
 import tempfile
+import os
 import unittest
 from pathlib import Path
 
@@ -633,7 +634,9 @@ class TestThirdPartyDoesNotAffectGates(unittest.TestCase):
         handle.close()
         code = rp.main(["data/real/har_httpbin_post.har", "--third-party", handle.name,
                         "--fail-on", "high", "--no-timestamp",
-                        "-o", "data/reports/_tp_gate.md"])
+                        # 2 BOT：这里原写固定仓库路径 data/reports/_tp_gate.md，
+                        # 并发跑全量时会互相覆盖半截写入 → 随机假红（flaky）。
+                        "-o", os.path.join(tempfile.mkdtemp(), "_tp_gate.md")])
         self.assertEqual(code, 0,
                          "C7.2：第三方 high 不得让流水线红（它没经过我们的判据）")
 
