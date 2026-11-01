@@ -114,6 +114,26 @@ class TestGateSelfRegistration(unittest.TestCase):
         duplicates = sorted({name for name in self.executed if self.executed.count(name) > 1})
         self.assertEqual(duplicates, [], f"同名检查出现两次（会掩盖其中一项失败）：{duplicates}")
 
+    def test_at_least_seven_items(self):
+        """独立于登记表的数量下限：连 INLINE 表一起被删也会被这条兜住。"""
+        self.assertGreaterEqual(len(self.executed), 7,
+                                f"门禁只跑了 {len(self.executed)} 项：{self.executed}")
+
+    def test_zap_layers_both_really_ran(self):
+        """三层语义证据：ZAP 两个视角各跑一次（只有真跑才会各印一行 reconciled=）。
+
+        这条不看标签表——**删掉 ZAP 那一层的 tuple 条目，这里会从 2 变 1**。
+        """
+        occurrences = len(re.findall(r"reconciled=", self.output))
+        self.assertEqual(occurrences, 2,
+                         f"ZAP 只跑了 {occurrences} 层（应为 data/wire + data/real 各一次）")
+
+    def test_corpus_summary_line_present(self):
+        """真实语料那一项必须真的产出 inputs/ok/failed 统计，而不是只印个 PASS。"""
+        self.assertIsNotNone(
+            re.search(r"inputs \d+ / ok \d+ / failed \d+", self.output),
+            "门禁输出里没有真实的 inputs/ok/failed 统计行")
+
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
         probe = TOOLS / "zz_selfreg_probe.py"
