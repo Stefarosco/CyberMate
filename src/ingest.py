@@ -210,6 +210,8 @@ def build_entry(entry: HumbleEntry) -> dict:
         "severity": severity_for(rule_id),
         "evidence": entry.header,        # N3：来源原文整串，保留 (*) 前缀
         "evidence_normalized": normalize_header(entry.header),  # 匹配键
+        "transaction": None,             # W1：humble 按文件计，不区分事务
+        "transaction_note": "humble 按文件计，不区分事务",
         "evidence_source": "third-party",
         "verified_in_input": None,
         "agreement": None,
@@ -237,6 +239,7 @@ def analyze_inputs(inputs: list[str]) -> tuple[dict, list[dict]]:
         for finding in item.findings:
             findings.append({
                 "input": item.label,
+                "transaction": finding.transaction,   # W1：事务定位（humble 不区分事务）
                 "rule_id": finding.rule_id,
                 "severity": finding.severity,
                 "evidence": finding.evidence,
@@ -316,6 +319,42 @@ def reconcile(entries: list[dict], ours: list[dict],
             "ours_only": ours_only, "out_of_scope": out_of_scope}
 
 
+def load_enabled_headers(path: str | Path) -> list[str]:
+    """读 ``[1. Enabled HTTP Security Headers]`` 的头名（W2 反向核对用）。"""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    names = []
+    for item in _find_section(payload, "Enabled HTTP Security Headers"):
+        if isinstance(item, dict) and "Header" in item:
+            names.append(str(item["Header"]))
+    return names
+
+
+def find_contradictions(humble_path: str | Path, scoped: list[dict]) -> list[dict]:
+    """W2：humble 说这个头「存在」，我们却在同一文件的某个事务上判它「缺失」。
+
+    只提示，不自动判定谁对——两边可能说的是不同事务（humble 按文件计）。
+    """
+    contradictions = []
+    for header in load_enabled_headers(humble_path):
+        rule_id = map_header(header)
+        if rule_id is None:
+            continue
+        hits = [finding for finding in scoped if finding["rule_id"] == rule_id]
+        if not hits:
+            continue
+        transactions = sorted({finding.get("transaction") for finding in hits
+                              if finding.get("transaction") is not None})
+        contradictions.append({
+            "rule_id": rule_id,
+            "ours": {"input": hits[0]["input"], "transaction": hits[0].get("transaction")},
+            "theirs": {"section": "1. Enabled", "header": header,
+                       "note": "humble 的 Enabled 节列了该头（按文件计，不区分事务）"},
+            "explain": ("两边说的可能是不同事务：humble 按文件聚合，"
+                        f"我们在这份文件的事务 {transactions} 上判该头缺失"),
+        })
+    return contradictions
+
+
 def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     humble_entries = [build_entry(entry) for entry in load_humble(humble_path)]
     mapped = [entry for entry in humble_entries if entry["rule_id"]]
@@ -324,6 +363,7 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         "humble_file": str(humble_path).replace("\\", "/"),
         "entries": humble_entries,
         "deprecated_known": load_deprecated_known(humble_path),
+        "contradictions": [],
     }
     summary = {
         "source": SOURCE_NAME,
@@ -395,6 +435,7 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
         return payload
     payload["reconciled_input"] = scope_name or "（未定位到 humble 分析的那份输入，按全部输入对账）"
+    payload["contradictions"] = find_contradictions(humble_path, scoped)
     payload.setdefault("note", "")
     sections = reconcile(mapped, scoped, ours)
     # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
@@ -530,7 +571,10 @@ def build_markdown(payload: dict) -> str:
     for finding in ours_only:
         rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
     for rule_id in sorted(rule_counts):
-        lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
+        txns = sorted({finding.get("transaction") for finding in ours_only
+                       if finding["rule_id"] == rule_id and finding.get("transaction") is not None})
+        mark = f"（t{',t'.join(str(item) for item in txns)}）" if txns else ""
+        lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条{mark}")
     lines.append("")
 
     # ④ 范围外
@@ -547,6 +591,16 @@ def build_markdown(payload: dict) -> str:
     for rule_id in sorted(outer_counts):
         lines.append(f"- `{rule_id}`：{outer_counts[rule_id]} 条")
     lines.append("")
+
+    # ④.5 contradictions（只提示）
+    contradictions = payload.get("contradictions") or []
+    if contradictions:
+        lines += ["", f"## 口径提示：humble 说「有」、我们在别的事务上说「缺」（{len(contradictions)} 条）", ""]
+        for item in contradictions:
+            lines.append(
+                f"- `{item['rule_id']}`：{item['explain']}（只提示，不判定谁对）"
+            )
+        lines.append("")
 
     # ⑤ 未映射（两类）
     lines += ["## 未映射条目（分两类：我们确实不做 / 节不对但将来可映射）", ""]
