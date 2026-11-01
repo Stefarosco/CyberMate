@@ -358,6 +358,40 @@ def find_contradictions(humble_path: str | Path, scoped: list[dict]) -> list[dic
     return contradictions
 
 
+EQUIVALENT_MAP = {
+    "content-security-policy (unsafe inline)": "header.weak-csp",
+    "content-security-policy (too permissive sources)": "header.csp-wildcard-allowlist",
+}
+
+
+def load_equivalent_entries(path: str | Path) -> list[dict]:
+    """3.0-A.3-W3：Deprecated 节里"同义异节"的条目。
+
+    **不套 rule_id**（语义同、判定条件不同），因此不计入 both，
+    但必须出现在输出里，否则读者会以为这些是我们没发现的。
+    """
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = []
+    for item in _find_section(payload, DEPRECATED_SECTION):
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("Header") or item.get("Issue") or "")
+        target = EQUIVALENT_MAP.get(normalize_header(label))
+        if target is None:
+            continue
+        entries.append({
+            "source": SOURCE_NAME,
+            "section": "4. Deprecated",
+            "evidence": label,
+            "evidence_source": "third-party",
+            "equivalent_of": target,
+            "rule_id": None,
+            "note": ("同义异节：语义等同我们的规则，但 humble 判的是「有但配错」，"
+                     "我们判的是「缺失/弱来源」，因此不套 rule_id、不计入 both"),
+        })
+    return entries
+
+
 def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     humble_entries = [build_entry(entry) for entry in load_humble(humble_path)]
     mapped = [entry for entry in humble_entries if entry["rule_id"]]
@@ -367,6 +401,7 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         "entries": humble_entries,
         "deprecated_known": load_deprecated_known(humble_path),
         "contradictions": [],
+        "equivalent_entries": load_equivalent_entries(humble_path),
     }
     summary = {
         "source": SOURCE_NAME,

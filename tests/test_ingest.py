@@ -258,7 +258,7 @@ class TestExitCodesAndFixedKeys(unittest.TestCase):
 
     FIXED_KEYS = {"source", "humble_file", "entries", "deprecated_known",
                   "reconciled_input", "sections", "out_of_scope_section",
-                  "summary", "note", "contradictions"}
+                  "summary", "note", "contradictions", "equivalent_entries"}
 
     def test_rc_zero_on_success(self):
         self.assertEqual(ig.main(["humble", str(SAMPLE), "--input", "data/real/",

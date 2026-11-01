@@ -503,6 +503,15 @@ def render_third_party(meta) -> list[str]:
         "这批条目不进上面的结论计数，也不进「现在就要动手」清单。",
         "",
     ]
+    equivalents = payload.get("equivalent_entries") or []
+    if equivalents:
+        lines += ["", "### 同义异节（不套 rule_id、不计入 both）", ""]
+        for item in equivalents:
+            lines.append(
+                f"- `{item['evidence']}` ≈ 我们的 `{item['equivalent_of']}`"
+                "（humble 判「有但配错」，我们判「缺失/弱来源」，不套 rule_id）"
+            )
+        lines.append("")
     for entry in entries:
         flag = entry.get("verified_in_input")
         if flag is True:
