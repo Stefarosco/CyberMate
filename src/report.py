@@ -992,6 +992,10 @@ def render_markdown(results, *, meta) -> str:
             continue
         lines.append(f"- 格式：{item.source_format}")
         lines.append(f"- 事务数：{item.transactions}")
+        # 3BOT：适配器**改写过输入**（版本串归一 / 正文不承载 / queryString 忽略）时必须说出来。
+        # 证据行保留原文（`h2 200`），但"我们对它做了什么"不能只留在 notes 变量里。
+        for note in (item.notes or []):
+            lines.append(f"- 输入注记：{markdown_text(note)}")
         shown = _visible_findings(item, meta["min_severity"])
         # 2.4.7-X1：只做**渲染层**合并——同规则同类别（分析类 cookie）收成一行，
         # findings / aggregates / 不变量一律不动，逐条证据仍可用 --json 查到。
@@ -1297,6 +1301,9 @@ def render_html(results, *, meta) -> str:
                 f"<code>{escape_html(item.error or '')}</code></p>"
             )
             continue
+        for note in (item.notes or []):
+            # 3BOT：改写输入必须出现在报告里（版本串归一 / 正文不承载 / queryString 忽略）
+            body.append(f"<p class=\"meta\">输入注记：{escape_html(note)}</p>")
         body.append(
             "<p class=\"meta\">"
             f"格式：{escape_html(item.source_format)} ｜ "

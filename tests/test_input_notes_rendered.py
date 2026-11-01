@@ -1,0 +1,73 @@
+"""适配器改写过输入时，报告必须把它说出来。
+
+3BOT 的原话：
+
+> 证据行仍写 `h2 200`（原始串）——**证据忠实、结论透明，但"改写输入"没说**。
+> 这工具的卖点是"每条结论可回溯"，**改写输入却不说，是会被客户抓到的那类小事**。
+
+具体到本项目的三种改写：
+- 版本串归一（`h2` → `HTTP/2.0`，HAR 的常见写法）
+- 宽松正文模式（声明长度与实际不符时降级不抛错）
+- HAR 的 `queryString` 数组被忽略（query 一律取 URL 原文）
+
+这些都在 `LoadedExchange.notes` 里，但**只存在于变量里就等于没告诉读者**。
+"""
+
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+import report as rp         # noqa: E402
+
+H2_HAR = PROJECT_ROOT / "data" / "formats" / "h2" / "wire_csp-two-headers.h2.har"
+
+
+class TestInputNotesAreRendered(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        md = Path(cls.tmp.name) / "r.md"
+        html = Path(cls.tmp.name) / "r.html"
+        assert rp.main([str(H2_HAR), "--no-timestamp", "-o", str(md)]) == 0
+        assert rp.main([str(H2_HAR), "--no-timestamp", "-o", str(html)]) == 0
+        cls.md = md.read_text(encoding="utf-8")
+        cls.html = html.read_text(encoding="utf-8")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_markdown_shows_version_rewrite(self):
+        self.assertIn("输入注记", self.md, "Markdown 必须渲染输入注记")
+        self.assertRegex(self.md, r"输入注记：.*h2.*HTTP/2\.0",
+                         "版本串被归一过，报告必须写明")
+
+    def test_html_shows_version_rewrite(self):
+        self.assertIn("输入注记", self.html, "HTML 必须渲染输入注记")
+        self.assertRegex(self.html, r"输入注记：.*h2.*HTTP/2\.0")
+
+    def test_evidence_keeps_original_version_string(self):
+        """反向锚：**证据行不许被改写**——改写的是"说明"，不是"证据"。"""
+        self.assertIn("h2 ", self.md.replace("'h2'", ""),
+                      "证据里应保留原始版本串 h2（否则就不是输入原文了）")
+
+    def test_notes_only_exist_when_adapter_rewrote_something(self):
+        """没有改写的输入不该冒出空注记行。"""
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "clean.md"
+            sample = PROJECT_ROOT / "data" / "real" / "py_github_head.raw"
+            self.assertEqual(rp.main([str(sample), "--no-timestamp", "-o", str(out)]), 0)
+            text = out.read_text(encoding="utf-8")
+            bad = [line for line in text.splitlines()
+                   if "输入注记" in line and not line.split("输入注记：", 1)[1].strip()]
+            self.assertEqual(bad, [], "不许出现空的注记行")
+
+
+if __name__ == "__main__":                      # pragma: no cover
+    unittest.main()
