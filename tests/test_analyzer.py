@@ -987,7 +987,8 @@ class TestResponseHeaderRules(unittest.TestCase):
         # 2.6：裸 * 只由 csp-wildcard-allowlist 管，且只限 default-src/script-src/object-src；
         # base-uri 里的 * 两条规则都不报（规格 §2.6-R3 的指令范围）
         report = self.report_with([("Content-Security-Policy", "base-uri *")])
-        self.assertEqual(only(report, "header.csp-wildcard-allowlist"), [])
+        # 2.6.1-G1：R3 覆盖全部指令，base-uri 属高风险 → medium
+        self.assertEqual(only(report, "header.csp-wildcard-allowlist")[0].severity, "medium")
         self.assertEqual(only(report, "header.weak-csp"), [])
 
     def test_weak_csp_img_src_inline_is_info(self):
@@ -1000,8 +1001,9 @@ class TestResponseHeaderRules(unittest.TestCase):
     def test_weak_csp_img_src_star_is_info(self):
         # 2.6：img-src 不在 R3 的三条指令里，且 weak-csp 不再把 * 当弱来源 → 两条都不报
         report = self.report_with([("Content-Security-Policy", "img-src *")])
+        # 2.6.1-G1：R3 覆盖全部指令，img-src 非高风险 → info
+        self.assertEqual(only(report, "header.csp-wildcard-allowlist")[0].severity, "info")
         self.assertEqual(only(report, "header.weak-csp"), [])
-        self.assertEqual(only(report, "header.csp-wildcard-allowlist"), [])
 
     def test_weak_csp_unquoted_keyword_recognized(self):
         report = self.report_with([("Content-Security-Policy",

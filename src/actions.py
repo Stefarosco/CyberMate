@@ -207,8 +207,8 @@ ACTIONS = {
     # --- §2.6 新增（5 条） -------------------------------------------------
     "header.x-xss-protection-legacy": Action(
         verdict="optional", who="运维",
-        how=("删掉 X-XSS-Protection 这一行响应头；若必须保留，显式写成 "
-             "X-XSS-Protection: 0"),
+        how=("显式写成 X-XSS-Protection: 0（不要用删除代替关闭：删除不等于关闭，"
+             "旧内核仍默认启用）"),
         verify="curl -sI https://<域名>/ | grep -i '^x-xss-protection'",
         impact=("旧版 XSS 过滤器已被现代浏览器移除或忽略，留着不会增加防护，"
                 "反而在某些旧内核上可被用来放大 XSS。"),
@@ -222,16 +222,16 @@ ACTIONS = {
     ),
     "header.csp-wildcard-allowlist": Action(
         verdict="should-fix", who="后端",
-        how=("把 default-src / script-src / object-src 里的裸 `*` 换成具体来源列表；"
-             "临时过渡可至少限定方案（如 `https:`）"),
+        how=("把 CSP 里的裸 `*` / https://* / https: 换成具体主机名，或改用 nonce/hash；"
+             "不要用 https: 之类方案来源替代（它等于放行任意 HTTPS 主机）"),
         verify=("curl -sI https://<域名>/ | grep -i '^content-security-policy' "
                 "| grep -E '(default-src|script-src|object-src)[^;]*\*'"),
         impact="`*` 允许任意来源，白名单形同虚设，XSS 的外部载入通道仍然是通的。",
     ),
     "header.csp-report-only-only": Action(
         verdict="optional", who="后端",
-        how=("先把同一个策略用 Content-Security-Policy-Report-Only 观察一段时间，"
-             "确认无正常业务被拦后，改成强制生效的 `Content-Security-Policy`"),
+        how=("把现有 Content-Security-Policy-Report-Only 的策略串原样复制成强制版"
+             " Content-Security-Policy，先在一个页面上启用"),
         verify=("curl -sI https://<域名>/ | grep -iE "
                 "'^content-security-policy(-report-only)?'"),
         impact="只有观察模式时违规只被记录、不被拦截，攻击载荷仍然照常执行。",
