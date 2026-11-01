@@ -238,7 +238,8 @@ ACTIONS = {
         how=("第一步：现有 Report-Only 继续观察并收集违规，把每条违规对上来源"
              "（哪个第三方脚本或哪段内联代码）；第二步：把这份策略串原样复制成强制版 "
              "Content-Security-Policy，先在单个页面或路径灰度；"
-             "第三步：单页稳定后再全量切换，并保留 Report-Only 继续收集新违规"),
+             "第三步：单页稳定后再全量切换，并保留 Report-Only 继续收集新违规。"
+             "若观察期内违规已收敛到每条都能解释来源，可跳过观察直接切强制"),
         verify=("curl -sI https://<域名>/ | grep -iE "
                 "'^content-security-policy(-report-only)?'"),
         impact="只有观察模式时违规只被记录、不被拦截，攻击载荷仍然照常执行。",
@@ -263,10 +264,11 @@ ACTIONS = {
     ),
     "header.missing-coep": Action(
         verdict="should-fix", who="后端",
-        how=("先盘点页面上的第三方资源（图片/脚本/iframe）：逐一给它们加 CORP 或 CORS 头，"
-             "再给本页面加 Cross-Origin-Embedder-Policy: require-corp；"
-             "过渡期可用 credentialless，或先灰度到一个页面。"
-             "注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载"),
+        how=("这个头会让未声明 CORP/CORS 的第三方资源直接加载失败——图片、脚本、iframe "
+             "都会白块，先看下去再动手。第一步：盘点页面上的第三方资源，"
+             "逐一给它们加 CORP 或 CORS 头；第二步：给本页面加 "
+             "Cross-Origin-Embedder-Policy: require-corp（过渡期可用 credentialless，"
+             "或先灰度到一个页面）；第三步：确认无资源被拦后再全量"),
         verify=("curl -sI https://<域名>/ | grep -i '^cross-origin-embedder-policy'；"
                 "同时用浏览器控制台看有无 CORP/CORS 报错"),
         impact=("无法声明只加载明确授权的跨域资源，也就用不上依赖隔离的强特性"
