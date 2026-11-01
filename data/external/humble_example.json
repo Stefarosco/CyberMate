@@ -4,8 +4,8 @@
     "Date": "2026/11/01 - 13:39:07",
     "URL": "https://example.com",
     "Code": "200",
-    "Input": "data/real/har_multi_2entries.har",
-    "File": "out.json"
+    "Input": "har_multi_2entries.har",
+    "File": "humble_out.json"
   },
   "[1. Enabled HTTP Security Headers]": [
     {
