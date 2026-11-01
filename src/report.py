@@ -543,6 +543,14 @@ def render_markdown(results, *, meta) -> str:
     optional_rules = {finding.rule_id for finding in gathered_all
                       if ac.is_optional_hardening(finding)}
     blocks = decision_blocks(results, meta)
+    # 3.0-B（B1）：结论句按 verdict 算（四个数仍相加=总数），但要说明其中多少条挪到「可选加固」
+    # 结论句要给出**挪走的全部条数**（48），不是只数 should-fix 的那部分
+    optional_total = sum(1 for finding in gathered_all
+                         if finding.rule_id in optional_rules)
+    if optional_total:
+        blocks["headline"] = blocks["headline"].replace(
+            "条尽快修",
+            f"条尽快修（其中 {optional_total} 条属「可选加固」，见下节单列）", 1)
     lines.append("## 结论")
     lines.append("")
     lines.append(blocks["headline"])
