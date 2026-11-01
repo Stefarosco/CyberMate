@@ -9,6 +9,7 @@
 """
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -16,45 +17,99 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CHECK_ALL = PROJECT_ROOT / "tools" / "check_all.py"
 
-# 每个条目：(在 check_all 里应出现的片段, 说明)
-REQUIRED = (
-    ("unittest", "全量用例"),
-    ("gen_baseline.py", "渲染基线 --check"),
-    ("check_sections.py", "四节守恒探针"),
-    ("check_totals.py", "结论与聚合探针"),
-    ("publish_site.py", "发布件一致性"),
-    ("src.ingest", "第三方对账（ZAP 主机口径）"),
+# 语义上不能没有的检查（不是全部清单——全部清单来自**实际输出**）
+MUST_HAVE = (
+    "渲染基线 --check",
+    "四节守恒探针",
+    "结论与聚合探针",
+    "发布件一致性",
+    "真实语料 failed==0",
 )
+
+
+def run_gate() -> str:
+    proc = subprocess.run([sys.executable, "tools/check_all.py", "--skip-slow"],
+                          cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+    return proc.stdout + proc.stderr
+
+
+def executed_labels(output: str):
+    return re.findall(r"^\[(?:PASS|FAIL)\] (.+)$", output, re.M)
+
+
+def declared_run_labels():
+    """源码里通过 `run("标签", ...)` 声明的检查名。"""
+    return re.findall(r"run\(\s*\"([^\"]+)\"", CHECK_ALL.read_text(encoding="utf-8"))
+
+
+def skipped_labels():
+    """解析 `if not args.skip_slow:` 分支里声明的检查名（这些在 --skip-slow 下应被跳过）。"""
+    lines = CHECK_ALL.read_text(encoding="utf-8").splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if line.strip().startswith("if not args.skip_slow"))
+    except StopIteration:
+        return set()
+    base_indent = len(lines[start]) - len(lines[start].lstrip())
+    labels = set()
+    for line in lines[start + 1:]:
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent <= base_indent:
+            break
+        labels.update(re.findall(r"run\(\s*\"([^\"]+)\"", line))
+    return labels
 
 
 class TestCheckAllCoversEveryGuard(unittest.TestCase):
 
-    def setUp(self):
-        self.assertTrue(CHECK_ALL.exists(), "缺少 tools/check_all.py")
-        self.text = CHECK_ALL.read_text(encoding="utf-8")
+    @classmethod
+    def setUpClass(cls):
+        cls.output = run_gate()
+        cls.labels = executed_labels(cls.output)
 
-    def test_every_guard_is_invoked(self):
-        missing = [f"{name}（{label}）" for name, label in REQUIRED if name not in self.text]
-        self.assertEqual(missing, [], f"以下守卫没有接进 check_all：{missing}")
+    def test_gate_actually_passes(self):
+        self.assertIn("全部通过", self.output,
+                      f"门禁没通过，输出尾部：{self.output[-400:]}")
 
-    def test_run_calls_are_actually_made(self):
-        """"出现文件名"还不够——必须真的作为 `run(...)` 的参数被调用。"""
-        run_targets = set(re.findall(r"run\(\s*\"([^\"]+)\"", self.text))
-        self.assertGreaterEqual(len(run_targets), 4,
-                                f"check_all 的 run() 条目太少：{run_targets}")
-        for label in ("全量用例", "发布件一致性", "四节守恒探针"):
-            self.assertIn(label, run_targets, f"check_all 里没有以「{label}」命名的检查")
+    def test_executed_labels_at_least_seven(self):
+        """项数来自**实际输出**，不是手写清单——加第 9 项而忘了登记，这里会红。"""
+        self.assertGreaterEqual(len(self.labels), 7,
+                                f"门禁只跑了 {len(self.labels)} 项：{self.labels}")
 
-    def test_skip_slow_still_runs_cheap_guards(self):
-        """`--skip-slow` 只能跳过全量用例，不许把发布件检查一起跳过。"""
-        slow_line = next((line for line in self.text.splitlines()
-                          if "--skip-slow" in line and "全量用例" in line), None)
-        self.assertIsNotNone(slow_line, "找不到 --skip-slow 的用法说明")
-        # publish_site 必须在 skip_slow 分支之外
-        skip_index = self.text.index("if not args.skip_slow:")
-        publish_index = self.text.index("publish_site.py")
+    def test_must_have_checks_present(self):
+        missing = [name for name in MUST_HAVE if name not in self.labels]
+        self.assertEqual(missing, [], f"这些检查没在门禁输出里出现：{missing}")
+
+    def test_declared_checks_are_really_executed(self):
+        """`run("X")` 声明过的标签必须真的出现在输出里——注释里写一句不算。
+
+        例外：`--skip-slow` 分支里的检查本来就该被跳过（目前只有「全量用例」），
+        它们的标签必须**恰好**来自那个分支，不能是别处声明却没跑。
+        """
+        declared = set(declared_run_labels())
+        self.assertTrue(declared, "前置：源码里应有 run(...) 调用")
+        skippable = skipped_labels()
+        self.assertTrue(skippable, "前置：应能解析出 --skip-slow 分支里的标签")
+        not_executed = sorted(declared - set(self.labels) - skippable)
+        self.assertEqual(not_executed, [],
+                         f"这些检查在源码里声明了但没真的跑起来：{not_executed}")
+        for label in skippable:
+            self.assertNotIn(label, self.labels,
+                             f"「{label}」应在 --skip-slow 时被跳过，但它跑了——分支写错了")
+
+    def test_no_duplicate_labels(self):
+        duplicates = [name for name in set(self.labels) if self.labels.count(name) > 1]
+        self.assertEqual(duplicates, [], f"同名检查出现两次（会掩盖其中一项失败）：{duplicates}")
+
+    def test_skip_slow_still_runs_publish_check(self):
+        """`--skip-slow` 只能跳过全量用例，发布件检查不许跟着跳。"""
+        text = CHECK_ALL.read_text(encoding="utf-8")
+        skip_index = text.index("if not args.skip_slow:")
+        publish_index = text.index("publish_site.py")
         self.assertGreater(publish_index, skip_index,
                            "发布件检查不能落在 --skip-slow 分支里")
+        self.assertIn("发布件一致性", self.labels, "跳过后仍必须真的跑它")
 
 
 if __name__ == "__main__":                      # pragma: no cover
