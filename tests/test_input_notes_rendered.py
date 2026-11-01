@@ -68,6 +68,32 @@ class TestInputNotesAreRendered(unittest.TestCase):
                    if "输入注记" in line and not line.split("输入注记：", 1)[1].strip()]
             self.assertEqual(bad, [], "不许出现空的注记行")
 
+    def test_json_includes_notes(self):
+        """3BOT：`notes` 曾是只写字段——JSON 也必须给，否则下游看不到"工具改写了什么"。"""
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "r.json"
+            self.assertEqual(rp.main([str(H2_HAR), "--no-timestamp", "--format", "json",
+                                      "-o", str(out)]), 0)
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            self.assertIn("inputs", payload, "JSON 必须有 inputs 数组")
+            notes = payload["inputs"][0]["notes"]
+            self.assertTrue(notes, "前置：该输入适配器确实产生了 note")
+            self.assertTrue(any("HTTP/2.0" in note for note in notes),
+                            f"notes 里应能看到版本串归一：{notes}")
+
+    def test_every_input_with_notes_is_listed_in_json(self):
+        """反向锚：有 note 的输入一条都不许漏（只给第一个不够）。"""
+        import json
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "many.json"
+            inputs = [H2_HAR, PROJECT_ROOT / "data" / "real" / "py_github_head.raw"]
+            self.assertEqual(rp.main([str(p) for p in inputs] + ["--no-timestamp",
+                                                                 "--format", "json",
+                                                                 "-o", str(out)]), 0)
+            payload = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(len(payload["inputs"]), len(inputs), "每个输入都要有一项")
+
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()

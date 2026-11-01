@@ -1537,6 +1537,15 @@ def count_sensitive_values(results) -> int:
 
 def build_json_text(results, meta) -> str:
     """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。"""
+    # 3BOT：`notes` 曾经是"只写字段"——loader 写了、report 复制了、**没有任何地方读它**，
+    # 而附录还写着"记进 notes"。处理过程不显示，等于只回溯了一半。
+    inputs = [{
+        "label": item.label,
+        "format": item.source_format,
+        "ok": bool(item.ok),
+        "transactions": item.transactions,
+        "notes": list(item.notes or []),
+    } for item in results]
     findings = []
     for item in results:
         if not item.ok:
@@ -1594,6 +1603,7 @@ def build_json_text(results, meta) -> str:
             for rule_id, action in ac.ACTIONS.items()
         },
         "aggregates": aggregate_rows(results),
+        "inputs": inputs,
         "findings": findings,
     }
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
