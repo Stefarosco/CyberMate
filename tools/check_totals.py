@@ -147,6 +147,28 @@ def main():
             fails.append(f"C：尽快修 {should} != should-fix {want['should-fix']}"
                          f"（差 {want['should-fix'] - should}）")
 
+    # ---- C2 不相交（4 BOT）：证明"可选加固 ⊆ optional"是不够的——
+    # "同一批既算进 optional 总数、又单列一次"恰好满足子集关系。
+    # 真正要证的是 可选加固 与 有空再修 两组不相交。
+    marks = list(re.finditer(r"^## (?P<h>[^\n]+)$", md, re.M))
+    buckets = {"可选加固": set(), "有空再修": set()}
+    for i, mk in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(md)
+        head = mk.group("h").strip()
+        for name in buckets:
+            if head.startswith(name):
+                for line in md[mk.end():end].splitlines():
+                    row = re.match(r"^\| `([a-z0-9.\-]+)`", line)
+                    if row:
+                        buckets[name].add(row.group(1))
+    overlap = buckets["可选加固"] & buckets["有空再修"]
+    if overlap:
+        fails.append(f"C：可选加固 与 有空再修 规则相交 {sorted(overlap)}"
+                     f"（子集关系成立也可能重叠 —— 4 BOT）")
+    else:
+        print(f"✓ C2 不相交：可选加固 {len(buckets['可选加固'])} 条规则 / "
+              f"有空再修 {len(buckets['有空再修'])} 条规则")
+
     if fails:
         print(f"\n{len(fails)} 条失败：")
         for x in fails[:15]:
