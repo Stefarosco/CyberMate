@@ -364,7 +364,7 @@ _RULE_SPECS = (
     _RuleSpec("header.missing-coop", "low", "response-header",
               "HTML 响应缺少 Cross-Origin-Opener-Policy",
               ("MDN: Cross-Origin-Opener-Policy",)),
-    _RuleSpec("header.missing-coep", "low", "response-header",
+    _RuleSpec("header.missing-coep", "info", "response-header",
               "HTML 响应缺少 Cross-Origin-Embedder-Policy",
               ("MDN: Cross-Origin-Embedder-Policy",)),
     _RuleSpec("header.missing-corp", "info", "response-header",
@@ -910,7 +910,8 @@ def _rule_response_headers(ctx):
     _rule_csp_gap(ctx)            # §2.6-R2 / R4
     _rule_csp_wildcard(ctx)       # §2.6-R3
     _rule_permissions_policy(ctx)  # §2.6-R5
-    _rule_cross_origin(ctx)        # §2.7 四条
+    _rule_cross_origin(ctx)        # §2.7 前三条（受 HTML+2xx 门）
+    _rule_cross_domain_policies(ctx)  # §2.7-R4（不限内容类型）
 
 
 def _rule_hsts(ctx):
@@ -1243,78 +1244,127 @@ def _rule_permissions_policy(ctx):
     )
 
 
-_CROSS_ORIGIN_MISSING = (
+_CROSS_ORIGIN_HEADERS = (
     ("Cross-Origin-Opener-Policy", "header.missing-coop",
-     "COOP 缺失：同源打开的窗口之间仍共享浏览上下文，攻击者可用窗口引用"
-     "（window.opener）做跨站脚本注入面。"),
+     "COOP 缺失：同源打开的窗口之间仍共享浏览上下文，攻击者可用窗口引用（window.opener）做跨站脚本注入面。"),
     ("Cross-Origin-Embedder-Policy", "header.missing-coep",
-     "COEP 缺失：页面无法声明「只加载明确授权的跨域资源」，"
-     "因此也用不上依赖隔离的强特性（如 SharedArrayBuffer）。"),
+     "COEP 缺失：页面无法声明「只加载明确授权的跨域资源」，因此也用不上依赖隔离的强特性（如 SharedArrayBuffer）。"),
     ("Cross-Origin-Resource-Policy", "header.missing-corp",
-     "CORP 缺失：其它站点可以按浏览器默认行为直接引用本响应作为资源。"),
+     "CORP 缺失：其它站点可按浏览器默认行为直接引用本响应作为子资源。"),
 )
+
+_SAFE_CROSS_ORIGIN = ("same-origin", "same-origin-allow-popups", "require-corp",
+                      "credentialless", "same-site", "cross-origin")
+
+
+def _header_is_effective(response, header_name: str) -> bool:
+    """该头存在且有实际作用（空值与 ``unsafe-none`` 都算"写了等于没写"）。"""
+    pairs = response.headers.get_all_raw(header_name)
+    for _name, value in pairs or ():
+        text = value.strip().lower()
+        if text and text != "unsafe-none":
+            return True
+    return False
+
+
+def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity):
+    pairs = response.headers.get_all_raw(header_name)
+    off_pair = None
+    for name, value in pairs or ():
+        if value.strip().lower() == "unsafe-none":
+            off_pair = (name, value)
+            break
+    if off_pair is not None:
+        ctx.emit(
+            rule_id, evidence=ctx.line_of(off_pair[0], off_pair[1]),
+            where="response", header=off_pair[0], severity=severity,
+            rationale=(why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
+                      "但语义上等于关闭这项保护（与不设这个头等价）。"
+                      "只按头名与值匹配，未做完整语义解析。"),
+        )
+        return
+    empty_note = ("该头存在但值为空，等效于未设置。" if pairs else "")
+    ctx.emit(
+        rule_id, evidence=response.start_line, where="response",
+        header=header_name, severity=severity,
+        rationale=why + empty_note + "证据取本响应起始行。" + note
+        + "只按头名与值匹配，未做完整语义解析。",
+    )
 
 
 def _rule_cross_origin(ctx):
-    """§2.7：四条跨域策略规则。前提沿用 G7 的 HTML + 2xx 门。"""
+    """§2.7 前三条。
+
+    - COOP / COEP：HTML + 2xx（沿用 G7 的门）；COOP 的严重度是**动态**的
+      （D6：COEP 已存在却缺 COOP → medium，跨源隔离白配；否则 low）
+    - CORP：**只对 2xx 且非 HTML 的响应判**（D1：顶层导航不检查 CORP，
+      "HTML 缺 CORP" 落在唯一不起作用的场景，交给 missing-frame-options）
+    """
     response = ctx.response
+    status = _status_code(response)
+    is_2xx = 200 <= status < 300
+    is_html = _response_is_html(response.headers)
     applicable, note = _csp_applicable(response)
-    if not applicable:
-        return                      # 非 HTML / 非 2xx → 不适用，不进 skipped
 
-    for header_name, rule_id, why in _CROSS_ORIGIN_MISSING:
-        pairs = response.headers.get_all_raw(header_name)
-        present = pairs and any(
-            value.strip() and value.strip().lower() != "unsafe-none"
-            for _name, value in pairs)
-        if present:
-            ctx.checked(rule_id)          # 正确配置 → clean
-            continue
-        ctx.checked(rule_id)              # 未命中才算 hit（coverage 由 emit 记 hit）
-        off_pair = None
-        for name, value in pairs:
-            if value.strip().lower() == "unsafe-none":
-                off_pair = (name, value)
-                break
-        if off_pair is not None:
-            ctx.emit(
-                rule_id, evidence=ctx.line_of(off_pair[0], off_pair[1]),
-                where="response", header=off_pair[0],
-                rationale=(
-                    why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
-                    "但语义上等于关闭这项保护（与不设这个头等价）。"
-                    "只按头名与值匹配，未做完整语义解析。"
-                ),
-            )
-            continue
-        empty_note = ("该头存在但值为空，等效于未设置。" if pairs else "")
-        ctx.emit(
-            rule_id, evidence=response.start_line, where="response",
-            header=header_name,
-            rationale=(
-                why + empty_note + "证据取本响应起始行。" + note
-                + "只按头名与值匹配，未做完整语义解析。"
-            ),
-        )
+    if applicable:
+        coep_effective = _header_is_effective(
+            response, "Cross-Origin-Embedder-Policy")
+        for header_name, rule_id, why in _CROSS_ORIGIN_HEADERS[:2]:
+            ctx.checked(rule_id)
+            if _header_is_effective(response, header_name):
+                continue
+            if rule_id == "header.missing-coop":
+                severity = "medium" if coep_effective else "low"
+            else:
+                severity = "info"
+            reason = why
+            if severity == "medium":
+                reason = why + ("本响应已经配置了 COEP：缺 COOP 会让跨源隔离白配"
+                                "（两个头必须成对才生效），因此这一条按 medium 处理。")
+            _emit_cross_origin_missing(ctx, response, header_name, rule_id, reason,
+                                       note, severity)
 
-    # R4：判"值不对"，缺失不报（与 humble 的刻意差异：缺失时默认值影响极小）
+    # CORP：非 HTML 的 2xx 资源才判；HTML → not-applicable
+    if is_2xx and not is_html:
+        header_name, rule_id, why = _CROSS_ORIGIN_HEADERS[2]
+        ctx.checked(rule_id)
+        if not _header_is_effective(response, header_name):
+            _emit_cross_origin_missing(ctx, response, header_name, rule_id, why,
+                                       "", "info")
+
+
+_XCDP_BLACKLIST = ("all", "by-content-type", "by-ftp-filename")
+_XCDP_SAFE = ("none", "master-only")
+
+
+def _rule_cross_domain_policies(ctx):
+    """§2.7-R4（D2）：判"值是危险值"，缺失不报；前提只看该头存在，**不限内容类型**。
+
+    D2 之后的口径：黑名单三值 → 报；``none`` / ``master-only`` → clean（与缺失同影响）；
+    未知值 → 不报，但 rationale 注明"值无法识别"。
+    """
+    response = ctx.response
     value_pairs = response.headers.get_all_raw(
         "X-Permitted-Cross-Domain-Policies")
     if not value_pairs:
         return                      # not-applicable，不报
-    ctx.checked("header.cross-domain-policies-not-none")
     raw_name, raw_value = value_pairs[0]
+    line = ctx.line_of(raw_name, raw_value)
     tokens = [item.strip().lower() for item in raw_value.split(",") if item.strip()]
-    if tokens and all(token == "none" for token in tokens):
+    ctx.checked("header.cross-domain-policies-not-none")
+    if tokens and all(token in _XCDP_SAFE for token in tokens):
+        return                      # clean：显式安全值
+    if not tokens or not all(token in _XCDP_BLACKLIST for token in tokens):
+        ctx.skip("header.cross-domain-policies-not-none",
+                 f"值无法识别：{raw_value.strip()!r}")
         return
     ctx.emit(
-        "header.cross-domain-policies-not-none", evidence=ctx.line_of(raw_name, raw_value),
+        "header.cross-domain-policies-not-none", evidence=line,
         where="response", header=raw_name,
         rationale=(
-            f"X-Permitted-Cross-Domain-Policies 的值是 {raw_value.strip()!r}，"
-            "不是 none：它允许 Adobe Flash / PDF 等旧客户端跨域读取本域的文件，"
-            "这些客户端的策略文件历史上是多起跨域数据读取的入口；"
-            "除非确有旧客户端需求，应显式写成 none。"
+            f"X-Permitted-Cross-Domain-Policies 的值是 {raw_value.strip()!r}："
+            "它允许 Adobe Flash / PDF 等旧客户端跨域读取本域的文件，"
+            "历史上是多起跨域数据读取的入口；除非确有旧客户端需求，应改成 none。"
             "只按头名与值匹配，未做完整语义解析。"
         ),
     )

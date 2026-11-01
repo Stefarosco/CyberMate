@@ -1,0 +1,158 @@
+"""3.0-A：``src/ingest.py`` 的单元测试（纯标准库 unittest）。"""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from src import ingest as ig
+
+SAMPLE = Path(__file__).resolve().parent.parent / "data" / "external" / "humble_example.json"
+
+
+def write_tmp(payload: dict) -> str:
+    handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                         encoding="utf-8")
+    json.dump(payload, handle, ensure_ascii=False)
+    handle.close()
+    return handle.name
+
+
+class TestNormalizeAndMap(unittest.TestCase):
+    def test_strips_star_prefix_and_case(self):
+        self.assertEqual(ig.normalize_header(" (*) Permissions-Policy "), "permissions-policy")
+        self.assertEqual(ig.normalize_header("Referrer-Policy"), "referrer-policy")
+
+    def test_maps_all_nine(self):
+        for header, rule_id in ig.HUMBLE_HEADER_MAP.items():
+            with self.subTest(header=header):
+                self.assertEqual(ig.map_header(header.upper()), rule_id)
+
+    def test_permissions_policy_with_star_prefix_maps(self):
+        self.assertEqual(ig.map_header("(*) Permissions-Policy"),
+                         "header.missing-permissions-policy")
+
+    def test_x_permitted_is_not_mapped(self):
+        self.assertIsNone(ig.map_header("X-Permitted-Cross-Domain-Policies"))
+
+    def test_unmapped_list_kept_as_entries(self):
+        for header in ("Clear-Site-Data", "Integrity-Policy", "NEL",
+                       "X-Permitted-Cross-Domain-Policies", "Cache-Control"):
+            with self.subTest(header=header):
+                entry = ig.build_entry(ig.HumbleEntry(header=header, details="", raw={}))
+                self.assertIsNone(entry["rule_id"])
+                self.assertEqual(entry["severity"], "info")
+                self.assertTrue(entry["note"])
+
+
+class TestBuildEntry(unittest.TestCase):
+    def test_severity_comes_from_our_rule_table(self):
+        entry = ig.build_entry(ig.HumbleEntry(header="Content-Security-Policy",
+                                              details="", raw={}))
+        self.assertEqual(entry["rule_id"], "header.csp-missing")
+        self.assertEqual(entry["severity"], "medium")     # 2.6.1-G3 定级，不照抄来源
+
+    def test_third_party_flags(self):
+        entry = ig.build_entry(ig.HumbleEntry(header="NEL", details="", raw={}))
+        self.assertEqual(entry["source"], "humble")
+        self.assertEqual(entry["evidence_source"], "third-party")
+        self.assertIsNone(entry["verified_in_input"])
+        self.assertIsNone(entry["agreement"])
+
+    def test_evidence_is_source_text_unchanged(self):
+        entry = ig.build_entry(ig.HumbleEntry(header="(*) Permissions-Policy",
+                                              details="", raw={}))
+        self.assertEqual(entry["evidence"], "(*) Permissions-Policy")
+
+
+class TestLoadHumble(unittest.TestCase):
+    def test_reads_missing_section_from_real_example(self):
+        entries = ig.load_humble(SAMPLE)
+        self.assertGreater(len(entries), 0)
+        self.assertTrue(all(entry.header for entry in entries))
+
+    def test_unknown_structure_raises(self):
+        path = write_tmp({"weird": 1})
+        self.assertEqual(ig.load_humble(path), [])
+
+    def test_non_object_json_raises(self):
+        path = write_tmp([1, 2, 3])
+        with self.assertRaises(ValueError):
+            ig.load_humble(path)
+
+
+class TestReconcile(unittest.TestCase):
+    def _entries(self, *headers):
+        return [ig.build_entry(ig.HumbleEntry(header=header, details="", raw={}))
+                for header in headers]
+
+    def test_both_when_rule_present(self):
+        entries = self._entries("Content-Security-Policy")
+        ours = [{"input": "a", "rule_id": "header.csp-missing", "severity": "medium",
+                 "evidence": "HTTP/1.1 200 OK"}]
+        sections = ig.reconcile(entries, ours)
+        self.assertEqual(len(sections["both"]), 1)
+        self.assertTrue(entries[0]["verified_in_input"])
+        self.assertEqual(entries[0]["agreement"], "both")
+
+    def test_third_party_only_when_we_miss_it(self):
+        entries = self._entries("Cross-Origin-Opener-Policy")
+        sections = ig.reconcile(entries, [])
+        self.assertEqual(len(sections["third_party_only"]), 1)
+        self.assertFalse(entries[0]["verified_in_input"])
+        self.assertEqual(entries[0]["agreement"], "third-party-only")
+
+    def test_unmapped_entries_never_join_reconciliation(self):
+        entries = self._entries("NEL")
+        sections = ig.reconcile(entries, [])
+        self.assertEqual(sections["both"], [])
+        self.assertEqual(sections["third_party_only"], [])
+        self.assertIsNone(entries[0]["agreement"])
+
+    def test_ours_only_is_global_scope(self):
+        entries = self._entries("Content-Security-Policy")
+        scoped = [{"input": "a", "rule_id": "header.csp-missing", "severity": "medium",
+                   "evidence": "x"}]
+        all_ours = scoped + [{"input": "b", "rule_id": "cookie.missing-httponly",
+                              "severity": "low", "evidence": "y"}]
+        sections = ig.reconcile(entries, scoped, all_ours)
+        self.assertEqual([item["rule_id"] for item in sections["ours_only"]],
+                         ["cookie.missing-httponly"])
+
+
+class TestIngestPayload(unittest.TestCase):
+    def test_without_input_fields_are_null(self):
+        payload = ig.ingest(str(SAMPLE))
+        self.assertFalse(payload["summary"]["reconciled"])
+        for entry in payload["entries"]:
+            self.assertIsNone(entry["verified_in_input"])
+            self.assertIsNone(entry["agreement"])
+        self.assertIn("未提供 --input", payload["note"])
+
+    def test_summary_keys_complete(self):
+        payload = ig.ingest(str(SAMPLE), ["data/real/"])
+        for key in ("entries", "mapped", "unmapped", "both", "third_party_only",
+                    "ours_only", "verified", "unverified"):
+            self.assertIn(key, payload["summary"])
+        summary = payload["summary"]
+        self.assertEqual(summary["mapped"] + summary["unmapped"], summary["entries"])
+        self.assertEqual(summary["both"] + summary["third_party_only"],
+                         summary["verified"] + summary["unverified"])
+
+    def test_sections_are_three_and_separate(self):
+        payload = ig.ingest(str(SAMPLE), ["data/real/"])
+        self.assertEqual(set(payload["sections"]),
+                         {"both", "third_party_only", "ours_only"})
+
+    def test_markdown_has_three_headings(self):
+        text = ig.build_markdown(ig.ingest(str(SAMPLE), ["data/real/"]))
+        for heading in ("## 双方一致", "## 仅第三方", "## 仅我们自己"):
+            self.assertIn(heading, text)
+
+    def test_failed_inputs_counted_separately(self):
+        payload = ig.ingest(str(SAMPLE), ["data/real/", "no_such_file_30.txt"])
+        self.assertGreaterEqual(payload["summary"]["inputs_failed"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

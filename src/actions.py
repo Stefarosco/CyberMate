@@ -256,31 +256,38 @@ ACTIONS = {
     # --- §2.7 新增（4 条） --------------------------------------------------
     "header.missing-coop": Action(
         verdict="should-fix", who="后端",
-        how=("响应头加 Cross-Origin-Opener-Policy: same-origin；"
-             "需要用别的站点开窗调用的页面（OAuth 回调、嵌入式登录）改用 "
-             "same-origin-allow-popups。不要退回到 unsafe-none："
-             "它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护"
-             "（与不设这个头等价）"),
+        how=("响应头加 Cross-Origin-Opener-Policy: same-origin；需要被别的站点开窗调用的"
+             "页面（OAuth 回调、嵌入式登录）改用 same-origin-allow-popups，"
+             "并说明：OAuth / 支付回调这类 openers 场景（页面被第三方开窗/弹窗被调用）需要与对端确认用 "
+             "postMessage 传值；同一站点下的多个子域（如 a.example.com / b.example.com）"
+             "要逐个单独评估，不能一把改成 same-origin。不要退回到 unsafe-none："
+             "它让打开的窗口继续与本页共享浏览上下文，等于关闭了这项保护（与不设这个头等价）"),
         verify="curl -sI https://<域名>/ | grep -i '^cross-origin-opener-policy'",
         impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
     ),
     "header.missing-coep": Action(
         verdict="should-fix", who="后端",
-        how=("注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载"
-             "（图片/脚本/iframe 会缺）。做法：① 盘点页面上的第三方资源并逐一给它们声明 "
-             "CORP 或 CORS 头；② 给本页面加 Cross-Origin-Embedder-Policy: require-corp，"
-             "过渡期可用 credentialless 或先灰度一个页面；③ 观察异常后再扩大"),
-        verify=("curl -sI https://<域名>/ | grep -i '^cross-origin-embedder-policy'；"
-                "同时用浏览器控制台看有无 CORP/CORS 报错"),
+        how=("注意 require-corp 会打断未声明 CORP/CORS 的第三方资源加载（图片/脚本/iframe 会缺）。"
+             "做法：① 盘点页面上的第三方资源并逐一给它们声明 CORP 或 CORS 头；"
+             "② 给本页面加 Cross-Origin-Embedder-Policy: require-corp，"
+             "过渡期可用 credentialless 或先灰度一个页面；③ 观察异常后再扩大。"
+             "两个注意事项：COEP 要与 COOP 成对配置（只加一个不会进入跨源隔离）；"
+             "credentialless 在 Safari 上不支持，稳妥起见别把它当唯一方案；"
+             "被嵌入的 iframe 目标自身仍需 CORP，否则照样加载失败"),
+        verify=("curl -sI https://<域名>/ | grep -iE "
+                "'^cross-origin-(embedder|opener)-policy'；同时用浏览器控制台看有无 CORP/CORS 报错"),
         impact=("无法声明只加载明确授权的跨域资源，也就用不上依赖隔离的强特性"
                 "（如 SharedArrayBuffer）。"),
     ),
     "header.missing-corp": Action(
         verdict="optional", who="后端",
-        how=("响应头加 Cross-Origin-Resource-Policy: same-origin；"
-             "需要被第三方站点引用的资源（CDN 图片/字体）改用 cross-origin"),
+        how=("按资源被谁引用分三档：只给自己站点用的静态资源（图片/脚本/字体）加 "
+             "Cross-Origin-Resource-Policy: same-origin；只给同站兄弟子域用的加 same-site；"
+             "要供任意第三方站点引用的（CDN）加 cross-origin。"
+             "本项目只对非 HTML 响应判这条：HTML 顶层导航不看 CORP，"
+             "嵌入限制交给 X-Frame-Options / CSP frame-ancestors"),
         verify="curl -sI https://<域名>/ | grep -i '^cross-origin-resource-policy'",
-        impact="其它站点可以按浏览器默认行为直接引用本响应作为资源（图片、脚本、字体）。",
+        impact="其它站点可按浏览器默认行为直接引用本响应作为子资源（图片、脚本、字体）。",
     ),
     "header.cross-domain-policies-not-none": Action(
         verdict="optional", who="运维",

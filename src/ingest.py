@@ -1,0 +1,375 @@
+"""3.0-A：接入第三方扫描器输出（本阶段只接 humble）。
+
+设计要点（规格 §三）：第三方结果进入我们的 finding 模型时，多带三个字段——
+``evidence_source`` / ``verified_in_input`` / ``agreement``。
+
+为什么需要 ``evidence_source``：2.3 起的铁律是「evidence 必须是输入原文子串」，
+但第三方工具的 evidence 是**它自己抓的**，我们无法保证是本工具输入的原文子串。
+硬套那条铁律只能二选一：丢掉第三方（接入没意义）或假装它是子串（造假）。
+所以显式标注来源：``input`` = 我们自己从输入里取的；``third-party`` = 对方给的原文。
+
+本模块**不改** ``src/analyzer.py`` / ``src/report.py`` / ``src/actions.py``，
+输出是独立文件（默认 ``agree.json``），不是 ``src.report`` 的 JSON 契约。
+
+边界声明：
+- 只读 humble JSON 的「Missing HTTP Security Headers」节；Deprecated/Insecure 节留到 3.0-B
+- 不联网、不发请求；纯标准库
+- 第三方 evidence 原样保留，不改写、不补全
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import analyzer as az
+
+SOURCE_NAME = "humble"
+
+# §四 映射表：humble Header → 我们的 rule_id（匹配前去 (*) 前缀、去空白、大小写不敏感）
+HUMBLE_HEADER_MAP = {
+    "strict-transport-security": "header.missing-hsts",
+    "x-frame-options": "header.missing-frame-options",
+    "x-content-type-options": "header.missing-nosniff",
+    "referrer-policy": "header.missing-referrer-policy",
+    "permissions-policy": "header.missing-permissions-policy",
+    "content-security-policy": "header.csp-missing",
+    "cross-origin-opener-policy": "header.missing-coop",
+    "cross-origin-embedder-policy": "header.missing-coep",
+    "cross-origin-resource-policy": "header.missing-corp",
+}
+
+# §四 明确不映射（保留条目，标「来源建议，本工具未覆盖」）
+UNMAPPED_NOTE = {
+    "clear-site-data": "本工具不判定该头（humble 判缺失，我们没有对应规则）",
+    "integrity-policy": "本工具不判定该头（实验性标准，未建规则）",
+    "nel": "本工具不判定该头（Network Error Logging 不在规则集内）",
+    "x-permitted-cross-domain-policies": (
+        "语义不同：humble 判「缺失」，我们判「值不是 none」，硬映射会产生假一致"
+    ),
+    "cache-control": "本工具不判定该头（缓存策略不在规则集内）",
+}
+
+MISSING_SECTION = "Missing HTTP Security Headers"
+
+
+# ---------------------------------------------------------------------------
+# 读取 humble 输出
+# ---------------------------------------------------------------------------
+@dataclass
+class HumbleEntry:
+    """humble 的一条建议（只保留我们需要的字段 + 原始条目）。"""
+
+    header: str                  # 原始 Header 字符串（可能带 (*) 前缀）
+    details: str
+    refs: list[str] = field(default_factory=list)
+    raw: dict = field(default_factory=dict)
+
+
+def normalize_header(value: str) -> str:
+    """去掉 ``(*)`` 前缀与首尾空白并转小写（规格 §四 的匹配规则）。"""
+    text = (value or "").strip()
+    if text.startswith("(*)"):
+        text = text[3:]
+    return text.strip().lower()
+
+
+def _find_section(payload: dict, needle: str):
+    for key, value in payload.items():
+        if needle.lower() in key.lower() and isinstance(value, list):
+            return value
+    return []
+
+
+def load_humble_info(path: str | Path) -> dict:
+    """读 ``[0. Info]`` 节（含被分析的文件名与 URL）。"""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    for key, value in payload.items():
+        if key.lower().startswith("[0.") and isinstance(value, dict):
+            return value
+    return {}
+
+
+def load_humble(path: str | Path) -> list[HumbleEntry]:
+    """读 humble JSON 的 Missing 节；结构不认识就抛 ValueError（不许假装成功）。"""
+    text = Path(path).read_text(encoding="utf-8")
+    payload = json.loads(text)
+    if not isinstance(payload, dict):
+        raise ValueError("humble 输出应是 JSON 对象")
+    items = _find_section(payload, MISSING_SECTION)
+    entries = []
+    for item in items:
+        if not isinstance(item, dict) or "Header" not in item:
+            continue
+        details = item.get("Details", "")
+        if isinstance(details, list):
+            details = " ".join(str(part) for part in details)
+        refs = item.get("References") or []
+        if isinstance(refs, str):
+            refs = [refs]
+        entries.append(HumbleEntry(
+            header=str(item["Header"]),
+            details=str(details),
+            refs=[str(ref) for ref in refs],
+            raw=item,
+        ))
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# 映射与建模
+# ---------------------------------------------------------------------------
+def map_header(header: str) -> str | None:
+    return HUMBLE_HEADER_MAP.get(normalize_header(header))
+
+
+def severity_for(rule_id: str | None) -> str:
+    """§三：用**我们自己规则表**的定级；未映射一律 info（humble 没有逐条 severity）。"""
+    if not rule_id:
+        return "info"
+    spec = az.RULE_SPECS.get(rule_id)
+    return spec.severity if spec else "info"
+
+
+def unmapped_note(header: str) -> str:
+    return UNMAPPED_NOTE.get(normalize_header(header), "本工具没有对应规则")
+
+
+def build_entry(entry: HumbleEntry) -> dict:
+    """一条 humble 建议 → 我们的条目（不做对账，对账在 reconcile 里）。"""
+    rule_id = map_header(entry.header)
+    return {
+        "source": SOURCE_NAME,
+        "rule_id": rule_id,
+        "title": (f"缺少 {entry.header}（来自 humble）" if rule_id
+                  else f"{entry.header}（来源建议，本工具未覆盖）"),
+        "severity": severity_for(rule_id),
+        "evidence": entry.header,        # 来源原文，不改写
+        "evidence_source": "third-party",
+        "verified_in_input": None,
+        "agreement": None,
+        "refs": entry.refs,
+        "raw": entry.raw,
+        "note": "" if rule_id else unmapped_note(entry.header),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 与输入对账
+# ---------------------------------------------------------------------------
+def analyze_inputs(inputs: list[str]) -> tuple[dict, list[dict]]:
+    """跑我们自己的分析（只读调用 src.report.collect_results，不改其行为）。
+
+    返回 ``(summary, findings)``；``summary["failed"]`` 是**没读进来**的输入数。
+    """
+    from . import report as report_mod
+
+    results, _roots = report_mod.collect_results(inputs, https_hint="auto")
+    findings = []
+    for item in results:
+        if not item.ok:
+            continue
+        for finding in item.findings:
+            findings.append({
+                "input": item.label,
+                "rule_id": finding.rule_id,
+                "severity": finding.severity,
+                "evidence": finding.evidence,
+            })
+    summary = {
+        "inputs": len(results),
+        "ok": sum(1 for item in results if item.ok),
+        "failed": sum(1 for item in results if not item.ok),
+        "findings": len(findings),
+    }
+    return summary, findings
+
+
+def pick_reconciled_input(info: dict, ours: list[dict]) -> tuple[str | None, list[dict]]:
+    """humble 的 ``Input`` 指向它实际分析的那份抓包；只在那一份上对账。
+
+    否则用 25 份语料去对一份文件的结论，会把"别的文件里有这条规则"算成互证（假一致）。
+    """
+    raw = str(info.get("Input", "")).replace("\\", "/")
+    name = raw.split("/")[-1]
+    if not name:
+        return None, ours
+    matched = [item for item in ours if str(item.get("input", "")).endswith(name)]
+    return (name, matched) if matched else (None, ours)
+
+
+def reconcile(entries: list[dict], ours: list[dict],
+              ours_all: list[dict] | None = None) -> dict:
+    """三节分开（规格 §五）：both / third-party-only / ours-only，绝不合并成一个总条数。
+
+    - ``both`` / ``third_party_only``：只在 humble 实际分析的那份输入上判（避免假一致）
+    - ``ours_only``：按全部输入统计（"我们还有哪些信号"是全局问题）
+    """
+    ours_by_rule: dict[str, list[dict]] = {}
+    for finding in ours:
+        ours_by_rule.setdefault(finding["rule_id"], []).append(finding)
+
+    both, third_only = [], []
+    for entry in entries:
+        rule_id = entry["rule_id"]
+        if rule_id is None:
+            continue                     # 未映射的条目只计数，不参与对账
+        if rule_id in ours_by_rule:
+            entry["verified_in_input"] = True
+            entry["agreement"] = "both"
+            entry["ours_evidence"] = sorted({item["evidence"] for item in ours_by_rule[rule_id]})
+            both.append(entry)
+        else:
+            entry["verified_in_input"] = False
+            entry["agreement"] = "third-party-only"
+            third_only.append(entry)
+
+    matched_rules = {entry["rule_id"] for entry in both}
+    matched_scoped = {entry["rule_id"] for entry in both}
+    scope_for_ours_only = ours if ours_all is None else ours_all
+    ours_only = [finding for finding in scope_for_ours_only
+                 if finding["rule_id"] not in matched_scoped]
+    return {"both": both, "third_party_only": third_only, "ours_only": ours_only}
+
+
+def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
+    humble_entries = [build_entry(entry) for entry in load_humble(humble_path)]
+    mapped = [entry for entry in humble_entries if entry["rule_id"]]
+    payload = {
+        "source": SOURCE_NAME,
+        "humble_file": str(humble_path).replace("\\", "/"),
+        "entries": humble_entries,
+    }
+    summary = {
+        "source": SOURCE_NAME,
+        "entries": len(humble_entries),
+        "mapped": len(mapped),
+        "unmapped": len(humble_entries) - len(mapped),
+        "both": 0,
+        "third_party_only": 0,
+        "ours_only": 0,
+        "verified": 0,
+        "unverified": 0,
+        "reconciled": bool(inputs),
+    }
+    if not inputs:
+        # 未对账：两个字段保持 null，并写清原因
+        payload["note"] = "未提供 --input，未与输入对账（verified_in_input / agreement 均为 null）"
+        payload["summary"] = summary
+        return payload
+
+    input_summary, ours = analyze_inputs(inputs)
+    if input_summary["ok"] == 0:
+        # 一份都没读进来 → 不能声称"已对账"（failed 是没读进来，不是对不上）
+        payload["note"] = (
+            f"提供了 --input 但没有任何输入可读（failed={input_summary['failed']}），"
+            "未做对账：verified_in_input / agreement 保持 null"
+        )
+        summary.update({
+            "reconciled": False,
+            "inputs": input_summary["inputs"],
+            "inputs_ok": 0,
+            "inputs_failed": input_summary["failed"],
+            "failed": input_summary["failed"],
+            "ours_findings": 0,
+        })
+        payload["summary"] = summary
+        return payload
+    info = load_humble_info(humble_path)
+    scope_name, scoped = pick_reconciled_input(info, ours)
+    payload["reconciled_input"] = scope_name or "（未定位到 humble 分析的那份输入，按全部输入对账）"
+    sections = reconcile(mapped, scoped, ours)
+    payload["sections"] = {
+        "both": sections["both"],
+        "third_party_only": sections["third_party_only"],
+        "ours_only": sections["ours_only"],
+    }
+    summary.update({
+        "both": len(sections["both"]),
+        "third_party_only": len(sections["third_party_only"]),
+        "ours_only": len(sections["ours_only"]),
+        "verified": len(sections["both"]),
+        "unverified": len(sections["third_party_only"]),
+        "inputs": input_summary["inputs"],
+        "inputs_ok": input_summary["ok"],
+        "inputs_failed": input_summary["failed"],
+        "ours_findings": input_summary["findings"],
+    })
+    payload["summary"] = summary
+    return payload
+
+
+# ---------------------------------------------------------------------------
+# 输出
+# ---------------------------------------------------------------------------
+def build_markdown(payload: dict) -> str:
+    summary = payload["summary"]
+    lines = [
+        "# CyberMate 3.0-A 第三方结果对账（humble）",
+        "",
+        f"- 来源文件：`{payload['humble_file']}`",
+        f"- humble 条目：{summary['entries']}（可映射 {summary['mapped']} / 未映射 {summary['unmapped']}）",
+    ]
+    if not summary["reconciled"]:
+        lines += ["", payload.get("note", "未与输入对账"), ""]
+    else:
+        lines += [
+            f"- 我们的输入：{summary['inputs']} 份（ok {summary['inputs_ok']} / failed {summary['inputs_failed']}）",
+            f"- 我们的信号：{summary['ours_findings']} 条",
+            "",
+            f"## 双方一致（{summary['both']} 条）",
+            "",
+        ]
+        for entry in payload["sections"]["both"]:
+            lines.append(f"- `{entry['rule_id']}`（{entry['severity']}）：{entry['evidence']}")
+        lines += ["", f"## 仅第三方（{summary['third_party_only']} 条）", ""]
+        for entry in payload["sections"]["third_party_only"]:
+            lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
+        lines += ["", f"## 仅我们自己（{summary['ours_only']} 条）", ""]
+        rule_counts: dict[str, int] = {}
+        for finding in payload["sections"]["ours_only"]:
+            rule_counts[finding["rule_id"]] = rule_counts.get(finding["rule_id"], 0) + 1
+        for rule_id in sorted(rule_counts):
+            lines.append(f"- `{rule_id}`：{rule_counts[rule_id]} 条")
+        lines.append("")
+    lines += ["", "## 未映射条目（来源建议，本工具未覆盖）", ""]
+    for entry in payload["entries"]:
+        if entry["rule_id"] is None:
+            lines.append(f"- {entry['evidence']}：{entry['note']}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m src.ingest",
+        description="接入第三方扫描器输出（3.0-A 只接 humble）",
+    )
+    parser.add_argument("source", choices=[SOURCE_NAME], help="来源工具名")
+    parser.add_argument("path", help="第三方输出文件（humble JSON）")
+    parser.add_argument("--input", action="append", default=None,
+                        help="同一批抓包（文件或目录），给了才做一致性对账")
+    parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    parser.add_argument("-o", "--output", default=None, help="输出文件；缺省打印到 stdout")
+    args = parser.parse_args(argv)
+
+    try:
+        payload = ingest(args.path, args.input)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"错误：读取第三方输出失败：{exc}", file=sys.stderr)
+        return 2
+
+    text = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+            if args.format == "json" else build_markdown(payload))
+    if args.output:
+        Path(args.output).write_text(text, encoding="utf-8", newline="\n")
+        print(f"已写入 {args.output}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+if __name__ == "__main__":                       # pragma: no cover - CLI 入口
+    raise SystemExit(main())
