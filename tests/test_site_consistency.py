@@ -76,3 +76,28 @@ class TestSiteMatchesItsSample(unittest.TestCase):
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()
+
+class TestPublishArtifactHasNoPrivateContact(unittest.TestCase):
+    """3BOT：线上页曾出现真实邮箱、仓库是占位符——两边漂移，且发布件会被搜索引擎抓。
+
+    规则：**发布件里不允许出现任何真实邮箱**。联系方式指向主页即可。
+    这条守住的是"发布动作不靠手工替换"。
+    """
+
+    EMAIL = re.compile(r"[\w.\-+]+@[\w\-]+\.[\w.\-]+")
+
+    def test_no_real_email_in_published_page(self):
+        index = SITE / "index.html"
+        self.assertTrue(index.exists(), "缺少 docs/site/index.html")
+        found = [m for m in self.EMAIL.findall(index.read_text(encoding="utf-8"))
+                 if not m.endswith("example.com")]
+        self.assertEqual(found, [], f"发布件里出现真实邮箱：{found}")
+
+    def test_publish_script_checks_before_copying(self):
+        """发布脚本必须先检查再复制——检查失败就不该产生发布件。"""
+        script = PROJECT_ROOT / "tools" / "publish_site.py"
+        self.assertTrue(script.exists(), "缺少 tools/publish_site.py")
+        text = script.read_text(encoding="utf-8")
+        self.assertIn("def check", text)
+        self.assertLess(text.index("problems = check()"), text.index("shutil.copy2"),
+                        "必须先 check 再 copy，否则会把有问题的文件复制出去")

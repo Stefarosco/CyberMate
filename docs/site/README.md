@@ -62,3 +62,17 @@ https://stefarosco.github.io/cybermate-site/
   cd /path/to/cybermate-site && git add -A && git commit -m "update" && git push
   ```
 - 页面上写死的数字：**33 条规则 / 1736 条测试 / 91 份语料 / 样例 26 页**——规则或语料一变要同时改页面
+
+## 发布必须用脚本（不要手改内容）
+
+```bash
+python tools/publish_site.py                      # 先检查：真实邮箱 / 未遮罩凭据 / 页数与 PDF 一致
+python tools/publish_site.py --out /path/to/cybermate-site   # 通过后复制
+cd /path/to/cybermate-site && git add -A && git commit -m update && git push
+```
+
+**为什么**：曾经线上是 `mailto:真实邮箱`、仓库是 `mailto:你的邮箱@example.com`——
+因为"发布"是手工替换，两边必然漂移。现在发布件里**不存在需要替换的占位符**：
+联系方式指向 GitHub 主页，不写个人邮箱。
+
+`tests/test_site_consistency.py` 里有两条守卫：发布件不得含真实邮箱、发布脚本必须先检查再复制。
