@@ -337,6 +337,13 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     if not inputs:
         # 未对账：两个字段保持 null，并写清原因
         payload["note"] = "未提供 --input，未与输入对账（verified_in_input / agreement 均为 null）"
+        payload["sections"] = {
+            "both": {"unit": "humble-entry", "items": []},
+            "third_party_only": {"unit": "humble-entry", "items": []},
+            "ours_only": {"unit": "our-finding", "items": []},
+        }
+        payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
+        payload.setdefault("reconciled_input", None)
         payload["summary"] = summary
         return payload
 
@@ -344,8 +351,10 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     if input_summary["ok"] == 0:
         # 一份都没读进来 → 不能声称"已对账"（failed 是没读进来，不是对不上）
         payload["note"] = (
-            f"提供了 --input 但没有任何输入可读（failed={input_summary['failed']}），"
-            "未做对账：verified_in_input / agreement 保持 null"
+            f"提供了 --input，但没有任何输入被读取（0 份输入可用，"
+            f"{input_summary['failed']} 份全部读取失败），未做对账："
+            "verified_in_input / agreement 保持 null；"
+            "这不是「没有差异」，是「根本没检查成」"
         )
         summary.update({
             "reconciled": False,
@@ -355,6 +364,13 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
             "failed": input_summary["failed"],
             "ours_findings": 0,
         })
+        payload["sections"] = {
+            "both": {"unit": "humble-entry", "items": []},
+            "third_party_only": {"unit": "humble-entry", "items": []},
+            "ours_only": {"unit": "our-finding", "items": []},
+        }
+        payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
+        payload.setdefault("reconciled_input", None)
         payload["summary"] = summary
         return payload
     info = load_humble_info(humble_path)
@@ -368,8 +384,15 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
         payload["summary"] = summary
         payload["note"] = ("未对账：" + scope_reason
                            + "。verified_in_input / agreement 保持 null")
+        payload["sections"] = {
+            "both": {"unit": "humble-entry", "items": []},
+            "third_party_only": {"unit": "humble-entry", "items": []},
+            "ours_only": {"unit": "our-finding", "items": []},
+        }
+        payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
         return payload
     payload["reconciled_input"] = scope_name or "（未定位到 humble 分析的那份输入，按全部输入对账）"
+    payload.setdefault("note", "")
     sections = reconcile(mapped, scoped, ours)
     # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
     payload["sections"] = {
@@ -539,6 +562,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"错误：读取第三方输出失败：{exc}", file=sys.stderr)
         return 2
 
+    summary = payload.get("summary", {})
+    inputs_total = summary.get("inputs", 0)
+    inputs_failed = summary.get("inputs_failed") or summary.get("failed") or 0
+    code = 0
+    if args.input and inputs_total and inputs_failed >= inputs_total:
+        code = 2                      # 一份都没读进来：不算"检查过"
+    elif inputs_failed:
+        code = 1                      # 部分失败
     text = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
             if args.format == "json" else build_markdown(payload))
     if args.output:
@@ -546,7 +577,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"已写入 {args.output}", file=sys.stderr)
     else:
         sys.stdout.write(text)
-    return 0
+    return code
 
 
 if __name__ == "__main__":                       # pragma: no cover - CLI 入口

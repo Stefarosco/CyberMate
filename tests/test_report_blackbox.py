@@ -1139,6 +1139,61 @@ def json_report(case, target):
     return json.loads(proc.stdout)
 
 
+class TestReportOnlyVerdictTier(ReportCase):
+    """2.7.5-T1：RO-only 命中必须 **severity 降 info 且 verdict 降 optional**。
+
+    只降 severity 不降 verdict 会让读者读到相反的信息：
+    rationale 说"尚未强制生效、属将来风险"，报告却把它排进「尽快修」清单。
+    """
+
+    def _report(self, *csp_headers):
+        path = self.write("ro.raw", raw_document(
+            response_headers=[("Content-Type", "text/html"), *csp_headers]))
+        payload = json_report(self, path)
+        return {f["rule_id"]: f for f in payload.get("findings") or []}
+
+    def test_report_only_weak_csp_is_optional(self):
+        findings = self._report(
+            ("Content-Security-Policy-Report-Only", "script-src 'unsafe-inline'"))
+        self.assertIn("header.weak-csp", findings, "前置：RO 里的 unsafe-inline 应命中 weak-csp")
+        finding = findings["header.weak-csp"]
+        self.assertEqual(finding["severity"], "info", "T1：RO-only 应降到 info")
+        self.assertEqual(finding["verdict"], "optional",
+                         f"T1：RO-only 的 verdict 必须同步降为 optional，实际 {finding['verdict']!r}")
+        self.assertIn("Report-Only", finding["rationale"] + finding.get("how", ""),
+                      "T1：rationale 仍须说明仅在 Report-Only 中出现")
+
+    def test_report_only_wildcard_is_optional(self):
+        findings = self._report(("Content-Security-Policy-Report-Only", "default-src *"))
+        self.assertIn("header.csp-wildcard-allowlist", findings,
+                      "前置：RO 里的裸 `*` 应命中 wildcard")
+        finding = findings["header.csp-wildcard-allowlist"]
+        self.assertEqual(finding["severity"], "info", "T1：RO-only 应降到 info")
+        self.assertEqual(finding["verdict"], "optional",
+                         f"T1：RO-only 的 verdict 必须为 optional，实际 {finding['verdict']!r}")
+
+    def test_enforced_side_keeps_verdict(self):
+        """反向：强制侧命中保持原档位与原 verdict（不能被 RO 的降档逻辑带偏）。"""
+        findings = self._report(("Content-Security-Policy", "script-src 'unsafe-inline'"))
+        self.assertIn("header.weak-csp", findings, "前置：强制侧的 unsafe-inline 应命中")
+        finding = findings["header.weak-csp"]
+        self.assertEqual(finding["severity"], "medium",
+                         f"T1：强制侧仍是 medium，实际 {finding['severity']!r}")
+        self.assertEqual(finding["verdict"], "should-fix",
+                         f"T1：强制侧 verdict 仍是 should-fix，实际 {finding['verdict']!r}")
+
+    def test_both_sides_take_enforced_tier(self):
+        """两侧都含 → 取强制侧的 severity 与 verdict。"""
+        findings = self._report(
+            ("Content-Security-Policy", "script-src 'unsafe-inline'"),
+            ("Content-Security-Policy-Report-Only", "script-src 'unsafe-inline'"))
+        finding = findings["header.weak-csp"]
+        self.assertEqual(finding["severity"], "medium",
+                         f"T1：两侧都命中应取强制侧档位 medium，实际 {finding['severity']!r}")
+        self.assertEqual(finding["verdict"], "should-fix",
+                         f"T1：两侧都命中应取强制侧 verdict，实际 {finding['verdict']!r}")
+
+
 class TestActionsMetadata(ReportCase):
     """M5：verdict / who / how / verify / impact 必须逐条存在且可执行。"""
 

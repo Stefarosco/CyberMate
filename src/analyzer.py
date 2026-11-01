@@ -1336,11 +1336,16 @@ _SAFE_CROSS_ORIGIN = ("same-origin", "same-origin-allow-popups", "require-corp",
                       "credentialless", "same-site", "cross-origin")
 
 
+def _first_value_segment(value: str) -> str:
+    """U1：按 ``;`` 切出第一段（参数段不进判定），照抄 _rule_xss_protection 的写法。"""
+    return (value or "").split(";", 1)[0].strip().lower()
+
+
 def _header_is_effective(response, header_name: str) -> bool:
     """该头存在且有实际作用（空值与 ``unsafe-none`` 都算"写了等于没写"）。"""
     pairs = response.headers.get_all_raw(header_name)
     for _name, value in pairs or ():
-        text = value.strip().lower()
+        text = _first_value_segment(value)
         if text and text != "unsafe-none":
             return True
     return False
@@ -1350,7 +1355,7 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
     pairs = response.headers.get_all_raw(header_name)
     off_pair = None
     for name, value in pairs or ():
-        if value.strip().lower() == "unsafe-none":
+        if _first_value_segment(value) == "unsafe-none":
             off_pair = (name, value)
             break
     if off_pair is not None:
@@ -1429,7 +1434,8 @@ def _rule_cross_domain_policies(ctx):
         return                      # not-applicable，不报
     raw_name, raw_value = value_pairs[0]
     line = ctx.line_of(raw_name, raw_value)
-    tokens = [item.strip().lower() for item in raw_value.split(",") if item.strip()]
+    head_value = raw_value.split(";", 1)[0]        # U1：参数段不参与判定
+    tokens = [item.strip().lower() for item in head_value.split(",") if item.strip()]
     ctx.checked("header.cross-domain-policies-not-none")
     if tokens and all(token in _XCDP_SAFE for token in tokens):
         return                      # clean：显式安全值

@@ -16,6 +16,7 @@
 """
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -472,6 +473,210 @@ class TestFailedIsNotUnverified(IngestCase):
         summary = payload.get("summary") or {}
         self.assertGreaterEqual(summary.get("inputs_failed", 0), 1,
                                 f"3.0-A §六：summary 必须给出 inputs_failed，实际 {summary}")
+
+
+# ===========================================================================
+# 3.0-A.2 裁决（`1e6d890`）：V1 读失败语义 / V2 退出码三档 / V3 结构不许随情形消失
+#
+# V1  inputs_ok==0 → reconciled=false 且 third_party_only==0
+#     （`third-party-only` 的意思是我们**查了没报**；一份输入都没读进来时是**没查**）
+# V2  rc：全部成功 0 / 部分失败 1 / 一份都没读进来 2（与 2.4 的零输入 rc=2 对齐）
+# V3  顶层键集合固定，未对账时 sections.* 是空列表而不是缺键；Markdown 必须写
+#     "本次 0 份输入被读取，本节不代表我们漏报"
+#
+# 结构随情形变形是本项目栽过的坑（`coverage` 键曾经二选一），下游只能靠 KeyError 发现。
+# ===========================================================================
+REQUIRED_TOP_LEVEL = (
+    "source", "humble_file", "entries", "deprecated_known", "reconciled_input",
+    "sections", "out_of_scope_section", "summary",
+)
+REQUIRED_SECTIONS = ("both", "third_party_only", "ours_only")
+
+
+class IngestV2Case(IngestCase):
+    """V2/V3 的公共脚手架：四种输入情形（无 --input / 全成功 / 部分失败 / 全失败）。"""
+
+    def humble_path(self):
+        return self.write_humble(make_humble(missing=["Referrer-Policy"]))
+
+    def good_dir(self):
+        return self.write_capture_dir()
+
+    def mixed_dir(self):
+        folder = self.dir / "mixed"
+        folder.mkdir(exist_ok=True)
+        (folder / "a.raw").write_bytes(CAPTURE.encode("latin-1"))
+        (folder / "b.raw").write_bytes(b"this is not a capture at all\n")
+        return folder
+
+    def empty_dir(self):
+        folder = self.dir / "empty"
+        folder.mkdir(exist_ok=True)
+        return folder
+
+    def missing_dir(self):
+        return self.dir / "no_such_dir"
+
+    def run_case(self, *args):
+        return self.run_cli("humble", self.humble_path(), "--format", "json", *args,
+                            expect_rc=None)
+
+
+class TestExitCodes(IngestV2Case):
+    """V2：退出码三档，与 2.4 的约定一致。"""
+
+    def test_all_inputs_ok_is_zero(self):
+        proc = self.run_case("--input", self.good_dir())
+        self.assertEqual(proc.returncode, 0,
+                         f"V2：全部输入读成功应 rc=0，实际 {proc.returncode}")
+
+    def test_partial_failure_is_one(self):
+        """部分失败：有读成功的、也有读失败的 → rc=1。"""
+        proc = self.run_case("--input", self.mixed_dir())
+        payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
+        summary = payload.get("summary") or {}
+        self.assertGreaterEqual(summary.get("inputs_failed", 0), 1,
+                                f"前置：该样本必须真的有一份读失败，实际 summary={summary}")
+        self.assertGreaterEqual(summary.get("inputs_ok", 0), 1,
+                                "前置：该样本必须至少有一份读成功")
+        self.assertEqual(proc.returncode, 1,
+                         f"V2：部分失败应 rc=1，实际 {proc.returncode}")
+
+    def test_no_input_read_is_two(self):
+        """一份都没读进来 → rc=2（与 2.4 的「零输入 rc=2」同语义：根本没检查成）。"""
+        proc = self.run_case("--input", self.missing_dir())
+        payload = json.loads(proc.stdout) if proc.stdout.strip() else {}
+        summary = payload.get("summary") or {}
+        self.assertEqual(summary.get("inputs_ok", None), 0,
+                         f"前置：本场景应一份输入都没读成功，实际 {summary}")
+        self.assertEqual(proc.returncode, 2,
+                         f"V2：一份都没读进来应 rc=2（不是 0，也不是 1），实际 {proc.returncode}")
+
+    def test_without_input_flag_is_zero(self):
+        """不给 --input 不是失败：那是"没对账"，不是"对账出错"。"""
+        proc = self.run_case()
+        self.assertEqual(proc.returncode, 0,
+                         f"V2：未指定 --input 应 rc=0，实际 {proc.returncode}")
+
+
+class TestOutputStructureIsFixed(IngestV2Case):
+    """V3：四种情形下顶层键集合必须一致，`sections` 不许消失。"""
+
+    def payloads(self):
+        cases = {
+            "无 --input": (),
+            "全成功": ("--input", self.good_dir()),
+            "部分失败": ("--input", self.mixed_dir()),
+            "一份没读到": ("--input", self.missing_dir()),
+        }
+        for label, args in cases.items():
+            proc = self.run_case(*args)
+            self.assertTrue(proc.stdout.strip(),
+                            f"V3：{label} 情形下必须仍产出 JSON（结构不许塌成只剩 stderr）")
+            yield label, json.loads(proc.stdout)
+
+    def test_required_keys_present_in_every_case(self):
+        for label, payload in self.payloads():
+            with self.subTest(case=label):
+                missing = [key for key in REQUIRED_TOP_LEVEL if key not in payload]
+                self.assertEqual(missing, [],
+                                 f"V3：{label} 情形缺顶层键 {missing}（键集合必须固定）")
+
+    def test_sections_has_three_lists_in_every_case(self):
+        for label, payload in self.payloads():
+            with self.subTest(case=label):
+                sections = payload.get("sections")
+                self.assertIsInstance(sections, dict,
+                                      f"V3：{label} 情形下 sections 必须是 dict，实际 {type(sections)}")
+                for name in REQUIRED_SECTIONS:
+                    self.assertIn(name, sections,
+                                  f"V3：{label} 情形下 sections 缺 {name!r}（未对账时应为空列表）")
+                    self.assertIsInstance(sections[name], (list, dict),
+                                          f"V3：{label} 情形下 sections[{name!r}] 应是列表")
+
+    def test_key_sets_are_identical_across_cases(self):
+        """四种情形的顶层键集合必须**完全相同**（不是包含关系）。"""
+        sets = {label: set(payload) for label, payload in self.payloads()}
+        baseline = sets["全成功"]
+        for label, keys in sets.items():
+            with self.subTest(case=label):
+                self.assertEqual(keys, baseline,
+                                 f"V3：{label} 与「全成功」的顶层键集合不一致："
+                                 f"多={sorted(keys - baseline)} 少={sorted(baseline - keys)}")
+
+    def test_sections_unit_field_present(self):
+        """V3：`sections.*` 的 `unit` 字段也要在（读者要知道"条"还是"项"）。
+
+        缺 sections 时给明确失败信息，而不是让用例 KeyError —— 报错和断言红
+        对排查的指向完全不同：前者像是"测试写错"，后者才是"契约不合"。
+        """
+        for label, payload in self.payloads():
+            with self.subTest(case=label):
+                sections = payload.get("sections")
+                self.assertIsInstance(sections, dict,
+                                      f"V3：{label} 情形下 sections 缺失，无法检查 unit")
+                for name in REQUIRED_SECTIONS:
+                    section = sections.get(name)
+                    self.assertIsNotNone(section,
+                                         f"V3：{label} 情形下 sections[{name!r}] 缺失")
+                    if isinstance(section, dict):
+                        self.assertIn("unit", section,
+                                      f"V3：sections[{name!r}] 必须带 unit 字段")
+
+    def test_markdown_says_no_input_read(self):
+        """V3：未对账/读不到时要有一句人话，防止读者把「仅第三方 0 条」读成"我们没有漏报"。"""
+        proc = self.run_cli("humble", self.humble_path(), "--input", self.missing_dir(),
+                            expect_rc=None)
+        text = proc.stdout
+        # 断语义不断措辞：要同时表达「没有输入被读取」和「本次未对账/不代表我们漏报」。
+        # 实现写成「提供了 --input 但没有任何输入可读（failed=1），未做对账」同样满足，
+        # 硬绑"0 份输入被读取"这句原文只会让下次改文案时假红。
+        # 只认"表达了零输入"这个事实，不认具体句式：
+        #   实现先后用过「0 份输入」「没有任何输入可读」「可读的输入文件数 0」三种写法，
+        #   每次改文案都让断言假红一次 —— 这正是不该绑措辞的理由。
+        said_no_input = bool(re.search(
+            r"(0\s*份|文件数\s*0|没有输入|没有任何输入|未读取|全部读取失败|无输入)", text))
+        said_not_reconciled = any(word in text for word in
+                                  ("未做对账", "未与输入对账", "不代表我们漏报", "未对账"))
+        self.assertTrue(said_no_input,
+                        f"V3：读不到输入时必须写明「没有输入被读取」，实际输出 {text[:500]!r}")
+        self.assertTrue(said_not_reconciled,
+                        f"V3：还必须说明本次未对账/不代表我们漏报，实际输出 {text[:500]!r}")
+
+
+class TestReadFailureIsNotThirdPartyOnly(IngestV2Case):
+    """V1：`inputs_ok==0` 时不得记 `third-party-only`，也不得声称已对账。"""
+
+    def test_summary_zeroes_third_party_only(self):
+        proc = self.run_case("--input", self.missing_dir())
+        payload = json.loads(proc.stdout)
+        summary = payload["summary"]
+        self.assertEqual(summary.get("inputs_ok"), 0,
+                         f"前置：本场景一份输入都没读成功，实际 {summary}")
+        self.assertFalse(summary.get("reconciled"),
+                         "V1：一份输入都没读进来却声称已对账")
+        self.assertEqual(summary.get("third_party_only"), 0,
+                         "V1：读失败不等于「我们查了没报」，third_party_only 必须为 0")
+        self.assertEqual(summary.get("verified"), 0,
+                         "V1：没读过任何输入，verified 必须为 0")
+
+    def test_entries_are_not_agreement_third_party_only(self):
+        proc = self.run_case("--input", self.missing_dir())
+        payload = json.loads(proc.stdout)
+        for entry in self.entries(payload):
+            with self.subTest(header=(entry.get("raw") or {}).get("Header")):
+                self.assertNotEqual(entry.get("agreement"), "third-party-only",
+                                    "V1：读不进来不等于「我们没报」")
+
+    def test_partial_failure_may_still_label_third_party_only(self):
+        """反向：只要至少有一份输入读成功，"仅第三方"就是合法结论（不能一刀切禁掉）。"""
+        proc = self.run_case("--input", self.mixed_dir())
+        payload = json.loads(proc.stdout)
+        self.assertGreaterEqual(payload["summary"].get("inputs_ok", 0), 1,
+                                "前置：本场景应至少有一份输入读成功")
+        # 不限定具体条数，只要求这种情形下允许出现 third_party_only（不强制为 0）
+        self.assertIn("third_party_only", payload["summary"],
+                      "V1 反向：部分成功时该字段仍须存在")
 
 
 if __name__ == "__main__":  # pragma: no cover

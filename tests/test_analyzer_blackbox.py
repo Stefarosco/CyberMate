@@ -88,6 +88,8 @@ ALL_RULE_IDS = frozenset({
     "header.missing-coep",
     "header.missing-corp",
     "header.cross-domain-policies-not-none",
+    # ---- 2.7.4-裁决 E4 新增（28 → 33 条中的最后一条） ----
+    "header.referrer-policy-unsafe",
 })
 
 COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable"})
@@ -3372,6 +3374,20 @@ class TestMigrationTemplateIsThreeSteps(Rule26Case):
         self.assertTrue(any(word in how for word in ("有空再修", "optional", "迁移中", "正常状态")),
                         f"N2：R2 必须提示中间态会降档、这不是问题已解决，实际 {how!r}")
 
+    def test_r4_step_three_has_countable_criterion(self):
+        """2.7.5-T2：R4 第三步的「稳定」必须可数 —— 行动层每一条都要能被第三方验收。"""
+        how = self.how("header.csp-report-only-only")
+        self.assertRegex(how, r"\d+\s*天",
+                         f"T2：第三步必须给出可数的默认天数（如「连续 3 天」），实际 {how!r}")
+        self.assertIn("无法解释来源", how,
+                      f"T2：必须给出可判断的标准（无法解释来源的新违规），实际 {how!r}")
+
+    def test_r4_keeps_skip_condition(self):
+        """T2：可数标准不能把原来的跳过条件挤掉。"""
+        how = self.how("header.csp-report-only-only")
+        self.assertTrue(any(word in how for word in ("跳过", "直接切", "收敛")),
+                        f"T2：「已收敛到能解释来源可跳过观察」这条必须保留，实际 {how!r}")
+
     def test_no_zero_violation_claim(self):
         """N3：存量站违规不可能清零，也不该要求读者自证清零。"""
         for rule_id in ("header.csp-missing", "header.csp-report-only-only", WILDCARD_26):
@@ -3693,3 +3709,140 @@ class TestPlaintextSecureCookieOrder(Rule26Case):
         document, report = self.report_for(HTML, "Set-Cookie: sid=abc")
         self.assertIn("Set-Cookie: sid=abc", document, "前置：样本必须含会话 Cookie")
         self.assert_single(report, MISSING_SECURE)
+
+
+# ===========================================================================
+# 2.7.4 裁决（`a944258`，E1–E5）—— 「等价关闭值被当成合规」
+#
+# 与 C1（`unsafe-none`）、S2（`max-age=0`）同族：
+#   头存在、值是合法字符串，但语义上等于把这项保护关掉 / 放宽到无意义。
+# 后果不在 finding，而在 `coverage` 被记成 `clean` —— 3.0 做覆盖审计时会读成"已受保护"。
+#
+# E1  XFO 非法值（如 ALLOWALL）→ missing-frame-options medium + hit
+# E2  CSP frame-ancestors 为任意来源形态 → 同上；限定来源 / 'none' / 'self' 照旧 clean
+# E4  新增 header.referrer-policy-unsafe：unsafe-url → low，no-referrer-when-downgrade → info，
+#     六种安全值 → clean，缺失仍归 missing-referrer-policy
+# E5  CORP: cross-origin 保持 clean（不采纳，属合法公开资源配置）——反向锚写在这里
+# ===========================================================================
+FRAME_RULE = "header.missing-frame-options"
+REFERRER_MISSING = "header.missing-referrer-policy"
+REFERRER_UNSAFE = "header.referrer-policy-unsafe"
+
+# E4：裁决里点名的六种安全值（保持 clean）
+SAFE_REFERRER_VALUES = (
+    "no-referrer",
+    "same-origin",
+    "strict-origin",
+    "strict-origin-when-cross-origin",
+    "origin",
+    "origin-when-cross-origin",
+)
+
+
+class TestFrameOptionsEquivalentOff(Rule26Case):
+    """E1 / E2：帧保护「写了但等于没写」必须报，且 coverage 是 `hit` 不是 `clean`。"""
+
+    def test_illegal_xfo_value_reports_medium(self):
+        """E1：`ALLOWALL` 不是合法值，浏览器按无效值处理 = 没有帧保护。"""
+        document, report = self.report_for(HTML, "X-Frame-Options: ALLOWALL")
+        self.assertIn("X-Frame-Options: ALLOWALL", document, "前置：样本必须含该头")
+        finding = self.assert_single(report, FRAME_RULE, "medium")
+        self.assertEqual(self.coverage_of(report, FRAME_RULE), "hit",
+                         "E1：命中后必须 hit —— 记 clean 会让覆盖审计读成「已受保护」")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("ALLOWALL", "非法", "无效", "忽略", "没有帧保护")),
+            f"E1：rationale 必须点名该值无效，实际 {finding.rationale!r}")
+
+    def test_legal_xfo_values_stay_clean(self):
+        """反向：DENY / SAMEORIGIN 是正确配置，必须 clean 且不报。"""
+        for value in ("DENY", "SAMEORIGIN", "ALLOW-FROM https://partner.test"):
+            with self.subTest(value=value):
+                _, report = self.report_for(HTML, f"X-Frame-Options: {value}")
+                self.assert_absent(report, FRAME_RULE)
+                self.assertEqual(self.coverage_of(report, FRAME_RULE), "clean",
+                                 f"E1 反向：`{value}` 是合法配置，应 clean")
+
+    def test_frame_ancestors_wildcard_reports_medium(self):
+        """E2：`frame-ancestors *` = 任意站点可嵌 = 等于关闭。"""
+        document, report = self.report_for(
+            HTML, "Content-Security-Policy: frame-ancestors *")
+        self.assertIn("frame-ancestors *", document, "前置：样本必须含 frame-ancestors *")
+        self.assert_single(report, FRAME_RULE, "medium")
+        self.assertEqual(self.coverage_of(report, FRAME_RULE), "hit",
+                         "E2：任意来源可嵌必须 hit，不能记 clean")
+
+    def test_frame_ancestors_wildcard_keeps_csp_wildcard_info(self):
+        """E2：`csp-wildcard-allowlist` 的 info 保留 —— 两条规则说的是两件事。"""
+        _, report = self.report_for(
+            HTML, "Content-Security-Policy: frame-ancestors *")
+        self.assertTrue(self.for_rule(report, "header.csp-wildcard-allowlist"),
+                        "E2：任意来源列表的那条 info 不该被吞掉（与帧保护缺失是两件事）")
+
+    def test_frame_ancestors_limited_source_stays_clean(self):
+        """E2 反向锚：限定来源照旧 clean —— 不许把「有来源限制」也判成关闭。"""
+        document, report = self.report_for(
+            HTML, "Content-Security-Policy: frame-ancestors https://partner.test")
+        self.assertIn("partner.test", document, "前置：样本必须是限定来源")
+        self.assert_absent(report, FRAME_RULE)
+        self.assertEqual(self.coverage_of(report, FRAME_RULE), "clean",
+                         "E2 反向：限定来源是正确配置，必须 clean")
+
+    def test_frame_ancestors_none_and_self_stay_clean(self):
+        for value in ("'none'", "'self'"):
+            with self.subTest(value=value):
+                _, report = self.report_for(
+                    HTML, f"Content-Security-Policy: frame-ancestors {value}")
+                self.assert_absent(report, FRAME_RULE)
+                self.assertEqual(self.coverage_of(report, FRAME_RULE), "clean",
+                                 f"E2 反向：frame-ancestors {value} 应 clean")
+
+
+class TestReferrerPolicyUnsafe(Rule26Case):
+    """E4：新规则 `header.referrer-policy-unsafe`（「写错了」与「没写」是两个 finding）。"""
+
+    def test_unsafe_url_is_low(self):
+        document, report = self.report_for(HTML, "Referrer-Policy: unsafe-url")
+        self.assertIn("Referrer-Policy: unsafe-url", document, "前置：样本必须含 unsafe-url")
+        finding = self.assert_single(report, REFERRER_UNSAFE, "low")
+        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "hit",
+                         "E4：命中后 coverage 必须是 hit")
+        self.assertNotEqual(self.coverage_of(report, REFERRER_MISSING), "hit",
+                            "E4：写错了不该同时被记成「缺失」（两条 finding 互斥）")
+
+    def test_no_referrer_when_downgrade_is_info(self):
+        """E4：不如浏览器默认值，但不是最差 —— info。"""
+        _, report = self.report_for(HTML, "Referrer-Policy: no-referrer-when-downgrade")
+        self.assert_single(report, REFERRER_UNSAFE, "info")
+
+    def test_safe_values_are_clean_and_silent(self):
+        for value in SAFE_REFERRER_VALUES:
+            with self.subTest(value=value):
+                _, report = self.report_for(HTML, f"Referrer-Policy: {value}")
+                self.assert_absent(report, REFERRER_UNSAFE)
+                self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "clean",
+                                 f"E4：`{value}` 是安全值，应 clean")
+
+    def test_missing_header_still_belongs_to_missing_rule(self):
+        """E4：缺失仍归 `missing-referrer-policy`，新规则此时不适用。"""
+        document, report = self.report_for(HTML)
+        self.assertNotIn("Referrer-Policy", document, "前置：样本不得含该头")
+        self.assert_single(report, REFERRER_MISSING, "info")
+        self.assert_absent(report, REFERRER_UNSAFE)
+        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "not-applicable",
+                         "E4：没这个头时新规则应 not-applicable（不是 clean）")
+
+    def test_unrecognized_value_is_silent(self):
+        """E4：无法识别的值不报（与 XFO 不同：XFO 的未知值等于关闭，这里不是）。"""
+        _, report = self.report_for(HTML, "Referrer-Policy: some-future-value")
+        self.assert_absent(report, REFERRER_UNSAFE)
+
+
+class TestCorpCrossOriginIsNotReported(Rule26Case):
+    """E5（不采纳，记录）：`CORP: cross-origin` 是公开资源的合法配置，保持 clean。"""
+
+    def test_cross_origin_corp_stays_clean(self):
+        _, report = self.report_for(
+            "Content-Type: image/png", "Cross-Origin-Resource-Policy: cross-origin")
+        self.assert_absent(report, CORP_RULE)
+        self.assertEqual(self.coverage_of(report, CORP_RULE), "clean",
+                         "E5：公开 CDN 资源用 cross-origin 是合法配置，报它就是误报")
