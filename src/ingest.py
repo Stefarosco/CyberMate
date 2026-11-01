@@ -392,6 +392,76 @@ def load_equivalent_entries(path: str | Path) -> list[dict]:
     return entries
 
 
+SOURCE_ZAP = "zap"
+
+# 按**真实 pluginid** 映射（ce5d057 校准；不要按旧规格猜）
+ZAP_RULES = {
+    "10038": "header.csp-missing",
+    "10020": "header.missing-frame-options",
+    "10021": "header.missing-nosniff",
+    "10010": "cookie.missing-httponly",
+    "10054": "cookie.missing-samesite",
+}
+
+ZAP_UNMAPPED_REASON = {
+    "10036": "本工具无对应规则（Server 版本泄露）",
+    "10049": "本工具无对应规则（我们有 cache-on-sensitive，但判据不是「可缓存」）",
+}
+
+# 判据差异必须在条目上写明，否则读者会以为两边在说同一件事
+ZAP_CRITERION_NOTE = {
+    "header.missing-frame-options": "ZAP 判头有无，我们判生效策略（CSP frame-ancestors 优先）",
+    "header.missing-nosniff": "我们额外按值判：nosniff=0/off 也算无效",
+    "cookie.missing-httponly": "CSRF token cookie 我们判 ignore（加了会打断前端读取）",
+}
+
+
+def load_zap(path: str | Path) -> tuple[list[dict], list[dict]]:
+    """解析 ZAP 报告：一个 ``instance`` = 一条 entry（按 uri 区分）。
+
+    - 稳定键 = ``alertRef or pluginid``（实测 10010 / 10021 没有 alertRef）
+    - ``riskdesc`` 是拼接串，**禁止解析**；两轴分别取 ``riskcode`` / ``confidence``
+    - ``count`` 是"多少个 URL 命中同一 alert"，不是条数
+    """
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries, unmapped = [], []
+    for site in payload.get("site") or []:
+        for alert in site.get("alerts") or []:
+            pluginid = str(alert.get("pluginid", ""))
+            rule_id = ZAP_RULES.get(pluginid)
+            risk = int(str(alert.get("riskcode", 0)) or 0)
+            confidence = int(str(alert.get("confidence", 0)) or 0)
+            for instance in alert.get("instances") or []:
+                base = {
+                    "source": SOURCE_ZAP,
+                    "zap_alertRef": alert.get("alertRef"),
+                    "zap_pluginid": int(pluginid) if pluginid.isdigit() else None,
+                    "zap_alert": alert.get("alert"),
+                    "zap_key": alert.get("alertRef") or pluginid,
+                    "evidence": instance.get("evidence", ""),
+                    "evidence_source": "third-party",
+                    "riskcode": risk,
+                    "confidence": confidence,
+                    "count": int(str(alert.get("count", 0)) or 0),
+                    "uri": instance.get("uri"),
+                    "transaction": None,
+                }
+                if rule_id:
+                    entry = dict(base)
+                    entry["rule_id"] = rule_id
+                    entry["severity"] = severity_for(rule_id)
+                    note = ZAP_CRITERION_NOTE.get(rule_id)
+                    if note:
+                        entry["criterion_note"] = note
+                    entries.append(entry)
+                else:
+                    entry = dict(base)
+                    entry["rule_id"] = None
+                    entry["note"] = ZAP_UNMAPPED_REASON.get(pluginid, "本工具无对应规则")
+                    unmapped.append(entry)
+    return entries, unmapped
+
+
 def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
     humble_entries = [build_entry(entry) for entry in load_humble(humble_path)]
     mapped = [entry for entry in humble_entries if entry["rule_id"]]
@@ -574,6 +644,72 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
 # ---------------------------------------------------------------------------
 # 输出
 # ---------------------------------------------------------------------------
+def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
+    """ZAP 分支：沿用 3.0-B.2 的第三方契约（source=zap）。"""
+    entries, unmapped = load_zap(zap_path)
+    payload = {
+        "source": SOURCE_ZAP,
+        "humble_file": str(zap_path).replace("\\", "/"),   # 沿用同字段名，消费方不必改
+        "entries": entries + unmapped,
+        "deprecated_known": [],
+        "contradictions": [],
+        "equivalent_entries": [],
+        "reconciled_input": None,
+        "note": "",
+    }
+    summary = {
+        "source": SOURCE_ZAP,
+        "entries": len(entries) + len(unmapped),
+        "mapped": len(entries),
+        "unmapped": len(unmapped),
+        "both": 0,
+        "third_party_only": 0,
+        "ours_only": 0,
+        "verified": 0,
+        "unverified": 0,
+        "reconciled": False,
+    }
+    if inputs:
+        input_summary, ours, coverage_by_input = analyze_inputs(inputs)
+        by_rule = {}
+        for finding in ours:
+            by_rule.setdefault(finding["rule_id"], []).append(finding)
+        for entry in entries:
+            hit = by_rule.get(entry["rule_id"])
+            entry["verified_in_input"] = bool(hit)
+            entry["agreement"] = "both" if hit else "third-party-only"
+            entry["our_coverage"] = (coverage_by_input.get(hit[0]["input"], {})
+                                     .get(entry["rule_id"], "not-checked")) if hit else "not-checked"
+            entry["unverified_causes"] = ([] if hit else [
+                "ours-did-not-report", "maybe-precondition-differs",
+                "maybe-third-party-false-positive"])
+        for entry in unmapped:
+            entry["verified_in_input"] = False
+            entry["agreement"] = "third-party-only"
+        summary.update({
+            "both": sum(1 for entry in entries if entry.get("verified_in_input")),
+            "third_party_only": sum(1 for entry in entries if not entry.get("verified_in_input")),
+            "verified": sum(1 for entry in entries if entry.get("verified_in_input")),
+            "unverified": sum(1 for entry in entries if not entry.get("verified_in_input")),
+            "reconciled": True,
+            "inputs": input_summary["inputs"],
+            "inputs_ok": input_summary["ok"],
+            "inputs_failed": input_summary["failed"],
+            "ours_findings": input_summary["findings"],
+        })
+        payload["reconciled_input"] = "（按全部输入对账）"
+    payload["sections"] = {
+        "both": {"unit": "third-party-entry",
+                 "items": [e for e in entries if e.get("verified_in_input")]},
+        "third_party_only": {"unit": "third-party-entry",
+                             "items": [e for e in entries if not e.get("verified_in_input")]},
+        "ours_only": {"unit": "our-finding", "items": []},
+    }
+    payload["out_of_scope_section"] = {"unit": "our-finding", "items": []}
+    payload["summary"] = summary
+    return payload
+
+
 def build_markdown(payload: dict) -> str:
     """人读摘要。**四节标题永远在**——结构不随情形变形（V3）。"""
     summary = payload["summary"]
@@ -700,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m src.ingest",
         description="接入第三方扫描器输出（3.0-A 只接 humble）",
     )
-    parser.add_argument("source", choices=[SOURCE_NAME], help="来源工具名")
+    parser.add_argument("source", choices=[SOURCE_NAME, SOURCE_ZAP], help="来源工具名")
     parser.add_argument("path", help="第三方输出文件（humble JSON）")
     parser.add_argument("--input", action="append", default=None,
                         help="同一批抓包（文件或目录），给了才做一致性对账")
@@ -709,7 +845,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        payload = ingest(args.path, args.input)
+        payload = (ingest_zap(args.path, args.input) if args.source == SOURCE_ZAP
+                   else ingest(args.path, args.input))
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"错误：读取第三方输出失败：{exc}", file=sys.stderr)
         return 2

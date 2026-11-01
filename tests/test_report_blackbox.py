@@ -2681,3 +2681,432 @@ class TestThirdPartyJudgementMutation(unittest.TestCase):
         mutant = self._payload(top=("header.csp-missing", "header.missing-hsts"))
         self.assertTrue(third_party_violations(base, mutant),
                         "判据没能识别『第三方混进 top_actions』")
+
+
+# ===========================================================================
+# 真实语料回归（data/wire + data/wire-tls）
+#
+# 手写 fixture 验的是"机制对不对"；真实语料验的是"机制在一堆真实报文上
+# 会不会变形"。这批 64 份是 Docker + socket 抓的真实往返，专门覆盖此前
+# 空过的分支（X-Permitted: all / 第二条 CSP 头 / ALLOW-FROM / 公共后缀 Cookie）。
+#
+# 只断**结构不变量**，不断具体条数 —— 语料一改条数就变，绑死数字等于
+# 每加一份样本都要改断言。
+# ===========================================================================
+WIRE_CORPUS = PROJECT_ROOT / "data" / "wire"
+
+
+@unittest.skipUnless(WIRE_CORPUS.is_dir(), "缺少 data/wire 语料")
+class TestRealCorpusInvariants(ReportCase):
+    """整批语料跑一遍，验四类不变量。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls._tmp.name)
+        baseline = cls.out / "wire.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", str(WIRE_CORPUS),
+             "--format", "json", "--no-timestamp", "-o", str(baseline)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        if proc.returncode != 0:
+            raise AssertionError(f"真实语料跑不动：rc={proc.returncode} stderr={proc.stderr[-500:]}")
+        cls.payload = json.loads(baseline.read_text(encoding="utf-8"))
+        markdown = cls.out / "wire.md"
+        subprocess.run(
+            [sys.executable, "-m", "src.report", str(WIRE_CORPUS),
+             "--no-timestamp", "-o", str(markdown)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600, check=False)
+        cls.markdown = markdown.read_text(encoding="utf-8") if markdown.exists() else ""
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def test_corpus_is_fully_reconciled(self):
+        self.assertEqual(self.payload["summary"]["failed"], 0,
+                         f"真实语料必须全部读入，失败数={self.payload['summary']['failed']}")
+        self.assertGreater(len(self.payload.get("findings") or []), 0,
+                           "前置：整批语料必须产出 finding（否则下面全是空过）")
+
+    def test_summary_findings_matches_actual_list(self):
+        """摘要数字必须等于 findings 实际条数 —— 反造假的核心恒等式。"""
+        listed = self.payload.get("findings") or []
+        self.assertEqual(self.payload["summary"]["findings"], len(listed),
+                         f"summary.findings={self.payload['summary']['findings']} "
+                         f"与明细条数 {len(listed)} 不相等")
+
+    def test_severity_histogram_matches_findings(self):
+        from collections import Counter
+        listed = self.payload.get("findings") or []
+        actual = Counter(f["severity"] for f in listed)
+        histogram = self.payload["summary"].get("severity") or {}
+        self.assertTrue(histogram, "前置：summary.severity 必须存在（字段路径先验，别假设在顶层）")
+        for level in ("high", "medium", "low", "info"):
+            with self.subTest(severity=level):
+                self.assertEqual(histogram.get(level, 0), actual.get(level, 0),
+                                 f"summary.severity[{level}] 与明细统计不一致")
+
+    def test_optional_hardening_rules_never_leak_into_top_actions(self):
+        """B1 在真实语料上的版本：可选加固规则不得出现在「要动手」的数据形态里。"""
+        leaked = {a["rule_id"] for a in self.payload.get("top_actions") or []} & OPTIONAL_RULES
+        self.assertEqual(leaked, set(),
+                         f"真实语料上仍有可选加固规则混进 top_actions：{sorted(leaked)}")
+
+    def test_four_partition_sections_rendered(self):
+        for title in PARTITION_SECTIONS:
+            with self.subTest(section=title):
+                self.assertIn(f"## {title}", self.markdown,
+                              f"真实语料的 Markdown 缺少「{title}」节")
+
+    def test_every_finding_has_actionable_fields(self):
+        """每条 finding 都要能行动：who / how / verify / impact 缺一不可。"""
+        for finding in self.payload.get("findings") or []:
+            with self.subTest(rule=finding["rule_id"]):
+                for field in ("who", "how", "verify", "impact"):
+                    self.assertTrue(str(finding.get(field) or "").strip(),
+                                    f"{finding['rule_id']} 的 {field} 为空"
+                                    "（报告的可执行性全靠这四个字段）")
+
+
+# ===========================================================================
+# 3.0-B.2 E1/E2/E3：JSON 也必须描述"同一个世界"
+#
+# E1：`--third-party` 时 JSON 顶层必须有 `third_party`
+#     {source, entries, equivalents, unmapped, note}
+#     —— 不是"少个字段"，是**人看 MD 知道接进来了，CI 读 JSON 以为从来没接**。
+# E2：两条守卫（条目数一致 / summary 逐键相等）
+# E3：四条未接入条目必须**逐条**出现（含 note）+ 节首分数
+#     —— "假缺失"是"假一致"的镜像。
+# ===========================================================================
+UNMAPPED_FOUR = (
+    "Clear-Site-Data",
+    "Integrity-Policy",
+    "NEL",
+    "X-Permitted-Cross-Domain-Policies",
+)
+THIRD_PARTY_KEYS = ("source", "entries", "equivalents", "unmapped", "note")
+
+
+class TestThirdPartyJsonWorld(ThirdPartyCase):
+    """E1/E2/E3：JSON 与 Markdown 必须讲同一件事。"""
+
+    def _agree(self, headers=("Strict-Transport-Security",)):
+        capture = self.capture()
+        return capture, self.agree_file(list(headers), capture)
+
+    def test_json_exposes_third_party_at_top_level(self):
+        capture, agree = self._agree()
+        payload = self.report_json(capture, "--third-party", agree)
+        self.assertIn("third_party", payload,
+                      "E1：JSON 顶层必须有 third_party（否则 CI 以为从没接第三方）")
+        self.assertNotIn("third_party", payload["meta"],
+                         "E1：放顶层，不进 meta —— meta 是元信息，第三方条目是数据")
+        for key in THIRD_PARTY_KEYS:
+            with self.subTest(key=key):
+                self.assertIn(key, payload["third_party"],
+                              f"E1：third_party 里必须有 `{key}`，"
+                              f"实际 {sorted(payload['third_party'])}")
+
+    def test_entry_count_matches_agree_json(self):
+        capture, agree = self._agree()
+        source = json.loads(agree.read_text(encoding="utf-8"))
+        payload = self.report_json(capture, "--third-party", agree)
+        self.assertEqual(len(payload["third_party"]["entries"]), len(source["entries"]),
+                         f"E2-1：条目数必须与 agree.json 一致，"
+                         f"报告 {len(payload['third_party']['entries'])} vs "
+                         f"源 {len(source['entries'])}")
+
+    def test_summary_is_byte_identical_with_and_without_third_party(self):
+        """E2-2：摘要不受第三方影响 —— 比"只比 findings 数"更强的结构等式。"""
+        capture, agree = self._agree()
+        without = self.report_json(capture)
+        with_tp = self.report_json(capture, "--third-party", agree)
+        self.assertEqual(with_tp["summary"], without["summary"],
+                         f"E2-2：有无 --third-party 时 summary 必须逐键相等，"
+                         f"差异={ {k: (without['summary'].get(k), with_tp['summary'].get(k)) for k in set(without['summary']) | set(with_tp['summary']) if without['summary'].get(k) != with_tp['summary'].get(k)} }")
+
+    def test_four_unmapped_entries_are_listed_individually(self):
+        """E3：四条本工具不判的头必须逐条出现，并带各自原因。"""
+        capture = self.capture()
+        agree = self.agree_file(list(UNMAPPED_FOUR), capture)
+        payload = self.report_json(capture, "--third-party", agree)
+        unmapped = json.dumps(payload.get("third_party", {}).get("unmapped") or [],
+                              ensure_ascii=False)
+        self.assertTrue(unmapped.strip("[] "), "E3：unmapped 不能是空列表（这四条都在里面）")
+        for header in UNMAPPED_FOUR:
+            with self.subTest(header=header):
+                self.assertIn(header, unmapped,
+                              f"E3：{header} 必须逐条出现在 unmapped 里，"
+                              f"否则读者会以为我们漏了它")
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        for header in UNMAPPED_FOUR:
+            with self.subTest(header=header, surface="markdown"):
+                self.assertIn(header, markdown,
+                              f"E3：{header} 必须逐条渲染在 Markdown 里")
+
+    def test_third_party_section_has_denominator(self):
+        """E3：节首要有分数（纳入对账 / 同义异节 / 本工具不判定）。"""
+        capture = self.capture()
+        agree = self.agree_file(list(UNMAPPED_FOUR), capture)
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        # 锚在**标题行**，不是正文里第一次出现的「第三方建议」（头部摘要里也有这四个字）
+        self.assertIn("## 第三方建议", markdown, "E3：必须有独立的第三方节")
+        section = markdown.split("## 第三方建议", 1)[-1][:400]
+        self.assertIn("纳入对账", section,
+                      f"E3：节首必须给出「纳入对账 N」这个分母，实际 {section[:200]!r}")
+        # 档名只断语义：裁决写「本工具不判定」，实现可能写「本工具无对应规则 / 未覆盖」
+        self.assertTrue(
+            any(word in section for word in ("本工具不判定", "本工具无对应规则", "本工具未覆盖")),
+            f"E3：节首必须给出「本工具不判定这一类」的分母，实际 {section[:200]!r}")
+        self.assertRegex(section, r"纳入对账\s*\d+",
+                         f"E3：分母必须是「纳入对账 N」的形态（带数字），实际 {section[:200]!r}")
+
+    def test_min_severity_does_not_eat_third_party_in_json(self):
+        """E1-3：`--min-severity` 只过滤我们的条目，JSON 的 third_party 必须还在。"""
+        capture, agree = self._agree()
+        payload = self.report_json(capture, "--third-party", agree, "--min-severity", "high")
+        self.assertIn("third_party", payload,
+                      "E1-3：--min-severity high 不得把 third_party 整节吃掉")
+        self.assertTrue(payload["third_party"]["entries"],
+                        "E1-3：--min-severity high 时第三方条目仍要列出"
+                        "（它不属于我们的 severity 体系）")
+
+
+# ===========================================================================
+# 3.0-B.3 D3：四节的完备 / 互斥 / 算术闭合
+#
+# 3BOT 原话（主管照收）：**求和只能证明没丢，集合才能证明不重。**
+# 现行输出正是 `160 = 190 − 36 + 6` —— 两个错误方向相反，只加总永远看不见。
+#
+# 黑盒拿不到 `section_findings()`，所以这里的"集合"用
+# **（节, 规则）→ 条数** 的映射来构造：
+#   ① 完备：每节列出的规则条数 == 该节 verdict 分到的条数
+#   ② 互斥：同一规则跨节的条数之和 == 该规则总条数（多算一条就 >）
+#   ③ 算术闭合：四节条数之和 == findings 总数
+# 三条必须同时存在：只有③时一丢一重可以互相抵消。
+# ===========================================================================
+VERDICT_SECTION = {
+    "must-fix": "现在就要动手",
+    "should-fix": "现在就要动手",
+    "optional": "有空再修",
+    "ignore": "可以忽略",
+}
+MD_SECTION_NAMES = ("现在就要动手", "可选加固", "有空再修", "可以忽略")
+RULE_CELL = re.compile(r"`([a-z][a-z0-9]*(?:\.[a-z0-9\-]+)+)`")
+
+
+def section_of(finding, optional_rules=OPTIONAL_RULES):
+    """一条 finding 应该落在哪一节（规格定义的唯一归属）。"""
+    if finding["rule_id"] in optional_rules:
+        return "可选加固"
+    return VERDICT_SECTION.get(finding["verdict"])
+
+
+def parse_section_counts(markdown):
+    """解析每节的 (规则 → 显示条数)，表格与折叠区都算。"""
+    counts = {}
+    header_counts = {}
+    current = None
+    for line in markdown.splitlines():
+        if line.startswith("## "):
+            current = next((name for name in MD_SECTION_NAMES if name in line), None)
+            if current:
+                match = re.search(r"（\s*(\d+)\s*条）", line)
+                header_counts[current] = int(match.group(1)) if match else None
+            continue
+        if not current or not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        rule_cell = next((cell for cell in cells if RULE_CELL.fullmatch(cell)), None)
+        if rule_cell is None:
+            continue
+        index = cells.index(rule_cell)
+        shown = next((int(cell) for cell in cells[index + 1:] if cell.isdigit()), None)
+        if shown is not None:
+            counts.setdefault(current, {})[rule_cell.strip("`")] = shown
+    return header_counts, counts
+
+
+def partition_violations(findings, optional_rules=OPTIONAL_RULES):
+    """①②③ 三条不变量的纯函数版；空列表 = 合规。"""
+    problems = []
+    expected = {}
+    for finding in findings:
+        section = section_of(finding, optional_rules)
+        if section is None:
+            problems.append(f"① {finding['rule_id']} 的 verdict={finding['verdict']} "
+                            f"没有对应任何一节（不完备）")
+            continue
+        expected[(section, finding["rule_id"])] = expected.get((section, finding["rule_id"]), 0) + 1
+
+    # ② 互斥：同一条 finding 只能归属一节 → 每个规则跨节的条数之和 ≤ 该规则总数
+    totals = {}
+    for finding in findings:
+        totals[finding["rule_id"]] = totals.get(finding["rule_id"], 0) + 1
+    per_rule_shown = {}
+    for (section, rule), count in expected.items():
+        per_rule_shown[rule] = per_rule_shown.get(rule, 0) + count
+    for rule, shown in per_rule_shown.items():
+        if shown > totals[rule]:
+            problems.append(f"② {rule} 跨节条数之和 {shown} > 总数 {totals[rule]}（重复计入）")
+
+    # ③ 算术闭合
+    if sum(expected.values()) != len(findings):
+        problems.append(f"③ 四节合计 {sum(expected.values())} ≠ findings 总数 {len(findings)}")
+    return problems
+
+
+def count_scope_violations(findings, shown, optional_rules=OPTIONAL_RULES):
+    """② 互斥 + ③ 闭合，用**表内显示条数**核对（黑盒能拿到的唯一形态）。
+
+    shown: {(节, 规则): 显示条数}
+    """
+    problems = []
+    totals = {}
+    expected = {}
+    for finding in findings:
+        totals[finding["rule_id"]] = totals.get(finding["rule_id"], 0) + 1
+        section = section_of(finding, optional_rules)
+        if section:
+            expected[(section, finding["rule_id"])] = \
+                expected.get((section, finding["rule_id"]), 0) + 1
+
+    # ② 同一条 finding 只能归属一节：跨节显示条数之和不得超过该规则总数
+    per_rule = {}
+    for (_, rule), count in shown.items():
+        per_rule[rule] = per_rule.get(rule, 0) + count
+    for rule, total_shown in per_rule.items():
+        if total_shown > totals.get(rule, 0):
+            problems.append(f"② {rule} 跨节合计 {total_shown} > 该规则总数 "
+                            f"{totals.get(rule, 0)}（重复计入）")
+
+    # ③ 表内合计不得超过 findings 总数（截断允许不足，但多算不允许）
+    if sum(shown.values()) > len(findings):
+        problems.append(f"③ 表内合计 {sum(shown.values())} > findings 总数 {len(findings)}")
+    return problems
+
+
+class TestSectionPartitionArithmetic(ThirdPartyCase):
+    """D3：完备 / 互斥 / 算术闭合 —— 三条一起，缺一条就抓不到"一丢一重"。"""
+
+    def _corpus(self):
+        out = self.tmp / "wire.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", str(WIRE_CORPUS), "--format", "json",
+             "--no-timestamp", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        self.assertEqual(proc.returncode, 0, f"前置：语料跑不动，stderr={proc.stderr[-300:]}")
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        markdown = self.cli(str(WIRE_CORPUS), "--no-timestamp").stdout
+        return payload, markdown
+
+    def test_verdict_partition_is_total(self):
+        """① 完备：每条 finding 都必须有归属的节（含 verdict=info 的 should-fix）。"""
+        payload, _ = self._corpus()
+        unassigned = [f for f in payload["findings"] if section_of(f) is None]
+        self.assertEqual(
+            [(f["rule_id"], f["verdict"], f["severity"]) for f in unassigned], [],
+            "① 这些 finding 没有任何一节会展示它们（等于静默丢失）")
+
+    def test_per_rule_counts_are_verdict_scoped(self):
+        """D1/D3-③：表内条数必须是**该节 verdict 的条数**，不是规则总命中数。
+
+        原始错误形态：`cookie.missing-httponly` 「动手」显示 21 = 18 + 3 ignore。
+        """
+        payload, markdown = self._corpus()
+        _, shown = parse_section_counts(markdown)
+        self.assertTrue(shown, "前置：必须解析出至少一节的表内条数")
+        flat = {(section, rule): count
+                for section, rules in shown.items() for rule, count in rules.items()}
+        violations = count_scope_violations(payload["findings"], flat)
+        self.assertEqual(violations, [], f"D3-②③：{violations}")
+
+        expected = {}
+        for finding in payload["findings"]:
+            section = section_of(finding)
+            if section:
+                expected[(section, finding["rule_id"])] = \
+                    expected.get((section, finding["rule_id"]), 0) + 1
+        for section, rules in shown.items():
+            for rule, count in rules.items():
+                want = expected.get((section, rule), 0)
+                with self.subTest(section=section, rule=rule):
+                    self.assertEqual(count, want,
+                                     f"{section} / {rule}：表内 {count}，"
+                                     f"按该节 verdict 应只有 {want}")
+
+    def test_section_headers_state_counts_and_sum_to_total(self):
+        """D2/D3-③：节头必须写条数，且四节之和 == findings 总数。"""
+        payload, markdown = self._corpus()
+        headers, _ = parse_section_counts(markdown)
+        for name in MD_SECTION_NAMES:
+            with self.subTest(section=name):
+                self.assertIn(name, headers, f"缺少「{name}」节")
+                self.assertIsNotNone(headers[name],
+                                     f"D2：「{name}」的节头必须写明条数（读者会数）")
+        total = sum(value for value in headers.values() if value is not None)
+        self.assertEqual(total, len(payload["findings"]),
+                         f"D2：Σ 四节头 = {total}，findings 总数 = "
+                         f"{len(payload['findings'])}；逐节 {headers}")
+
+    def test_truncated_rules_are_still_counted(self):
+        """D2：被截断的规则条数不能只写一句"看 --json"，必须仍计入并能看到。"""
+        payload, markdown = self._corpus()
+        headers, shown = parse_section_counts(markdown)
+        for section, rules in shown.items():
+            table_sum = sum(rules.values())
+            header = headers.get(section)
+            with self.subTest(section=section):
+                self.assertIsNotNone(header, f"D2：「{section}」必须有节头条数")
+                self.assertGreaterEqual(header, table_sum,
+                                        f"D2：{section} 节头 {header} < 表内合计 {table_sum}")
+                if header > table_sum:
+                    # 不要在断言消息里贴整份 markdown：它会淹没真正的信息
+                    self.assertTrue("<details>" in markdown,
+                                    f"D2：{section} 有 {header - table_sum} 条被截断，"
+                                    f"必须有折叠清单把它们逐条列出（实际输出里没有 <details>）")
+
+
+class TestPartitionJudgementMutation(unittest.TestCase):
+    """反向锚：判据必须能分别对"不重"和"不丢"变红。"""
+
+    def _finding(self, rule, verdict, severity="medium"):
+        return {"rule_id": rule, "verdict": verdict, "severity": severity,
+                "input": "a.raw", "transaction": 0, "evidence": "X"}
+
+    def test_healthy_set_has_no_violation(self):
+        findings = [self._finding("cookie.missing-secure", "must-fix"),
+                    self._finding("header.missing-corp", "optional", "info")]
+        shown = {("现在就要动手", "cookie.missing-secure"): 1,
+                 ("可选加固", "header.missing-corp"): 1}
+        self.assertEqual(partition_violations(findings), [],
+                         "合规输入不该报违规（否则判据恒红，一样没用）")
+        self.assertEqual(count_scope_violations(findings, shown), [],
+                         "合规输入不该出现重复计入")
+
+    def test_unassigned_verdict_is_detected(self):
+        """① 判据必须能抓到"某条 finding 不属于任何一节"。"""
+        findings = [self._finding("cookie.missing-secure", "unknown-verdict")]
+        self.assertTrue(partition_violations(findings),
+                        "① 判据没能识别『verdict 没有归属节』")
+
+    def test_double_counting_is_detected(self):
+        """② 一条 finding 被两节同时计入 → 跨节合计 > 该规则总数。"""
+        findings = [self._finding("cookie.missing-httponly", "should-fix")]
+        shown = {("现在就要动手", "cookie.missing-httponly"): 1,
+                 ("可以忽略", "cookie.missing-httponly"): 1}
+        violations = count_scope_violations(findings, shown)
+        self.assertTrue(violations, "② 判据没能识别『一条 finding 被两节计入』")
+        self.assertIn("cookie.missing-httponly", violations[0],
+                      "② 报错消息必须点名是哪条规则")
+
+    def test_dropped_entries_are_detected_only_by_headers(self):
+        """③ 只有求和时，一丢一重可以互相抵消 —— 这正是必须加 ①② 的原因。"""
+        findings = [self._finding("a.b", "must-fix"), self._finding("c.d", "optional")]
+        # 丢 1 条（c.d）+ 重 1 条（a.b 计两次）：求和仍是 2
+        shown = {("现在就要动手", "a.b"): 2}
+        self.assertEqual(sum(shown.values()), len(findings),
+                         "前提：这份 mutant 的**求和是对的**（所以只靠 ③ 抓不到）")
+        self.assertTrue(count_scope_violations(findings, shown),
+                        "② 必须能抓到『重计』，即便求和刚好对上")

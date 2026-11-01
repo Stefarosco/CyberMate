@@ -2298,6 +2298,11 @@ if __name__ == "__main__":
 #
 # 每条规则仍然写足三类：正例（带前置）/ 反例 / 不适用（断言 coverage 而非"没报"）。
 # ===========================================================================
+try:  # 真实语料用例要读文件（公开加载器，不读实现体）
+    from src.loader import load_exchange
+except ImportError:  # pragma: no cover
+    from loader import load_exchange
+
 try:  # 公开接口，取 how/rationale 用（不读实现体）
     from actions import action_for as public_action_for
 except ImportError:  # pragma: no cover
@@ -4144,3 +4149,274 @@ class TestFrameAncestorsOverridesXfo(Rule26Case):
         self.assert_absent(report, self.RULE)
         self.assertEqual(self.coverage_of(report, self.RULE), "clean",
                          "Z2：Report-Only 不算生效，DENY 仍应判 clean（不能据 RO 判 red）")
+
+
+# ===========================================================================
+# 真实语料分支覆盖（3.1 新语料 data/wire + data/wire-tls）
+#
+# 此前这些分支**只有合成证据**：XPDP、第二条 CSP 头、ALLOW-FROM、公共后缀
+# Cookie、真实 gzip、max-age=0、COEP 有/COOP 缺。合成样本能证明"机制存在"，
+# 证明不了"真实报文上这套机制还成立"。
+#
+# 两条写法要求（主管指定，也是本项目的基线）：
+#   1. 前置断言：先在**文件原文**里找到那行头，再断 finding —— 否则语料一改，
+#      用例会静默空过。
+#   2. evidence 必须是文件原文的子串 —— 真实语料顺手验一次证据铁律。
+# ===========================================================================
+WIRE = PROJECT_ROOT / "data" / "wire"
+WIRE_TLS = PROJECT_ROOT / "data" / "wire-tls"
+
+
+@unittest.skipUnless(WIRE.is_dir(), "缺少 data/wire 语料")
+class RealCorpusCase(BlackboxCase):
+    """用真实报文替代手写 raw。"""
+
+    def load(self, name, corpus=WIRE):
+        path = corpus / name
+        self.assertTrue(path.exists(), f"语料缺失：{path}")
+        loaded = load_exchange(path)
+        return path.read_bytes(), analyze(loaded.exchange, https_hint=True)
+
+    def finding_of(self, report, rule_id):
+        for finding in report.findings:
+            if finding.rule_id == rule_id:
+                return finding
+        return None
+
+    def assert_branch(self, name, rule_id, severity, header_line, corpus=WIRE):
+        """正例：文件里确有该头行 → 必须命中该规则、该档位、证据取自原文。"""
+        raw, report = self.load(name, corpus)
+        text = raw.decode("utf-8", "replace")
+        self.assertIn(header_line, text,
+                      f"前置：{name} 里必须真有 `{header_line}`（语料改了就重挑样本，"
+                      f"否则本用例会空过）")
+        finding = self.finding_of(report, rule_id)
+        self.assertIsNotNone(finding,
+                             f"{name} 上必须命中 {rule_id}，实际命中 "
+                             f"{sorted({f.rule_id for f in report.findings})}")
+        self.assertEqual(finding.severity, severity,
+                         f"{name}：{rule_id} 档位应为 {severity}，实际 {finding.severity}")
+        self.assertIn(finding.evidence, text,
+                      f"{name}：evidence 必须是文件原文的子串，实际 {finding.evidence!r}")
+        return finding
+
+    def assert_clean(self, name, rule_id, header_line, corpus=WIRE):
+        """反例：文件里确有该头行、但值是对的 → 必须不报且 coverage=clean。"""
+        raw, report = self.load(name, corpus)
+        text = raw.decode("utf-8", "replace")
+        self.assertIn(header_line, text,
+                      f"前置：{name} 里必须真有 `{header_line}`（否则反例是空过）")
+        self.assertIsNone(self.finding_of(report, rule_id),
+                          f"{name} 不该命中 {rule_id}")
+        self.assertEqual(report.coverage.get(rule_id), "clean",
+                         f"{name}：查过且没问题必须是 clean，实际 "
+                         f"{report.coverage.get(rule_id)}")
+
+
+class TestWireCorpusBranches(RealCorpusCase):
+    """八个正例分支。"""
+
+    def test_xpdp_all_is_reported_as_info(self):
+        self.assert_branch("wire_xpdp-all.raw", "header.cross-domain-policies-not-none",
+                           "info", "X-Permitted-Cross-Domain-Policies: all")
+
+    def test_second_csp_header_is_checked(self):
+        finding = self.assert_branch(
+            "wire_csp-two-headers.raw", "header.weak-csp", "medium",
+            "Content-Security-Policy: script-src 'unsafe-inline'")
+        # evidence 必须取自**第二条** CSP 头，不能取第一条
+        raw, _ = self.load("wire_csp-two-headers.raw")
+        csp_lines = [line for line in raw.decode("utf-8", "replace").splitlines()
+                     if line.lower().startswith("content-security-policy:")]
+        self.assertGreaterEqual(len(csp_lines), 2,
+                                f"前置：这份语料必须有两个 CSP 头，实际 {csp_lines}")
+        self.assertEqual(finding.evidence, csp_lines[1],
+                         f"evidence 必须取第二条 CSP 头那一行，实际 {finding.evidence!r}")
+
+    def test_xfo_allow_from_fails_open(self):
+        self.assert_branch("wire_xfo-allow-from.raw", "header.missing-frame-options",
+                           "medium", "X-Frame-Options: ALLOW-FROM")
+
+    def test_public_suffix_cookie_domain_is_info(self):
+        self.assert_branch("wire_cookie-domain-public-suffix.raw",
+                           "cookie.domain-too-wide", "info", "Domain=.com")
+
+    def test_gzip_session_cookie_still_triggers_cache_rule(self):
+        """真实 gzip 正文 + 会话 Cookie：正文触发点判不了，但 Cookie 触发点照常。"""
+        self.assert_branch("wire_gzip-session.raw", "header.cache-on-sensitive",
+                           "low", "Set-Cookie: sid=abc")
+
+    def test_hsts_zero_means_off(self):
+        self.assert_branch("wiretls_hsts-zero.raw", "header.missing-hsts",
+                           "low", "Strict-Transport-Security: max-age=0", corpus=WIRE_TLS)
+
+    def test_hsts_short_max_age_is_info(self):
+        self.assert_branch("wiretls_hsts-short.raw", "header.hsts-short-max-age",
+                           "info", "Strict-Transport-Security: max-age=60", corpus=WIRE_TLS)
+
+    def test_coep_without_coop_is_escalated_to_medium(self):
+        """D6 动态升档：COEP 有 + COOP 缺 → medium（不是 low）。"""
+        raw, report = self.load("wiretls_coep-without-coop.raw", WIRE_TLS)
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("Cross-Origin-Embedder-Policy", text, "前置：必须已有 COEP")
+        self.assertNotIn("Cross-Origin-Opener-Policy", text, "前置：必须没有 COOP")
+        finding = self.finding_of(report, "header.missing-coop")
+        self.assertIsNotNone(finding, "D6：COEP 有而 COOP 缺，必须命中 missing-coop")
+        self.assertEqual(finding.severity, "medium",
+                         f"D6：该情形应升到 medium，实际 {finding.severity}")
+
+
+class TestWireCorpusNegativeAnchors(RealCorpusCase):
+    """四条反向锚：正确的值必须不被报。"""
+
+    def test_xpdp_master_only_is_clean(self):
+        self.assert_clean("wire_xpdp-master-only.raw",
+                          "header.cross-domain-policies-not-none",
+                          "X-Permitted-Cross-Domain-Policies: master-only")
+
+    def test_frame_ancestors_self_makes_xfo_clean(self):
+        """Z2：有 `frame-ancestors 'self'` 时，非法 XFO 不再算问题。"""
+        raw, report = self.load("wire_xfo-allowall-fa-self.raw")
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("frame-ancestors 'self'", text, "前置：必须真有 frame-ancestors 'self'")
+        self.assertIsNone(self.finding_of(report, "header.missing-frame-options"),
+                          "Z2：frame-ancestors 'self' 生效时不该再报 missing-frame-options")
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "clean")
+
+    def test_cache_private_is_clean(self):
+        self.assert_clean("wire_cache-private.raw", "header.cache-on-sensitive",
+                          "Cache-Control: private")
+
+    def test_login_page_is_not_cache_on_sensitive(self):
+        """字段名是 `password` 但属于登录表单本身，不是泄漏的凭据。"""
+        raw, report = self.load("wire_login-page.raw")
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("password", text, "前置：正文里必须真有 password 字样")
+        self.assertIsNone(self.finding_of(report, "header.cache-on-sensitive"),
+                          "登录页里的 password 字段名不该被判成凭据响应")
+
+
+class TestWireCorpusFramePolicy(RealCorpusCase):
+    """Z1/Z2 在真实报文上的四种组合（此前只有合成证据）。"""
+
+    def test_allowall_is_treated_as_no_protection(self):
+        self.assert_branch("wire_xfo-allowall.raw", "header.missing-frame-options",
+                           "medium", "X-Frame-Options: ALLOWALL")
+
+    def test_enforced_frame_ancestors_overrides_deny(self):
+        """Z2：强制 CSP 的 `frame-ancestors *` 覆盖 XFO: DENY → 仍算无保护。"""
+        finding = self.assert_branch("wire_xfo-deny-fa-star.raw",
+                                     "header.missing-frame-options", "medium",
+                                     "Content-Security-Policy: frame-ancestors *")
+        self.assertIn("frame-ancestors", finding.rationale,
+                      f"Z2：rationale 必须说明是 CSP frame-ancestors 覆盖了 XFO，"
+                      f"实际 {finding.rationale!r}")
+
+    def test_report_only_frame_ancestors_does_not_count(self):
+        """反向锚：Report-Only 里的 `frame-ancestors *` 不生效，XFO: DENY 仍然有效。"""
+        raw, report = self.load("wire_ro-fa-star-xfo-deny.raw")
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("Content-Security-Policy-Report-Only: frame-ancestors *", text,
+                      "前置：必须真有 RO 里的 frame-ancestors *")
+        self.assertIn("X-Frame-Options: DENY", text, "前置：必须真有 XFO: DENY")
+        self.assertIsNone(self.finding_of(report, "header.missing-frame-options"),
+                          "Z2 反向锚：RO 不算生效，DENY 仍有效，不该报")
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "clean")
+
+    def test_empty_xfo_with_enforced_self_is_clean(self):
+        """空值 XFO + 强制 CSP `frame-ancestors 'self'` → 判定完成且有效（clean）。"""
+        raw, report = self.load("wire_empty-xfo-fa-self.raw")
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("X-Frame-Options: \n", text.replace("\r\n", "\n"),
+                      "前置：XFO 头必须存在但值为空")
+        self.assertIsNone(self.finding_of(report, "header.missing-frame-options"))
+        self.assertEqual(report.coverage.get("header.missing-frame-options"), "clean",
+                         "Z2：'self' 是有效取值，判定应完成（clean），不是 skipped")
+
+
+class TestWireCorpusXpdpPdf(RealCorpusCase):
+    """D2 主场：PDF 响应上的 X-Permitted 判定（此前只有合成证据）。"""
+
+    def test_pdf_with_all_is_reported(self):
+        finding = self.assert_branch("wire_xpdp-pdf-all.raw",
+                                     "header.cross-domain-policies-not-none", "info",
+                                     "X-Permitted-Cross-Domain-Policies: all")
+        raw, _ = self.load("wire_xpdp-pdf-all.raw")
+        self.assertIn("application/pdf", raw.decode("utf-8", "replace"),
+                      "前置：这份语料必须是 PDF 响应（D2 的主场）")
+        self.assertIn("all", finding.evidence.lower(),
+                      f"evidence 必须能看出是 `all` 这个取值，实际 {finding.evidence!r}")
+
+
+class TestWireCorpusGetWithCookie(RealCorpusCase):
+    """缓存规则触发点③（带 Cookie 的 GET）在真实报文上的一正一反。
+
+    2.3-R3：请求带 Cookie、响应缺 `Cache-Control: no-store`、响应体非空
+    → `header.cache-on-sensitive` **info**（命中名单的 Set-Cookie 仍是 low，两条并存）。
+    """
+
+    def test_session_cookie_get_is_info(self):
+        finding = self.assert_branch("wire_get_with_session_cookie.raw",
+                                     "header.cache-on-sensitive", "info",
+                                     "Cookie: sid=abc")
+        # 2.3-R3：证据取自**请求的 Cookie 行**，不是响应起始行
+        self.assertIn("sid=abc", finding.evidence,
+                      f"触发点③的证据必须取自请求的 Cookie 行，实际 {finding.evidence!r}")
+
+    def test_analytics_cookie_get_is_silent(self):
+        """反向锚：分析类 Cookie（`_ga`）不是会话凭据 → 不该触发。"""
+        raw, report = self.load("wire_get_with_analytics_cookie.raw")
+        text = raw.decode("utf-8", "replace")
+        self.assertIn("Cookie: _ga", text, "前置：必须真有分析类 Cookie")
+        self.assertIsNone(self.finding_of(report, "header.cache-on-sensitive"),
+                          "分析类 Cookie 的 GET 不该被判成敏感响应缓存问题")
+
+
+# ===========================================================================
+# 3.0-B.2 E4 采纳部分：值的语义（"头存在"不等于"有保护"）
+#
+# 这几条是 4 BOT 实测确认"我们做对了"的形态，钉住是为了防止将来被
+# **顺手统一**改坏 —— 尤其是 HttpOnly 那条：改成"空值也报"会引导读者
+# 给 CSRF token cookie 加 HttpOnly，2.6 已证明那会打断前端读取。
+# ===========================================================================
+class TestHeaderValueSemantics(BlackboxCase):
+    """无效值 = 没有保护；flag 属性的值被浏览器忽略。"""
+
+    def analyze_headers(self, *headers):
+        document = make_document(response_headers=[HTML, *headers])
+        return document, self.analyze(document, https_hint=True)
+
+    def test_nosniff_zero_is_reported(self):
+        _, report = self.analyze_headers("X-Content-Type-Options: 0")
+        self.assert_single(report, "header.missing-nosniff", "low")
+
+    def test_nosniff_off_is_reported(self):
+        _, report = self.analyze_headers("X-Content-Type-Options: off")
+        self.assert_single(report, "header.missing-nosniff", "low")
+
+    def test_nosniff_correct_is_silent(self):
+        _, report = self.analyze_headers("X-Content-Type-Options: nosniff")
+        self.assert_absent(report, "header.missing-nosniff")
+        self.assertEqual(report.coverage.get("header.missing-nosniff"), "clean")
+
+    def test_nosniff_value_is_case_insensitive(self):
+        _, report = self.analyze_headers("X-Content-Type-Options: NOSNIFF")
+        self.assert_absent(report, "header.missing-nosniff")
+
+    def test_httponly_flag_variants_are_silent(self):
+        """flag 属性：`HttpOnly=` / `HttpOnly=0` / 重复出现 都不算缺失。
+
+        **不能改成报**：HttpOnly 是 flag，值被浏览器忽略；而给 CSRF token
+        cookie 加 HttpOnly 会让前端读不到 token（2.6 已验证会打断功能）。
+        """
+        for attribute in ("HttpOnly=", "HttpOnly=0", "HttpOnly; HttpOnly"):
+            with self.subTest(attribute=attribute):
+                raw_cookie = f"Set-Cookie: sid=abc; {attribute}; Secure; SameSite=Lax"
+                _, report = self.analyze_headers(raw_cookie, "X-Content-Type-Options: nosniff")
+                self.assertEqual(self.for_rule(report, "cookie.missing-httponly"), [],
+                                 f"`{attribute}` 是 flag 属性的合法写法，不该报缺失")
+
+    def test_httponly_really_missing_is_reported(self):
+        """反向锚：真的没写 HttpOnly 时必须照旧报，否则上一条会被"永远不报"糊弄。"""
+        _, report = self.analyze_headers("Set-Cookie: sid=abc; Secure; SameSite=Lax")
+        self.assert_single(report, "cookie.missing-httponly", "medium")

@@ -594,6 +594,9 @@ def render_third_party(meta) -> list[str]:
     return lines
 
 
+TOP_LIMIT = 10   # 「现在就要动手」表最多列多少条规则（其余用一行明示）
+
+
 def render_markdown(results, *, meta) -> str:
     lines = [f"# {meta['title']}", ""]
     lines.append(f"- 生成时间：{meta['time']}")
@@ -643,10 +646,36 @@ def render_markdown(results, *, meta) -> str:
     lines.append("")
     lines.append(blocks["headline"])
     lines.append("")
-    # 动手清单 = top_actions 剔除可选加固（与 is_optional_hardening 同一口径）
-    visible_top = [entry for entry in blocks["top"]
-                   if entry["rule_id"] not in optional_rules]
-    lines.append("## 现在就要动手")
+    # 动手清单：按**该节 verdict 口径**逐条统计（表内条数必须是动手档的条数，
+    # 不能是规则总命中——否则 optional 那几条会被算进"现在就要动手"）
+    actionable = [finding for finding in gathered_all
+                  if ac.effective_action(finding) is not None
+                  and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
+                  and not ac.is_optional_hardening(finding)]
+    per_rule = {}
+    for finding in actionable:
+        per_rule[finding.rule_id] = per_rule.get(finding.rule_id, 0) + 1
+    meta_by_rule = {entry["rule_id"]: entry for entry in blocks["top"]}
+    ordered = [entry["rule_id"] for entry in blocks["top"] if entry["rule_id"] in per_rule]
+    ordered += [rule_id for rule_id in per_rule if rule_id not in set(ordered)]
+    visible_top = []
+    for rule_id in ordered[:TOP_LIMIT]:
+        count = per_rule[rule_id]
+        entry = dict(meta_by_rule.get(rule_id) or {})
+        if not entry:
+            # 该规则不在 blocks["top"]（被截断或只有 should-fix 的个别命中）→ 直接取 Action 字段
+            action = ac.ACTION_BY_RULE.get(rule_id) if hasattr(ac, "ACTION_BY_RULE") else None
+            entry = {
+                "rule_id": rule_id,
+                "who": getattr(action, "who", "开发"),
+                "how": getattr(action, "how", ""),
+                "verify": getattr(action, "verify", ""),
+                "impact": getattr(action, "impact", ""),
+            }
+        entry["rule_id"] = rule_id
+        entry["count"] = count
+        visible_top.append(entry)
+    lines.append(f"## 现在就要动手（{len(actionable)} 条）")
     lines.append("")
     if not blocks["top"]:
         lines.append("（没有必须立刻处理的项）")
@@ -672,10 +701,6 @@ def render_markdown(results, *, meta) -> str:
     # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
     # （表里的 count 是该规则全部命中数，可能含 optional 的那部分；
     #   这里的 shown/rest 只在 must/should 的逐条 finding 上算，才与结论句的 13+83 对得上）
-    actionable = [finding for finding in gathered_all
-                  if ac.effective_action(finding) is not None
-                  and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
-                  and not ac.is_optional_hardening(finding)]
     actionable_rules = {finding.rule_id for finding in actionable}
     shown_ids = {entry["rule_id"] for entry in visible_top}
     shown_actionable = sum(1 for finding in actionable if finding.rule_id in shown_ids)
@@ -687,14 +712,16 @@ def render_markdown(results, *, meta) -> str:
     rest_total = sum(rest_counts.values())
     assert shown_actionable + rest_total == len(actionable), "截断说明的两个数必须覆盖全部动手档"
     if len(visible_top) < len(actionable_rules):
-        rest_txt = "、".join(f"{markdown_code(rule)}（{count}）"
-                            for rule, count in sorted(rest_counts.items(),
-                                                      key=lambda item: -item[1]))
         lines.append(
-            f"> 本表按命中数列出前 {len(visible_top)} 条规则（按动手档计 {shown_actionable} 条，"
-            f"表内「命中」列含该规则的非动手档命中，故可能更大）；"
-            f"其余 {rest_total} 条分属第 {len(visible_top) + 1} 名之后的规则，"
-            f"逐条见 `--json`：{rest_txt}")
+            f"<details><summary>其余 {rest_total} 条分属以下 {len(rest_counts)} 条规则"
+            f"（本表只列前 {len(visible_top)} 条；逐条见 `--json`）</summary>")
+        lines.append("")
+        lines.append("| 规则 | 动手档命中 |")
+        lines.append("| --- | --- |")
+        for rule, count in sorted(rest_counts.items(), key=lambda item: (-item[1], item[0])):
+            lines.append(f"| {markdown_code(rule)} | {count} |")
+        lines.append("")
+        lines.append("</details>")
         lines.append("")
 
     by_verdict = {"ignore": [], "optional": []}
