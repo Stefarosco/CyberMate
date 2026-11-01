@@ -486,6 +486,41 @@ def _warning_rows(results):
 # ---------------------------------------------------------------------------
 # Markdown 渲染
 # ---------------------------------------------------------------------------
+def render_third_party(meta) -> list[str]:
+    """3.0-B（B2）：第三方建议独立成节，不并进我们的结论与清单。"""
+    payload = meta.get("third_party")
+    if not payload:
+        return []
+    entries = [entry for entry in payload.get("entries", []) if entry.get("rule_id")]
+    if not entries:
+        return []
+    verified = sum(1 for entry in entries if entry.get("verified_in_input") is True)
+    summary = payload.get("summary", {})
+    lines = [
+        f"## 第三方建议（humble，未在本工具复核）（{len(entries)} 条）",
+        "",
+        f"> 另有 {len(entries)} 条来自 humble 的建议（{verified} 条已在本工具复现）。"
+        "这批条目不进上面的结论计数，也不进「现在就要动手」清单。",
+        "",
+    ]
+    for entry in entries:
+        flag = entry.get("verified_in_input")
+        if flag is True:
+            tail = "已在本工具复现"
+        elif flag is False:
+            tail = "本工具在提供的抓包中未复现"
+        else:
+            tail = "未与输入对账"
+        lines.append(
+            f"- `{entry['rule_id']}`（{entry.get('severity', 'info')}）"
+            f"：{entry.get('evidence', '')} —— evidence_source=third-party；{tail}"
+        )
+        if entry.get("equivalent_of"):
+            lines.append(f"  - 同义异节：等价于本工具规则的另一种判法（{entry['equivalent_of']}），不计入 both")
+    lines.append("")
+    return lines
+
+
 def render_markdown(results, *, meta) -> str:
     lines = [f"# {meta['title']}", ""]
     lines.append(f"- 生成时间：{meta['time']}")
@@ -493,6 +528,12 @@ def render_markdown(results, *, meta) -> str:
     lines.append(f"- https_hint：{meta['https_hint']}")
     lines.append(f"- 输入：{meta['summary']['inputs']} 项"
                  f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
+    if meta.get("third_party"):
+        third = meta["third_party"].get("summary", {})
+        entries_n = len([e for e in meta["third_party"].get("entries", []) if e.get("rule_id")])
+        verified_n = sum(1 for e in meta["third_party"].get("entries", [])
+                          if e.get("verified_in_input") is True)
+        lines.append(f"- 另有 {entries_n} 条来自 humble 的建议（{verified_n} 条已在本工具复现）")
     if meta["summary"]["inputs"] == 0:
         lines.append("- 未找到任何可分析文件（检查路径与后缀）")
     lines.append("")
@@ -551,6 +592,31 @@ def render_markdown(results, *, meta) -> str:
             reason = ac.ignore_reason(sample)
             lines.append(f"| {markdown_code(rule_id)} | {len(grouped[rule_id])}"
                          f" | {markdown_cell(reason)} |")
+        lines.append("")
+
+    # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
+    # 注意：report.py 里已有同名函数 all_findings()，这里不抢它的名字
+    gathered = [finding for item in results if item.ok for finding in item.findings]
+    optional_items = [finding for finding in gathered
+                      if ac.is_optional_hardening(finding)]
+    lines.append(f"## 可选加固（{len(optional_items)} 条）")
+    lines.append("")
+    if not optional_items:
+        lines.append("（没有这一类）")
+        lines.append("")
+    else:
+        lines.append("这些项不会让站点被直接攻破，分档只为把它们从「现在就要动手」里挪出来；"
+                     "整改顺序由你按业务决定。")
+        lines.append("")
+        lines.append("| 规则 | 条数 | severity |")
+        lines.append("| --- | --- | --- |")
+        grouped_optional = {}
+        for finding in optional_items:
+            grouped_optional.setdefault(finding.rule_id, []).append(finding)
+        for rule_id in sorted(grouped_optional):
+            items = grouped_optional[rule_id]
+            lines.append(f"| {markdown_code(rule_id)} | {len(items)}"
+                         f" | {markdown_cell(items[0].severity)} |")
         lines.append("")
 
     summary = meta["summary"]
@@ -693,6 +759,7 @@ def render_markdown(results, *, meta) -> str:
                 lines.append(f"- 参考：{', '.join(markdown_code(ref) for ref in finding.refs)}")
             lines.append("")
 
+    lines.extend(render_third_party(meta))     # 3.0-B（B2）：第三方建议独立成节
     lines.append("## 证据完整性")
     lines.append("")
     rows = integrity_rows(results)
@@ -1060,8 +1127,6 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "include_coverage": include_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
-        # H5（2.6.2）：显式给出失败输入数——"整份输入作废"必须能被机器读到
-        "failed": sum(1 for item in results if not item.ok),
     }
     if fmt == "html":
         return bound_line_lengths(render_html(results, meta=meta))
@@ -1185,6 +1250,8 @@ def main(argv=None) -> int:
     parser.add_argument("--no-timestamp", action="store_true",
                         help="不写生成时间（报告可字节级 diff）")
     parser.add_argument("--no-coverage", action="store_true", help="不输出规则覆盖一节")
+    parser.add_argument("--third-party", default=None,
+                        help="并入第三方对账结果（src.ingest 输出的 agree.json）")
     parser.add_argument("--no-aggregate", action="store_true",
                         help="关闭聚合视图（明细始终保留）")
     parser.add_argument("--json", action="store_true",
@@ -1204,9 +1271,14 @@ def main(argv=None) -> int:
         "include_coverage": not args.no_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
-        # H5（2.6.2）：显式给出失败输入数——"整份输入作废"必须能被机器读到
-        "failed": sum(1 for item in results if not item.ok),
     }
+    if args.third_party:
+        try:
+            meta["third_party"] = json.loads(
+                Path(args.third_party).read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"错误：读取第三方结果失败：{exc}", file=sys.stderr)
+            return 2
     if args.format == "json":
         text = build_json_text(results, meta)
     elif args.format == "html":

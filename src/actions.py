@@ -22,6 +22,25 @@ except ImportError:                           # pragma: no cover
     import analyzer as az                     # type: ignore[no-redef]
 
 VERDICTS = ("must-fix", "should-fix", "optional", "ignore")
+# 3.0-B（B1）：这些规则**无论 severity 一律归入「可选加固」分组**（只影响展示，
+# 不改 verdict / severity / JSON 字段）。名单是常量表，黑盒可直接 import。
+OPTIONAL_HARDENING_RULES = frozenset({
+    "header.missing-coop",
+    "header.missing-coep",
+    "header.missing-corp",
+    "header.cross-domain-policies-not-none",
+    "header.referrer-policy-unsafe",
+    "header.missing-permissions-policy",
+    "header.missing-referrer-policy",
+    "header.x-xss-protection-legacy",
+})
+
+
+def is_optional_hardening(finding) -> bool:
+    """该 finding 是否属于「可选加固」展示分组。"""
+    return getattr(finding, "rule_id", None) in OPTIONAL_HARDENING_RULES
+
+
 VERDICT_DISPLAY = {
     "must-fix": "现在就要动手",
     "should-fix": "尽快修",

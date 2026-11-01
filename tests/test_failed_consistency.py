@@ -72,21 +72,24 @@ class TestFailedCountsStayConsistent(unittest.TestCase):
     def assert_failed_counts(self, payload, expected):
         self.assertIn("meta", payload, "H6：JSON 必须带 meta 节")
         self.assertIn("summary", payload, "H6：JSON 必须带 summary 节")
-        # 第 1 层：字段必须存在（b604dcc 那个白名单丢字段的事故形态）
-        self.assertIn("failed", payload["meta"],
-                      f"H6：meta 必须显式给出 failed，实际键 {sorted(payload['meta'])}")
+        # 第 1 层：唯一来源 —— meta 里不许再出现 failed（B3 / 3.0-B 已删该字段）
+        offenders = [k for k in sorted(payload["meta"]) if "failed" in str(k).lower()]
+        self.assertEqual(
+            offenders, [],
+            f"B3：failed 只能有一个来源（summary.failed），meta 里出现了 {offenders}；"
+            f"meta 现有键 {sorted(payload['meta'])}",
+        )
         self.assertIn("failed", payload["summary"],
                       f"H6：summary 必须显式给出 failed，实际键 {sorted(payload['summary'])}")
-        # 第 2 层：两值恒等（防漂移）
+        # 第 2 层：自洽守卫 —— inputs == ok + failed（第三个口径也不许漂）
         self.assertEqual(
-            payload["meta"]["failed"], payload["summary"]["failed"],
-            f"H6：meta.failed={payload['meta']['failed']} 与 "
-            f"summary.failed={payload['summary']['failed']} 不一致——"
-            "同一事实两个来源已经漂移",
+            payload["summary"]["inputs"],
+            payload["summary"]["ok"] + payload["summary"]["failed"],
+            "B3：inputs 必须等于 ok + failed",
         )
         # 第 3 层：都等于已知真值（防"一起错"）
-        self.assertEqual(payload["meta"]["failed"], expected,
-                         f"H6：失败份数应为 {expected}，实际 meta.failed={payload['meta']['failed']}")
+        self.assertEqual(payload["summary"]["failed"], expected,
+                         f"H6：失败份数应为 {expected}，实际 meta.failed={payload['summary']['failed']}")
 
     # -- 三种输入 -----------------------------------------------------------
     def test_all_success(self):
@@ -117,6 +120,16 @@ class TestFailedCountsStayConsistent(unittest.TestCase):
         """失败份数与顺序无关：防止只数"第一份"或短路。"""
         _, payload = self.run_cli(["bad_a.txt", "good_a.raw", "bad_b.txt", "good_b.raw"])
         self.assert_failed_counts(payload, 2)
+
+    def test_readding_failed_to_meta_is_caught(self):
+        """反向锚：有人"为了兼容"把 failed 加回 meta（哪怕叫 failed_count）必须红。
+
+        这是"两个来源"唯一的防线 —— 只靠"两值相等"抓不到它，因为加回来时值通常是对的。
+        """
+        payload = {"meta": {"title": "t", "failed_count": 0},
+                   "summary": {"ok": 1, "failed": 0, "inputs": 1}}
+        with self.assertRaises(AssertionError):
+            self.assert_failed_counts(payload, 0)
 
 
 if __name__ == "__main__":

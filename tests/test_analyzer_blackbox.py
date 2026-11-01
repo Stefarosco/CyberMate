@@ -2782,11 +2782,17 @@ class TestWildcardSeverityByDirective(Rule26Case):
 
 
 class TestFailedCountHasOneSourceOfTruth(Rule26Case):
-    """H6：`meta.failed` 与 `summary.failed` 必须始终相等。
+    """H6 / B3：`failed` 只能有**一个**来源（`summary.failed`）。
 
-    1 BOT 把 failed 同时写进两处 —— **同一事实两个来源必然漂移**，
-    今晚已经栽过一次"以为 CLI JSON 里有 coverage 键"。三种输入各验一次：
-    全好 / 全坏 / 混合。
+    原先是 `meta.failed` 与 `summary.failed` 双写 —— **同一事实两个来源必然漂移**
+    （今晚已经用"以为 CLI JSON 里有 coverage 键"栽过一次）。B3 直接把 `meta.failed`
+    删掉了，所以断言从"两者相等"升级成两条更强的不变量：
+
+    1. **`meta` 里不许再有 `failed`** —— 删字段容易，但没人拦得住下一个人
+       "为了兼容"把它加回来；断言"字段不存在"通常比"字段等于某值"更重要。
+    2. `summary.failed` 的三档计数（0 / 2 / 1）与退出码（0 / 2 / 1）仍要对。
+
+    三种输入各验一次：全好 / 全坏 / 混合。
     """
 
     GOOD = ("HTTP/1.1 200 OK", ["Content-Type: text/html"])
@@ -2820,12 +2826,14 @@ class TestFailedCountHasOneSourceOfTruth(Rule26Case):
         payload = json.loads(proc.stdout)
         self.assertEqual(proc.returncode, expected_rc,
                          f"H6：退出码应为 {expected_rc}，实际 {proc.returncode}")
-        self.assertIn("failed", payload["meta"], "H6：meta 必须带 failed")
+        # B3 之后 `meta.failed` 已删除，唯一来源是 `summary.failed`。
+        # 这条"字段不得存在"是删除留下的**唯一守卫**：删字段容易，
+        # 但没人拦得住下一个人"为了兼容"把它加回来 —— 加回来就又变成两套口径。
+        self.assertNotIn("failed", payload["meta"],
+                         "B3：failed 只能有一个来源（summary.failed），meta 里不许再有")
         self.assertIn("failed", payload["summary"], "H6：summary 必须带 failed")
-        self.assertEqual(payload["meta"]["failed"], payload["summary"]["failed"],
-                         "H6：meta.failed 与 summary.failed 必须相等（同一事实两个来源会漂移）")
-        self.assertEqual(payload["meta"]["failed"], expected_failed,
-                         f"H6：失败计数应为 {expected_failed}，实际 {payload['meta']['failed']}")
+        self.assertEqual(payload["summary"]["failed"], expected_failed,
+                         f"H6：失败计数应为 {expected_failed}，实际 {payload['summary']['failed']}")
 
     def test_all_good_inputs_agree(self):
         proc = self.run_dir({"a.raw": self.GOOD, "b.raw": self.GOOD})
@@ -3846,3 +3854,77 @@ class TestCorpCrossOriginIsNotReported(Rule26Case):
         self.assert_absent(report, CORP_RULE)
         self.assertEqual(self.coverage_of(report, CORP_RULE), "clean",
                          "E5：公开 CDN 资源用 cross-origin 是合法配置，报它就是误报")
+
+# ===========================================================================
+# 2.7.6 裁决（U1 / U2）
+#
+# U1  取值判定必须先按 `;` 切第一段再 strip+lower —— 否则
+#     `unsafe-none; report-to=default` 这种**合法写法**会被整串比较漏掉，
+#     一行参数就能绕过 C1（"显式关闭"被读成"合规"）。
+#     参数段保留在 evidence 原文里，不参与判定。
+# U2  解释必须放在读者实际所在的那一节：R4 的 how 末尾要自带
+#     "本项显示为「有空再修」只是档位体现，不代表已经修好；强制策略生效前这个洞仍然存在。"
+#     —— 读者在状态 1 打开报告时读不到 R2 的 how。
+# ===========================================================================
+PARAM_COOP = "Cross-Origin-Opener-Policy"
+PARAM_COEP = "Cross-Origin-Embedder-Policy"
+PARAM_XCDP = XCDP_HEADER
+
+
+class TestParameterizedValuesAreSplit(Rule26Case):
+    """U1：`;` 之后的参数段不参与判定，但必须留在 evidence 原文里。"""
+
+    def test_unsafe_none_with_parameter_still_reports(self):
+        line = f"{PARAM_COOP}: unsafe-none; report-to=default"
+        document, report = self.report_for(HTML, line)
+        self.assertIn(line, document, "前置：样本必须是参数化取值（含 `;`）")
+        finding = self.assert_single(report, COOP_RULE, "low")
+        self.assertEqual(self.coverage_of(report, COOP_RULE), "hit",
+                         "U1：带参数的 unsafe-none 也必须命中 —— 否则一行参数就绕过 C1")
+        self.assertEqual(finding.evidence, line,
+                         f"U1：参数段必须保留在 evidence 原文里，实际 {finding.evidence!r}")
+
+    def test_coep_require_corp_with_parameter_stays_clean(self):
+        """反向：合法值加参数仍是合法（不能因为"带参数"就一律报）。"""
+        line = f"{PARAM_COEP}: require-corp; x=y"
+        document, report = self.report_for(HTML, line)
+        self.assertIn(line, document, "前置：样本必须是参数化取值")
+        self.assert_absent(report, COEP_RULE)
+        self.assertEqual(self.coverage_of(report, COEP_RULE), "clean",
+                         "U1 反向：`require-corp; x=y` 仍应 clean")
+
+    def test_x_permitted_blacklist_with_parameter_reports(self):
+        line = f"{PARAM_XCDP}: all; x=y"
+        document, report = self.report_for(HTML, line)
+        self.assertIn(line, document, "前置：样本必须是参数化取值")
+        self.assert_single(report, XCDP_RULE, "info")
+
+    def test_x_permitted_none_with_parameter_stays_clean(self):
+        line = f"{PARAM_XCDP}: none; x=y"
+        _, report = self.report_for(HTML, line)
+        self.assert_absent(report, XCDP_RULE)
+        self.assertEqual(self.coverage_of(report, XCDP_RULE), "clean",
+                         "U1：`none; x=y` 的第一段是 none，应 clean")
+
+    def test_parameter_does_not_change_corp_applicability(self):
+        """资源类响应 + `unsafe-none; x=y` 也要命中（CORP 侧同一判据）。"""
+        line = "Cross-Origin-Resource-Policy: unsafe-none; report-to=default"
+        document, report = self.report_for(RESOURCE_TYPE, line)
+        self.assertIn("image/png", document, "前置：CORP 只判非 HTML，样本必须是资源类")
+        self.assert_single(report, CORP_RULE, "info")
+
+
+class TestReportOnlyExplainsDowngradeInPlace(Rule26Case):
+    """U2：降档说明必须写在读者所在的那一节（R4 自己的 how）。"""
+
+    def test_r4_how_explains_optional_is_only_a_label(self):
+        how = (public_action_for("header.csp-report-only-only").how or "")
+        self.assertTrue(
+            any(word in how for word in ("不代表已经修好", "不代表修好", "只是档位体现")),
+            f"U2：R4 的 how 必须自带「降档只是标签、不代表修好」的说明，实际 {how!r}")
+
+    def test_r4_how_keeps_the_consequence(self):
+        how = (public_action_for("header.csp-report-only-only").how or "")
+        self.assertTrue(
+            any(word in how for word in ("仍然存在", "洞仍然", "强制策略生效前")),
+            f"U2：还必须说明后果（强制策略生效前这个洞仍然存在），实际 {how!r}")
