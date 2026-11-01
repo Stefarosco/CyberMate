@@ -791,7 +791,9 @@ def ingest_zap(zap_path: str, inputs: list[str] | None = None) -> dict:
             payload["note"] = (
                 "第三方扫的主机（" + ", ".join(sorted(entry_hosts) or ["（空）"])
                 + "）不在你提供的抓包里（" + ", ".join(sorted(our_hosts) or ["（空）"])
-                + "），因此没有可比的同主机输入：both / third_party_only / ours_only 一律不出数字。"
+                + "），因此没有可比的同主机输入：both / third_party_only / ours_only 一律记 0。"
+                "**这些 0 不是「没有差异」，是「没算」**——条目层的 verified_in_input=false "
+                "说的是「这份输入没覆盖该主机」，不是「对方报错了」。"
                 "把该主机的抓包也放进 --input 才能对账。"
             )
             payload["sections"] = {
