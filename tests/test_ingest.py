@@ -109,8 +109,12 @@ class TestReconcile(unittest.TestCase):
         self.assertEqual(sections["third_party_only"], [])
         self.assertIsNone(entries[0]["agreement"])
 
-    def test_ours_only_is_in_scope(self):
-        # B1：ours_only 只装范围内；范围外的进 out_of_scope
+    def test_ours_only_is_scoped_to_reconciled_input(self):
+        """B1（3.0-A.1 裁决）：三节同分母，只含 humble 分析过的那份输入。
+
+        旧名 test_ours_only_is_global_scope 断的正是被推翻的行为——名字也要改，
+        否则下一个人会以为这条用例还在保护"全局"这个不变量。
+        """
         entries = self._entries("Content-Security-Policy")
         scoped = [{"input": "a", "rule_id": "header.csp-missing", "severity": "medium",
                    "evidence": "x"}]
@@ -120,6 +124,11 @@ class TestReconcile(unittest.TestCase):
         self.assertEqual(sections["ours_only"], [])
         self.assertEqual([item["rule_id"] for item in sections["out_of_scope"]],
                          ["cookie.missing-httponly"])
+
+    def test_out_of_scope_holds_the_rest(self):
+        payload = ig.ingest(str(SAMPLE), ["data/real/"])
+        self.assertEqual(len(payload["out_of_scope_section"]["items"]),
+                         payload["summary"]["out_of_scope"]["findings"])
 
 
 class TestIngestPayload(unittest.TestCase):
