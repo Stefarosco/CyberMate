@@ -1494,7 +1494,7 @@ def _redact_pairs(text: str) -> str:
             return m.group(0)                     # 属性不是值，保留
         # 模板里的占位值（`sid=...` / `sid=<值>`）不是真凭据：遮了会把
         # 「例如 Set-Cookie: sid=...; Secure」这种可以照抄的示例也毁掉。
-        if set(value) <= {".", "<", ">", "*", "x", "X"}:
+        if set(value) <= {".", "<", ">", "*", "x", "X", "…"}:
             return m.group(0)
         return name + "=REDACTED"
 

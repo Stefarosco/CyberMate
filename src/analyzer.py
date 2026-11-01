@@ -1935,9 +1935,9 @@ def _rule_cache_on_sensitive(ctx):
                     where="response", header="Content-Encoding", severity="low",
                     rationale=(
                         f"响应正文经 {response.headers.get_all('Content-Encoding')[0].strip()} "
-                        f"解压后发现敏感字面量（{hit}=…），但 Cache-Control 里没有 "
+                        f"解压后发现敏感字段「{hit}」带了非空值，但 Cache-Control 里没有 "
                         "no-store，可能被共享缓存留存。（解压后的正文不在输入里，"
-                        "故证据取 Content-Encoding 这一行原文。）"
+                        "故证据取 Content-Encoding 这一行原文；值不在此复述。）"
                     ),
                 )
     elif body_line is not None:
