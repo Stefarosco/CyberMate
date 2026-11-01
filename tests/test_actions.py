@@ -48,8 +48,8 @@ class TestCoverage(unittest.TestCase):
                          f"这些建议对应不到任何规则：{ac.extra_rule_ids()}")
 
     def test_exactly_32_actions(self):
-        self.assertEqual(len(ac.ACTIONS), 32)
-        self.assertEqual(len(az.RULE_IDS), 32)
+        self.assertEqual(len(ac.ACTIONS), 33)
+        self.assertEqual(len(az.RULE_IDS), 33)
 
     def test_every_rule_id_resolvable(self):
         for rule_id in az.RULE_IDS:

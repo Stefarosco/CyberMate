@@ -303,6 +303,15 @@ ACTIONS = {
                 "'^x-permitted-cross-domain-policies'"),
         impact="旧客户端（Flash/PDF）可跨域读取本域文件，历史上是跨域数据读取的入口。",
     ),
+    "header.referrer-policy-unsafe": Action(
+        verdict="should-fix", who="后端",
+        how=("把 Referrer-Policy 改成 strict-origin-when-cross-origin"
+             "（现代浏览器默认值，兼容性最好）；若业务不需要任何 Referer，"
+             "直接写 no-referrer。不要留 unsafe-url ——它会连查询串一起发出去"),
+        verify=("curl -sI https://<域名>/ | grep -i '^referrer-policy'"),
+        impact=("完整 URL（含查询串里的 token、订单号等）会随请求发给第三方，"
+                "比不写这个头更差。"),
+    ),
 }
 
 

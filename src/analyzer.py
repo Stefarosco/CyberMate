@@ -370,6 +370,9 @@ _RULE_SPECS = (
     _RuleSpec("header.missing-corp", "info", "response-header",
               "HTML 响应缺少 Cross-Origin-Resource-Policy",
               ("MDN: Cross-Origin-Resource-Policy",)),
+    _RuleSpec("header.referrer-policy-unsafe", "low", "response-header",
+              "Referrer-Policy 的取值比不写更差（unsafe-url 等）",
+              ("MDN: Referrer-Policy", "OWASP Secure Headers Project: Referrer-Policy")),
     _RuleSpec("header.cross-domain-policies-not-none", "info", "response-header",
               "X-Permitted-Cross-Domain-Policies 存在但不是 none",
               ("OWASP Secure Headers Project: X-Permitted-Cross-Domain-Policies",)),
@@ -890,6 +893,7 @@ _RESPONSE_HEADER_RULES = (
     "header.missing-coop",
     "header.missing-coep",
     "header.missing-corp",
+    "header.referrer-policy-unsafe",
     "header.cross-domain-policies-not-none",
 )
 
@@ -1001,6 +1005,28 @@ def _rule_nosniff(ctx):
         )
 
 
+_ANY_ORIGIN_TOKENS = frozenset({"*", "https:", "http:", "https://*",
+                                "http://*", "*://*", "data:", "filesystem:"})
+
+
+def _csp_frame_ancestors_sources(headers) -> list[str]:
+    """取 CSP（含 Report-Only）里 ``frame-ancestors`` 的来源列表。"""
+    sources = []
+    for name in ("Content-Security-Policy", "Content-Security-Policy-Report-Only"):
+        for value in headers.get_all(name):
+            for directive in value.split(";"):
+                tokens = directive.strip().split()
+                if tokens and tokens[0].lower() == "frame-ancestors":
+                    sources.extend(token.strip().strip("'\"").lower()
+                                   for token in tokens[1:])
+    return sources
+
+
+def _csp_frame_ancestors_is_any(sources) -> bool:
+    """frame-ancestors 是否放行任意来源（E2）。"""
+    return any(token in _ANY_ORIGIN_TOKENS for token in sources)
+
+
 def _csp_has_frame_ancestors(values) -> bool:
     """CSP 里是否出现 ``frame-ancestors`` 指令名（只按指令名匹配）。"""
     for value in values:
@@ -1031,9 +1057,24 @@ def _rule_frame_options(ctx):
     severity = "medium" if _response_is_html(response.headers) else "info"
     low_reason = "" if severity == "medium" else "非 HTML 响应，帧保护需求低。"
 
+    frame_sources = _csp_frame_ancestors_sources(response.headers)
     if xfo is None:
         if csp_has_frame_ancestors:
             ctx.checked("header.missing-frame-options")
+            if _csp_frame_ancestors_is_any(frame_sources):
+                # E2：frame-ancestors 为任意来源 → 与没有帧保护等价
+                ctx.emit(
+                    "header.missing-frame-options",
+                    evidence=response.start_line, where="response",
+                    header="Content-Security-Policy", severity=severity,
+                    rationale=(
+                        "CSP 的 frame-ancestors 是任意来源形态（"
+                        + "、".join(sorted(set(frame_sources)))
+                        + "）：任意站点都能嵌入本页，与没有帧保护等价。"
+                        "证据取本响应起始行。只按指令名与来源标记匹配，未做完整语义解析。"
+                        + low_reason
+                    ),
+                )
             return
         ctx.emit(
             "header.missing-frame-options", evidence=response.start_line,
@@ -1049,6 +1090,26 @@ def _rule_frame_options(ctx):
     ctx.checked("header.missing-frame-options")
     value, raw_name, line = xfo
     if value.strip():
+        # E1：只有 DENY / SAMEORIGIN / ALLOW-FROM <uri> 是合法值；
+        # 其它（如 ALLOWALL）浏览器按无效值忽略，等于没有帧保护
+        tokens = [token.strip() for token in value.split(",") if token.strip()]
+        legal = bool(tokens) and all(
+            (token.upper() in ("DENY", "SAMEORIGIN"))
+            or token.upper().startswith("ALLOW-FROM")
+            for token in tokens
+        )
+        if legal:
+            return
+        ctx.emit(
+            "header.missing-frame-options", evidence=line, where="response",
+            header=raw_name, severity=severity,
+            rationale=(
+                f"X-Frame-Options 的值 {value.strip()!r} 不是合法值"
+                "（合法值只有 DENY / SAMEORIGIN / ALLOW-FROM <uri>）："
+                "浏览器会忽略这个头，等于没有帧保护。"
+                "只按头名与值匹配，未做完整语义解析。" + low_reason
+            ),
+        )
         return
     if csp_has_frame_ancestors:
         ctx.skip("header.missing-frame-options",
@@ -1567,6 +1628,51 @@ def _rule_server_version(ctx):
     ctx.checked("header.server-version-leak")
 
 
+_REFERRER_WEAK = {
+    "unsafe-url": ("low", "unsafe-url 会把完整的 URL（含查询串与片段）发给所有目标，"
+                         "比不写这个头更差——现代浏览器默认就是 "
+                         "strict-origin-when-cross-origin。"),
+    "no-referrer-when-downgrade": (
+        "info", "no-referrer-when-downgrade 只在降级时省略 Referer，"
+                "跨站明文跳转仍会带完整 URL；不是错，但弱于现代默认。"),
+}
+
+_REFERRER_SAFE = frozenset({
+    "no-referrer", "same-origin", "strict-origin",
+    "strict-origin-when-cross-origin", "origin", "origin-when-cross-origin",
+    "", "none",
+})
+
+
+def _rule_referrer_policy_value(ctx, found):
+    """§2.7.4-E4 `header.referrer-policy-unsafe`：头存在、但值比不写更差。
+
+    为什么单开一条规则（而不是复用 missing-referrer-policy）：与
+    ``hsts-short-max-age`` / ``missing-hsts`` 的先例一致——"写错了"和"没写"
+    读者要做的事不同（一个要改值，一个要加头）。
+    """
+    value, raw_name, line = found
+    tokens = [token.strip().lower() for token in value.split(",") if token.strip()]
+    if not tokens:
+        return                      # 空值由 R 分支按"缺失"处理（见上）
+    weak = [(token, _REFERRER_WEAK[token]) for token in tokens
+            if token in _REFERRER_WEAK]
+    ctx.checked("header.referrer-policy-unsafe")
+    if not weak:
+        if all(token in _REFERRER_SAFE for token in tokens):
+            return                  # 合法且安全 → clean
+        ctx.skip("header.referrer-policy-unsafe",
+                 f"值无法识别：{value.strip()!r}")
+        return
+    severity = "low" if any(item[1][0] == "low" for item in weak) else "info"
+    reasons = "；".join(item[1][1] for item in weak)
+    ctx.emit(
+        "header.referrer-policy-unsafe", evidence=line, where="response",
+        header=raw_name, severity=severity,
+        rationale=(reasons + "只按头名与值匹配，未做完整语义解析。"),
+    )
+
+
 def _rule_referrer_policy(ctx):
     """header.missing-referrer-policy：缺 Referrer-Policy（裁决 2.5.2-D11）。
 
@@ -1577,9 +1683,11 @@ def _rule_referrer_policy(ctx):
     response = ctx.response
     if not _response_is_html(response.headers):
         return
-    if ctx.first_value(response.headers, "Referrer-Policy",
-                       "header.missing-referrer-policy") is not None:
+    found = ctx.first_value(response.headers, "Referrer-Policy",
+                            "header.missing-referrer-policy")
+    if found is not None:
         ctx.checked("header.missing-referrer-policy")
+        _rule_referrer_policy_value(ctx, found)
         return
     ctx.emit(
         "header.missing-referrer-policy", evidence=response.start_line,
