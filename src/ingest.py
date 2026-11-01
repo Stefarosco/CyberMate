@@ -500,6 +500,8 @@ def build_markdown(payload: dict) -> str:
         for entry in payload["sections"]["both"]["items"]:
             lines.append(f"- `{entry['rule_id']}`（{entry['severity']}）：{entry['evidence']}")
         lines += ["", f"## 仅第三方（{summary['third_party_only']} 条 humble 条目）", ""]
+        if summary.get("inputs_ok") == 0:
+            lines += ["> 本次 0 份输入被读取，本节不代表我们漏报。", ""]
         for entry in payload["sections"]["third_party_only"]["items"]:
             lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
         lines += [
@@ -579,13 +581,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     summary = payload.get("summary", {})
-    inputs_total = summary.get("inputs", 0)
+    inputs_ok = summary.get("inputs_ok")
     inputs_failed = summary.get("inputs_failed") or summary.get("failed") or 0
     code = 0
-    if args.input and inputs_total and inputs_failed >= inputs_total:
-        code = 2                      # 一份都没读进来：不算"检查过"
-    elif inputs_failed:
-        code = 1                      # 部分失败
+    if args.input:
+        if inputs_ok == 0:
+            code = 2                  # 一份都没读进来：不算"检查过"
+        elif inputs_failed:
+            code = 1                  # 部分失败（有 ok 也有 failed）
     text = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
             if args.format == "json" else build_markdown(payload))
     if args.output:

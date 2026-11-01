@@ -253,5 +253,46 @@ class TestThirdPartyOnlyHasCauses(unittest.TestCase):
                                     f"N1：原因候选至少两个，实际 {causes}")
 
 
+class TestExitCodesAndFixedKeys(unittest.TestCase):
+    """V2/V3：rc 三档 + 顶层键集不随情形变形。"""
+
+    FIXED_KEYS = {"source", "humble_file", "entries", "deprecated_known",
+                  "reconciled_input", "sections", "out_of_scope_section",
+                  "summary", "note"}
+
+    def test_rc_zero_on_success(self):
+        self.assertEqual(ig.main(["humble", str(SAMPLE), "--input", "data/real/",
+                                  "-o", "data/reports/_rc0.json"]), 0)
+
+    def test_rc_one_on_partial_failure(self):
+        code = ig.main(["humble", str(SAMPLE), "--input", "data/real/",
+                        "--input", "no_such_32.txt", "-o", "data/reports/_rc1.json"])
+        self.assertEqual(code, 1, "部分失败应 rc=1")
+
+    def test_rc_two_when_nothing_read(self):
+        code = ig.main(["humble", str(SAMPLE), "--input", "/nonexistent",
+                        "-o", "data/reports/_rc2.json"])
+        self.assertEqual(code, 2, "一份都没读进来应 rc=2")
+
+    def test_keys_are_fixed_in_all_cases(self):
+        payloads = [
+            ig.ingest(str(SAMPLE)),
+            ig.ingest(str(SAMPLE), ["/nonexistent"]),
+            ig.ingest(str(SAMPLE), ["data/real/"]),
+        ]
+        for payload in payloads:
+            self.assertEqual(set(payload), self.FIXED_KEYS)
+
+    def test_unreconciled_has_empty_sections_not_missing(self):
+        payload = ig.ingest(str(SAMPLE), ["/nonexistent"])
+        for section in ("both", "third_party_only", "ours_only"):
+            self.assertIn(section, payload["sections"])
+            self.assertEqual(payload["sections"][section]["items"], [])
+            self.assertIn("unit", payload["sections"][section])
+        # V1：未对账 + 0 份输入 → reconciled=false 且 third_party_only=0
+        self.assertFalse(payload["summary"]["reconciled"])
+        self.assertEqual(payload["summary"]["third_party_only"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
