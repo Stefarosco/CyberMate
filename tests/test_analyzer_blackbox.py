@@ -50,8 +50,9 @@ SEVERITIES = ("info", "low", "medium", "high")
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 CATEGORIES = ("cookie", "response-header", "request")
 
-# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。用规格 §3 的 23 条独立列一遍，
-# 不从实现里反射取，避免"实现漏了哪条"被自己的取值方式掩盖。
+# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。按规格独立列一遍（2.3 的 23 条
+# + 2.6-规格 §1 新增的 5 条 = 28 条），不从实现里反射取，避免"实现漏了哪条"
+# 被自己的取值方式掩盖。
 ALL_RULE_IDS = frozenset({
     "cookie.missing-httponly",
     "cookie.missing-secure",
@@ -76,6 +77,12 @@ ALL_RULE_IDS = frozenset({
     "request.get-with-body",
     "request.cookie-over-http",
     "request.duplicate-param",
+    # ---- 2.6-规格 §1 新增 ----
+    "header.x-xss-protection-legacy",
+    "header.csp-missing",
+    "header.csp-wildcard-allowlist",
+    "header.csp-report-only-only",
+    "header.missing-permissions-policy",
 })
 
 COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable"})
@@ -758,8 +765,11 @@ class TestWeakCsp(BlackboxCase):
                            evidence_contains="unsafe-eval")
 
     def test_standalone_star_is_medium(self):
+        """2.6-规格 §三：裸 `*` 改由 `header.csp-wildcard-allowlist` 专管，
+        本规则不再把 `*` 计入弱来源（规则边界变更，不是放松）。"""
         report = self._report("default-src *")
-        self.assert_single(report, "header.weak-csp", "medium",
+        self.assert_absent(report, "header.weak-csp")
+        self.assert_single(report, "header.csp-wildcard-allowlist", "medium",
                            evidence_contains="default-src *")
 
     def test_wildcard_subdomain_source_is_silent(self):
@@ -1803,7 +1813,11 @@ class TestF3SkippedAndCoverage(BlackboxCase):
             response_headers=["Content-Type: text/html",
                               "X-Content-Type-Options: nosniff",
                               "X-Frame-Options: DENY",
-                              "Referrer-Policy: no-referrer"],
+                              "Referrer-Policy: no-referrer",
+                              # 2.6 新增规则要求的"干净"要件
+                              "Content-Security-Policy: default-src 'self'",
+                              "X-XSS-Protection: 0",
+                              "Permissions-Policy: geolocation=(), camera=()"],
         )
 
     def test_clean_response_yields_no_findings(self):
@@ -1921,8 +1935,10 @@ class TestF6WeakCspByDirective(BlackboxCase):
                            evidence_contains="unsafe-eval")
 
     def test_object_src_star_is_medium(self):
+        """2.6-规格 §三：`object-src *` 归 R3（medium），weak-csp 不再报。"""
         report = self._report("default-src 'self'; object-src *")
-        self.assert_single(report, "header.weak-csp", "medium")
+        self.assert_absent(report, "header.weak-csp")
+        self.assert_single(report, "header.csp-wildcard-allowlist", "medium")
 
     def test_bare_unsafe_inline_is_medium(self):
         """带引号与裸写都要认（F6 明文）。"""
@@ -1931,10 +1947,11 @@ class TestF6WeakCspByDirective(BlackboxCase):
                            evidence_contains="unsafe-inline")
 
     def test_img_src_star_is_info(self):
+        """2.6.1-G1：`*` 不再归 weak-csp，但**不许变静默** —— 改由 R3 以 info 档报。"""
         report = self._report("default-src 'self'; img-src *")
-        finding = self.assert_single(report, "header.weak-csp", "info")
-        self.assertIn("img-src", finding.rationale,
-                      f"F6 要求 rationale 注明指令名，实际：{finding.rationale!r}")
+        self.assert_absent(report, "header.weak-csp")
+        self.assert_single(report, "header.csp-wildcard-allowlist", "info",
+                           evidence_contains="img-src *")
 
     def test_style_src_unsafe_inline_is_info(self):
         report = self._report("default-src 'self'; style-src 'self' 'unsafe-inline'")
@@ -2251,3 +2268,648 @@ class TestAsOfTypes(BlackboxCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+# ===========================================================================
+# 2.6 规则补强 —— 按 `docs/2.6.1-裁决.md`（commit 2a5915d，**优先于规格**）重写
+#
+# 总原则（裁决 §总原则）：2.6 前后任何原本会报的信号不许变静默，只许换 rule_id
+# 或升档。G1 的两条回归判据是这条原则的护栏，比新规则正例更重要。
+#
+# 每条规则仍然写足三类：正例（带前置）/ 反例 / 不适用（断言 coverage 而非"没报"）。
+# ===========================================================================
+try:  # 公开接口，取 how/rationale 用（不读实现体）
+    from actions import action_for as public_action_for
+except ImportError:  # pragma: no cover
+    from src.actions import action_for as public_action_for
+
+HTML = "Content-Type: text/html; charset=utf-8"
+JSON_TYPE = "Content-Type: application/json"
+
+
+class Rule26Case(BlackboxCase):
+    """2.6 公共脚手架。"""
+
+    def report_for(self, *headers, status_line="HTTP/1.1 200 OK", **kwargs):
+        document = make_document(status_line=status_line, response_headers=list(headers))
+        return document, self.analyze(document, https_hint=True, **kwargs)
+
+    def coverage_of(self, report, rule_id):
+        self.assertIn(rule_id, report.coverage, f"{rule_id} 必须出现在 coverage 里")
+        return report.coverage[rule_id]
+
+    def assert_not_applicable(self, report, rule_id):
+        self.assert_absent(report, rule_id)
+        self.assertEqual(self.coverage_of(report, rule_id), "not-applicable",
+                         f"{rule_id}: 不适用必须是 not-applicable（不是 clean，也不是没查到）")
+
+
+# ---------------------------------------------------------------------------
+# R1 `header.x-xss-protection-legacy`
+# ---------------------------------------------------------------------------
+class XXssCase(Rule26Case):
+    RULE = "header.x-xss-protection-legacy"
+
+    def report_with(self, *headers, **kwargs):
+        return self.report_for(HTML, *headers, **kwargs)
+
+    def action(self):
+        return public_action_for(self.RULE)
+
+    def assert_rationale_meets_spec(self, finding):
+        """裁决 G4：rationale 必含三项 —— ①已移除/忽略 ②`0` 是关闭旧过滤器的写法 ③删除头不关闭它。"""
+        text = finding.rationale
+        self.assertTrue(any(word in text for word in ("废弃", "移除", "不再支持", "忽略")),
+                        f"R1 G4①：rationale 必须说明该头已被现代浏览器移除/忽略，实际 {text!r}")
+        self.assertIn("0", text, f"R1 G4②：rationale 必须说明 `0` 是正确写法，实际 {text!r}")
+        self.assertTrue(any(word in text for word in ("删除", "不关闭", "仍默认启用", "不等于关闭")),
+                        f"R1 G4③：rationale 必须说明删除头不关闭过滤器，实际 {text!r}")
+
+
+class TestXXssProtectionLegacy(XXssCase):
+    """R1：`X-XSS-Protection` 处于启用态。"""
+
+    def test_enabled_value_one_is_info(self):
+        document, report = self.report_with("X-XSS-Protection: 1")
+        self.assertIn("X-XSS-Protection: 1", document, "前置：样本必须含该头")
+        finding = self.assert_single(report, self.RULE, "info", where="response")
+        self.assert_rationale_meets_spec(finding)
+
+    def test_mode_block_still_reports(self):
+        _, report = self.report_with("X-XSS-Protection: 1; mode=block")
+        self.assert_single(report, self.RULE, "info")
+
+    def test_evidence_is_the_whole_header_line(self):
+        line = "X-XSS-Protection: 1; mode=block"
+        _, report = self.report_with(line)
+        self.assertEqual(self.assert_single(report, self.RULE).evidence, line,
+                         "R1：evidence 必须是该头整行原文")
+
+    def test_zero_is_correct_and_silent(self):
+        document, report = self.report_with("X-XSS-Protection: 0")
+        self.assertIn("X-XSS-Protection: 0", document, "前置：样本必须是 0 形态")
+        self.assert_absent(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "clean",
+                         "R1：`0` 是查过且正确 -> clean（不是 hit / not-applicable）")
+
+    def test_header_absent_is_not_applicable(self):
+        document, report = self.report_with()
+        self.assertNotIn("X-XSS-Protection", document, "前置：样本不得含该头")
+        self.assert_not_applicable(report, self.RULE)
+
+    def test_header_name_is_case_insensitive(self):
+        _, report = self.report_with("x-xss-protection: 1")
+        self.assert_single(report, self.RULE, "info")
+
+    def test_dirty_value_does_not_claim_enabled(self):
+        """裁决 G5：值无法识别时不得写"按启用态处理"，必须让人工确认。"""
+        for value in ("2", "abc"):
+            with self.subTest(value=value):
+                _, report = self.report_with(f"X-XSS-Protection: {value}")
+                finding = self.assert_single(report, self.RULE, "info")
+                self.assertNotIn("按启用态", finding.rationale,
+                                 f"G5：不得断言「已启用」，实际 {finding.rationale!r}")
+                self.assertTrue(
+                    any(word in finding.rationale for word in ("无法判断", "无法识别", "人工确认")),
+                    f"G5：脏值必须要求人工确认，实际 {finding.rationale!r}")
+
+    def test_empty_value_does_not_claim_enabled(self):
+        _, report = self.report_with("X-XSS-Protection:")
+        finding = self.assert_single(report, self.RULE, "info")
+        self.assertNotIn("按启用态", finding.rationale,
+                         f"G5：空值同样不得断言「已启用」，实际 {finding.rationale!r}")
+
+    def test_how_recommends_setting_zero_not_deleting(self):
+        """裁决 G4：`how` 第一句必须是"显式设为 0"；删除不得作为推荐动作。"""
+        how = (self.action().how or "").strip()
+        first = how.split("；")[0].split("。")[0]
+        self.assertIn("0", first,
+                      f"G4：how 第一个动作必须是「设为 0」，实际首句 {first!r}")
+        self.assertIn("X-XSS-Protection", how, f"G4：how 必须点名该头，实际 {how!r}")
+        if "删除" in how:
+            tail = how[how.index("删除"):]
+            self.assertTrue(any(word in tail for word in ("不关闭", "仍默认启用", "不等于关闭")),
+                            f"G4：提到删除时必须紧跟「删除不等于关闭」的说明，实际 {how!r}")
+
+
+# ---------------------------------------------------------------------------
+# R2 `header.csp-missing`
+# ---------------------------------------------------------------------------
+class TestCspMissing(Rule26Case):
+    """R2：HTML 响应没有生效的 CSP。裁决 G2 定死三种组合，G3 升 medium，G7 排除无正文状态码。"""
+
+    RULE = "header.csp-missing"
+
+    def test_html_without_any_csp_is_medium(self):
+        """G3：severity 已从 low 升为 medium（缺失不低于配置错误）。"""
+        document, report = self.report_for(HTML)
+        self.assertIn("Content-Type: text/html", document, "前置：样本是 HTML")
+        self.assertNotIn("Content-Security-Policy", document, "前置：样本无任何 CSP 头")
+        finding = self.assert_single(report, self.RULE, "medium", where="response")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK",
+                         "R2：evidence 应是响应起始行")
+
+    def test_report_only_alone_does_not_trigger_r2(self):
+        """G2 第一种：CSP 完全不存在 + 有 Report-Only -> 只报 R4。"""
+        _, report = self.report_for(HTML, "Content-Security-Policy-Report-Only: default-src 'self'")
+        self.assert_absent(report, self.RULE)
+        self.assert_single(report, "header.csp-report-only-only", "low")
+
+    def test_empty_csp_reports_missing(self):
+        """G2 第二种：存在但值为空 -> 报 R2，rationale 注明"头存在但值为空"。"""
+        _, report = self.report_for(HTML, "Content-Security-Policy:")
+        finding = self.assert_single(report, self.RULE, "medium")
+        self.assertTrue(any(word in finding.rationale for word in ("为空", "空值")),
+                        f"G2：空值必须在 rationale 里说明，实际 {finding.rationale!r}")
+
+    def test_empty_csp_with_report_only_reports_both(self):
+        """G2 第三种：空值 + 有 Report-Only -> R2 与 R4 同时报（不互斥）。"""
+        _, report = self.report_for(
+            HTML, "Content-Security-Policy:", "Content-Security-Policy-Report-Only: default-src 'self'")
+        self.assert_single(report, self.RULE, "medium")
+        self.assert_single(report, "header.csp-report-only-only", "low")
+
+    def test_enforced_csp_present_is_silent(self):
+        _, report = self.report_for(HTML, "Content-Security-Policy: default-src 'self'")
+        self.assert_absent(report, self.RULE)
+
+    def test_status_codes_without_body_are_not_applicable(self):
+        """G7：1xx / 204 / 304 / 3xx 一律 not-applicable（断言 coverage，不是断言没报）。"""
+        cases = [("HTTP/1.1 100 Continue", "100"), ("HTTP/1.1 204 No Content", "204"),
+                 ("HTTP/1.1 304 Not Modified", "304"), ("HTTP/1.1 302 Found", "302")]
+        for status_line, label in cases:
+            with self.subTest(status=label):
+                _, report = self.report_for(HTML, status_line=status_line)
+                self.assert_not_applicable(report, self.RULE)
+
+    def test_2xx_without_content_type_is_pseudo_html(self):
+        """G7：2xx 无 CT 仍按 HTML，但 rationale 必须能读出"假档"提示。"""
+        _, report = self.report_for("Server: nginx")
+        finding = self.assert_single(report, self.RULE, "medium")
+        self.assertTrue(
+            any(word in finding.rationale for word in ("假档", "按 HTML", "人工确认")),
+            f"G7：无 Content-Type 时必须注明按 HTML 假档处理，实际 {finding.rationale!r}")
+
+
+# ---------------------------------------------------------------------------
+# R3 `header.csp-wildcard-allowlist`
+# ---------------------------------------------------------------------------
+class TestCspWildcardAllowlist(Rule26Case):
+    """R3：CSP 来源过宽。裁决 G1 分两档、G6 扩展命中形态、G9 多值并集。"""
+
+    RULE = "header.csp-wildcard-allowlist"
+    HIGH_RISK = ("script-src", "default-src", "object-src", "base-uri")
+
+    def report_with_csp(self, *csp_lines):
+        return self.report_for(HTML, *csp_lines)
+
+    def assert_hits(self, csp_value, directive, severity):
+        document, report = self.report_with_csp(f"Content-Security-Policy: {csp_value}")
+        self.assertIn(f"Content-Security-Policy: {csp_value}", document, "前置：样本必须含该 CSP")
+        finding = self.assert_single(report, self.RULE, severity, where="response")
+        self.assertEqual(finding.evidence, f"Content-Security-Policy: {csp_value}",
+                         "R3：evidence 必须是命中的那行 CSP 原文")
+        self.assertIn(directive, finding.rationale,
+                      f"R3：rationale 必须指出命中的指令，实际 {finding.rationale!r}")
+        return report
+
+    # ---- G1 两档 ----
+    def test_high_risk_directives_are_medium(self):
+        for directive in self.HIGH_RISK:
+            with self.subTest(directive=directive):
+                self.assert_hits(f"{directive} *", directive, "medium")
+
+    def test_low_risk_directives_are_info(self):
+        for directive in ("img-src", "connect-src", "frame-src", "form-action", "style-src"):
+            with self.subTest(directive=directive):
+                self.assert_hits(f"{directive} *", directive, "info")
+
+    def test_mixed_directives_take_the_highest_severity(self):
+        """同一响应多次命中只 emit 一次，严重度取最高档。"""
+        _, report = self.report_with_csp("Content-Security-Policy: img-src *; script-src *")
+        finding = self.assert_single(report, self.RULE, "medium")
+        for directive in ("img-src", "script-src"):
+            self.assertIn(directive, finding.rationale,
+                          f"R3：多命中必须逐一列出，缺 {directive}：{finding.rationale!r}")
+
+    # ---- G6 命中形态 ----
+    def test_scheme_wildcard_is_hit(self):
+        """`https://*` 等于放行任意 HTTPS 主机 —— 必须至少 info。"""
+        for directive in ("script-src", "default-src"):
+            with self.subTest(directive=directive):
+                document, report = self.report_with_csp(
+                    f"Content-Security-Policy: {directive} https://*")
+                self.assertIn("https://*", document, "前置：样本必须含 https://*")
+                finding = self.for_rule(report, self.RULE)
+                self.assertTrue(finding, f"G6：{directive} https://* 必须命中")
+                self.assertIn(finding[0].severity, ("info", "low", "medium"),
+                              f"G6：命中严重度至少 info，实际 {finding[0].severity!r}")
+
+    def test_scheme_source_is_hit(self):
+        """`script-src https:` 同样等于放行任意 HTTPS 主机。"""
+        document, report = self.report_with_csp("Content-Security-Policy: script-src https:")
+        self.assertIn("script-src https:", document, "前置：样本必须含方案来源")
+        self.assertTrue(self.for_rule(report, self.RULE), "G6：`script-src https:` 必须命中")
+
+    def test_subdomain_wildcard_is_not_hit(self):
+        """`*.example.com` 是明确域后缀，不算放行任意主机。"""
+        _, report = self.report_with_csp("Content-Security-Policy: default-src *.example.com")
+        self.assert_absent(report, self.RULE)
+
+    def test_how_does_not_suggest_scheme_limiting(self):
+        """G6：不得出现"至少限定方案（如 https:）"这种假修复建议。"""
+        how = (public_action_for(self.RULE).how or "").strip()
+        self.assertNotIn("至少限定方案", how,
+                         f"G6：这是假修复（https: 等于放行任意 HTTPS 主机），实际 {how!r}")
+        self.assertTrue(any(word in how for word in ("nonce", "hash", "具体主机")),
+                        f"G6：how 必须给出真实收紧方式，实际 {how!r}")
+
+    # ---- G9 多值并集 ----
+    def test_second_csp_header_is_considered(self):
+        """G9：两条 CSP 头时按并集判定，第二条里的 `script-src *` 必须命中。"""
+        first = "Content-Security-Policy: default-src 'self'"
+        second = "Content-Security-Policy: script-src *"
+        document, report = self.report_with_csp(first, second)
+        self.assertIn(second, document, "前置：样本必须含第二条 CSP")
+        finding = self.assert_single(report, self.RULE, "medium")
+        self.assertEqual(finding.evidence, second,
+                         "G9：evidence 必须是命中的那一行（第二条），实际取错了行")
+        duplicate_skips = [(rid, reason) for rid, reason in report.skipped
+                           if any(token in reason for token in ("重复", "第一条", "只判"))]
+        self.assertEqual(duplicate_skips, [],
+                         f"G9：不得再记「重复头只判第一条」的 skipped，实际 {duplicate_skips!r}")
+
+    def test_absent_csp_is_not_applicable(self):
+        document, report = self.report_for(HTML)
+        self.assertNotIn("Content-Security-Policy", document, "前置：样本无 CSP")
+        self.assert_not_applicable(report, self.RULE)
+
+
+# ---------------------------------------------------------------------------
+# R4 `header.csp-report-only-only`
+# ---------------------------------------------------------------------------
+class TestCspReportOnlyOnly(Rule26Case):
+    """R4：只有 Report-Only。裁决 G8 加 HTML 前提；G9 多值并集。"""
+
+    RULE = "header.csp-report-only-only"
+    RO_LINE = "Content-Security-Policy-Report-Only: default-src 'self'; report-uri /csp"
+
+    def test_report_only_without_enforced_is_low(self):
+        document, report = self.report_for(HTML, self.RO_LINE)
+        self.assertIn(self.RO_LINE, document, "前置：样本必须含 Report-Only 原文")
+        finding = self.assert_single(report, self.RULE, "low", where="response")
+        self.assertEqual(finding.evidence, self.RO_LINE, "R4：evidence 必须是 Report-Only 整行")
+        self.assertTrue(any(word in finding.rationale for word in ("不拦截", "只上报", "观察")),
+                        f"R4：rationale 必须说明只上报不拦截，实际 {finding.rationale!r}")
+
+    def test_non_html_with_only_report_only_is_not_applicable(self):
+        """G8：R4 前提是 HTML —— 非 HTML 即使只有 Report-Only 也不报。"""
+        document, report = self.report_for(JSON_TYPE, self.RO_LINE)
+        self.assertIn("application/json", document, "前置：样本必须是非 HTML")
+        self.assert_not_applicable(report, self.RULE)
+
+    def test_enforced_and_report_only_together_is_silent(self):
+        _, report = self.report_for(
+            HTML, "Content-Security-Policy: default-src 'self'", self.RO_LINE)
+        self.assert_absent(report, self.RULE)
+
+    def test_no_report_only_is_not_applicable(self):
+        document, report = self.report_for(HTML, "Content-Security-Policy: default-src 'self'")
+        self.assertNotIn("Report-Only", document, "前置：样本不得含 Report-Only")
+        self.assert_not_applicable(report, self.RULE)
+
+    def test_how_does_not_tell_reader_to_add_report_only(self):
+        """裁决 §十-1：读者已经有了 Report-Only，how 不能再让他"先加 Report-Only 观察"。"""
+        how = (public_action_for(self.RULE).how or "").strip()
+        self.assertNotIn("先加 Report-Only", how, f"§十-1：how 与前提矛盾，实际 {how!r}")
+        self.assertTrue(any(word in how for word in ("复制", "强制", "同一", "同样")),
+                        f"§十-1：how 应是「把现有策略串复制成强制版」，实际 {how!r}")
+
+
+# ---------------------------------------------------------------------------
+# R5 `header.missing-permissions-policy`
+# ---------------------------------------------------------------------------
+class TestMissingPermissionsPolicy(Rule26Case):
+    """R5：HTML 响应缺该头（或值为空）。裁决 G7 排除无正文状态码。"""
+
+    RULE = "header.missing-permissions-policy"
+
+    def test_html_without_permissions_policy_is_info(self):
+        document, report = self.report_for(HTML)
+        self.assertNotIn("Permissions-Policy", document, "前置：样本不得含该头")
+        finding = self.assert_single(report, self.RULE, "info", where="response")
+        self.assertEqual(finding.evidence, "HTTP/1.1 200 OK", "R5：evidence 应是响应起始行")
+
+    def test_present_but_empty_value_counts_as_missing(self):
+        document, report = self.report_for(HTML, "Permissions-Policy:")
+        self.assertIn("Permissions-Policy:", document, "前置：样本必须含空值形态")
+        self.assert_single(report, self.RULE, "info")
+
+    def test_present_with_value_is_silent(self):
+        _, report = self.report_for(HTML, "Permissions-Policy: geolocation=(), camera=()")
+        self.assert_absent(report, self.RULE)
+
+    def test_status_codes_without_body_are_not_applicable(self):
+        """G7：302 / 304 / 204 / 1xx 一律 not-applicable —— 3BOT 实测 302 上的 PP 命中是误报。"""
+        cases = [("HTTP/1.1 100 Continue", "100"), ("HTTP/1.1 204 No Content", "204"),
+                 ("HTTP/1.1 304 Not Modified", "304"), ("HTTP/1.1 302 Found", "302")]
+        for status_line, label in cases:
+            with self.subTest(status=label):
+                _, report = self.report_for(HTML, status_line=status_line)
+                self.assert_not_applicable(report, self.RULE)
+
+    def test_non_html_is_not_applicable(self):
+        _, report = self.report_for(JSON_TYPE)
+        self.assert_not_applicable(report, self.RULE)
+
+
+# ---------------------------------------------------------------------------
+# G1 回归判据 + 规格 §三 去重
+# ---------------------------------------------------------------------------
+class TestCspRuleBoundary(Rule26Case):
+    """裁决 G1 的护栏：2.6 前后原本会报的信号不许变静默，只许换 rule_id 或升档。"""
+
+    WILDCARD = "header.csp-wildcard-allowlist"
+    WEAK = "header.weak-csp"
+
+    def report_with_csp(self, csp_value):
+        return self.report_for(HTML, f"Content-Security-Policy: {csp_value}")
+
+    def test_base_uri_star_still_has_a_signal(self):
+        """回归判据：`base-uri *` 在 2.6 之前是 weak-csp/medium，之后必须仍有 medium 信号。"""
+        document, report = self.report_with_csp("base-uri *")
+        self.assertIn("base-uri *", document, "前置：样本必须含 base-uri *")
+        finding = self.assert_single(report, self.WILDCARD, "medium")
+        self.assertIn("base-uri", finding.rationale,
+                      f"G1：rationale 必须指出 base-uri，实际 {finding.rationale!r}")
+
+    def test_img_src_star_still_has_a_signal(self):
+        """回归判据：`img-src *` 在 2.6 之前是 weak-csp/info，之后必须是 R3/info。"""
+        document, report = self.report_with_csp("img-src *")
+        self.assertIn("img-src *", document, "前置：样本必须含 img-src *")
+        finding = self.assert_single(report, self.WILDCARD, "info")
+        self.assertIn("img-src", finding.rationale,
+                      f"G1：rationale 必须指出 img-src，实际 {finding.rationale!r}")
+
+    def test_weak_csp_no_longer_owns_star(self):
+        """规格 §三：`*` 归 R3，weak-csp 不再把它计入弱来源。"""
+        value = "default-src *"
+        document, report = self.report_with_csp(value)
+        self.assertIn(value, document, "前置：样本必须含该 CSP")
+        self.assertNotIn("unsafe-inline", value, "前置：样本不含 unsafe-*，不得走 weak-csp")
+        self.assert_single(report, self.WILDCARD, "medium")
+        self.assert_absent(report, self.WEAK)
+
+    def test_unsafe_inline_still_belongs_to_weak_csp(self):
+        _, report = self.report_with_csp("default-src 'unsafe-inline'")
+        self.assert_single(report, self.WEAK)
+        self.assert_absent(report, self.WILDCARD)
+
+    def test_star_plus_unsafe_eval_triggers_both(self):
+        _, report = self.report_with_csp("default-src *; script-src 'unsafe-eval'")
+        self.assert_single(report, self.WILDCARD, "medium")
+        self.assert_single(report, self.WEAK)
+
+    def test_three_empty_html_reports_exactly_two_rules(self):
+        """2xx 且无 CSP / 无 X-XSS-Protection / 无 Permissions-Policy -> 恰好 R2 + R5。"""
+        document, report = self.report_for(HTML)
+        reported = {rule for rule in self.ids(report)
+                    if rule.startswith("header.csp") or rule.startswith("header.x-xss")
+                    or rule == "header.missing-permissions-policy"}
+        self.assertEqual(reported,
+                         {"header.csp-missing", "header.missing-permissions-policy"},
+                         f"2.6 规则集合不符预期，实际 {sorted(reported)}")
+
+
+# ===========================================================================
+# 2.6.2 裁决（`a1dc2b9`，优先于规格与 2.6.1）
+#
+# H1：`csp-missing` 的 how 必须是两步迁移（先 Report-Only 观察 → 再切强制），
+#     且不得把"直接上最严模板"当成一步到位做法（存量站会白屏）。
+# H4：`weak-csp` 也要遍历全部 CSP 头（G9 只并集了三条 CSP 规则，把它漏了）。
+# H5：合成电池逐一断言 `meta.failed == 0` —— 红队实测过一个 NameError 让整份
+#     报文作废、0 信号、rc=2，比漏一条规则严重得多。
+# ===========================================================================
+MIGRATION_TOKENS = ("Report-Only", "第一步", "先", "观察", "迁移")
+CAUTION_TOKENS = ("白屏", "内联", "存量", "逐项放开", "按实际来源")
+
+
+class TestCspMissingHowMigrates(Rule26Case):
+    """H1：R2 的动作必须是两步迁移，与 R4 同构。"""
+
+    RULE = "header.csp-missing"
+
+    def how(self):
+        return (public_action_for(self.RULE).how or "").strip()
+
+    def test_how_mentions_report_only_migration(self):
+        how = self.how()
+        self.assertIn("Report-Only", how,
+                      f"H1：how 必须提到先用 Report-Only 上线，实际 {how!r}")
+        self.assertTrue(any(token in how for token in ("观察", "迁移", "第一步", "先")),
+                        f"H1：how 必须含迁移语义（观察/先…再…），实际 {how!r}")
+
+    def test_how_warns_against_one_step_template(self):
+        """允许提模板，但必须带存量站警告 —— 单给模板就是"照做白屏"。"""
+        how = self.how()
+        if "default-src 'self'" in how:
+            self.assertTrue(any(token in how for token in CAUTION_TOKENS),
+                            f"H1：提到模板时必须同时给存量站警告（白屏/内联/逐项放开），实际 {how!r}")
+        else:
+            self.assertTrue(any(token in how for token in CAUTION_TOKENS),
+                            f"H1：不给模板也要说明为何不能照抄，实际 {how!r}")
+
+    def test_r2_and_r4_actions_are_isomorphic(self):
+        """H1 末句：同一攻击面的两条建议必须同构（都走 Report-Only 迁移）。"""
+        r2 = self.how()
+        r4 = (public_action_for("header.csp-report-only-only").how or "")
+        self.assertIn("Report-Only", r2, f"H1：R2 的 how 必须与 R4 同构，实际 {r2!r}")
+        self.assertIn("强制", r4, f"H1：R4 的 how 必须指向切换成强制版，实际 {r4!r}")
+
+
+class TestWildcardSeverityByDirective(Rule26Case):
+    """A6 裁定：档位由**指令**决定，不由命中形态决定。
+
+    高风险四条（script-src / default-src / object-src / base-uri）：
+        `*` / `https://*` / `https:` → 一律 **medium**
+    其余指令（img-src / connect-src / frame-src …）：
+        以上三种形态 → 一律 **info**
+    这样以后有人把 `script-src https:` 降成 info 也会被抓到（不是"至少 info"那种松判据）。
+    """
+
+    RULE = "header.csp-wildcard-allowlist"
+    HIGH_RISK = ("script-src", "default-src", "object-src", "base-uri")
+    LOW_RISK = ("img-src", "connect-src", "frame-src")
+    FORMS = ("*", "https://*", "https:")
+
+    def severity_for(self, directive, form):
+        value = f"{directive} {form}"
+        document, report = self.report_for(HTML, f"Content-Security-Policy: {value}")
+        self.assertIn("Content-Security-Policy: " + value, document,
+                      "前置：样本必须含该 CSP 原文")
+        findings = self.for_rule(report, self.RULE)
+        self.assertEqual(len(findings), 1,
+                         f"前置：{value} 应恰好命中 1 条，实际 {len(findings)}")
+        return findings[0].severity
+
+    def test_high_risk_directives_are_medium_for_every_form(self):
+        for directive in self.HIGH_RISK:
+            for form in self.FORMS:
+                with self.subTest(directive=directive, form=form):
+                    self.assertEqual(self.severity_for(directive, form), "medium",
+                                     f"A6：{directive} 的 `{form}` 必须是 medium")
+
+    def test_other_directives_are_info_for_every_form(self):
+        for directive in self.LOW_RISK:
+            for form in self.FORMS:
+                with self.subTest(directive=directive, form=form):
+                    self.assertEqual(self.severity_for(directive, form), "info",
+                                     f"A6：{directive} 的 `{form}` 必须是 info")
+
+
+class TestFailedCountHasOneSourceOfTruth(Rule26Case):
+    """H6：`meta.failed` 与 `summary.failed` 必须始终相等。
+
+    1 BOT 把 failed 同时写进两处 —— **同一事实两个来源必然漂移**，
+    今晚已经栽过一次"以为 CLI JSON 里有 coverage 键"。三种输入各验一次：
+    全好 / 全坏 / 混合。
+    """
+
+    GOOD = ("HTTP/1.1 200 OK", ["Content-Type: text/html"])
+    BAD = (chr(116) + "his is not a parseable capture at all" + chr(10)).encode("latin-1")
+
+    def run_dir(self, samples):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            for name, payload in samples.items():
+                target = Path(folder) / name
+                if isinstance(payload, bytes):
+                    target.write_bytes(payload)
+                else:
+                    status_line, headers = payload
+                    document = make_document(status_line=status_line, response_headers=headers)
+                    target.write_bytes(document.encode("latin-1"))
+            proc = subprocess.run(
+                [sys.executable, "-m", "src.report", folder,
+                 "--format", "json", "--no-timestamp"],
+                cwd=str(root), capture_output=True, text=True, timeout=120)
+        return proc
+
+    def assert_one_source_of_truth(self, proc, expected_failed, expected_rc):
+        import json
+        payload = json.loads(proc.stdout)
+        self.assertEqual(proc.returncode, expected_rc,
+                         f"H6：退出码应为 {expected_rc}，实际 {proc.returncode}")
+        self.assertIn("failed", payload["meta"], "H6：meta 必须带 failed")
+        self.assertIn("failed", payload["summary"], "H6：summary 必须带 failed")
+        self.assertEqual(payload["meta"]["failed"], payload["summary"]["failed"],
+                         "H6：meta.failed 与 summary.failed 必须相等（同一事实两个来源会漂移）")
+        self.assertEqual(payload["meta"]["failed"], expected_failed,
+                         f"H6：失败计数应为 {expected_failed}，实际 {payload['meta']['failed']}")
+
+    def test_all_good_inputs_agree(self):
+        proc = self.run_dir({"a.raw": self.GOOD, "b.raw": self.GOOD})
+        self.assert_one_source_of_truth(proc, 0, 0)
+
+    def test_all_bad_inputs_agree(self):
+        proc = self.run_dir({"a.raw": self.BAD, "b.raw": self.BAD})
+        self.assert_one_source_of_truth(proc, 2, 2)
+
+    def test_mixed_inputs_agree(self):
+        proc = self.run_dir({"good.raw": self.GOOD, "bad.raw": self.BAD})
+        self.assert_one_source_of_truth(proc, 1, 1)
+
+
+class TestWeakCspUnion(TestCspWildcardAllowlist):
+    """H4：`weak-csp` 也要遍历全部 CSP 头（G9 只做了三条 CSP 规则）。"""
+
+    def test_second_csp_header_triggers_weak_csp(self):
+        first = "Content-Security-Policy: default-src 'self'"
+        second = "Content-Security-Policy: script-src 'unsafe-inline'"
+        document, report = self.report_for(HTML, first, second)
+        self.assertIn(second, document, "前置：样本必须含第二条 CSP 原文")
+        finding = self.assert_single(report, "header.weak-csp", where="response")
+        self.assertEqual(finding.evidence, second,
+                         "H4：evidence 必须取命中的那一行（第二条），"
+                         f"实际 {finding.evidence!r}")
+
+    def test_single_header_unsafe_inline_still_works(self):
+        """反向：单条头的既有行为不能被并集改坏。"""
+        _, report = self.report_for(HTML, "Content-Security-Policy: script-src 'unsafe-inline'")
+        self.assert_single(report, "header.weak-csp")
+
+
+class TestCompositeBatteryNoCrash(Rule26Case):
+    """H5：合成电池逐一断言 `meta.failed == 0`。
+
+    走真实 CLI（`python -m src.report ... --format json`），因为 `meta` 是报告层的字段；
+    断言口径是"整份报文没有被判为解析失败"，不是"有没有 finding"。
+    """
+
+    SAMPLES = {
+        "304 无 CT": ("HTTP/1.1 304 Not Modified", []),
+        "204 无 CT": ("HTTP/1.1 204 No Content", []),
+        "302 无正文": ("HTTP/1.1 302 Found", ["Location: /login"]),
+        "JSON 无 CT": ("HTTP/1.1 200 OK", ["Content-Type: application/json"]),
+        "空 CSP + RO": ("HTTP/1.1 200 OK", [
+            "Content-Type: text/html", "Content-Security-Policy:",
+            "Content-Security-Policy-Report-Only: default-src 'self'"]),
+        "两条 CSP": ("HTTP/1.1 200 OK", [
+            "Content-Type: text/html",
+            "Content-Security-Policy: default-src 'self'",
+            "Content-Security-Policy: script-src 'unsafe-inline'"]),
+    }
+
+    def run_report(self, document):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as folder:
+            sample = Path(folder) / "sample.raw"
+            sample.write_bytes(document.encode("latin-1"))
+            proc = subprocess.run(
+                [sys.executable, "-m", "src.report", str(sample),
+                 "--format", "json", "--no-timestamp"],
+                cwd=str(root), capture_output=True, text=True, timeout=120)
+        self.assertEqual(proc.returncode, 0,
+                         f"H5：CLI 必须正常退出（rc=0），实际 rc={proc.returncode}；"
+                         f"stderr={proc.stderr[-400:]!r}")
+        payload = json.loads(proc.stdout)
+        self.assertIn("meta", payload, "H5：JSON 必须带 meta 节")
+        return payload
+
+    def test_composite_battery_never_marks_inputs_failed(self):
+        for label, (status_line, headers) in self.SAMPLES.items():
+            with self.subTest(sample=label):
+                document = make_document(status_line=status_line, response_headers=headers)
+                payload = self.run_report(document)
+                # 先确认字段存在，再看值 —— 否则字段缺失会报成"被判失败"，误导排查方向。
+                # 正确路径是 summary.failed（裁决 2.6.2 原文写 meta 是笔误，已在 f845bdd 更正）
+                self.assertIn("summary", payload, "H5：JSON 必须带 summary 节")
+                self.assertIn("failed", payload["summary"],
+                              f"H5：summary 必须显式给出 failed 计数，"
+                              f"实际键 {sorted(payload['summary'])}")
+                self.assertEqual(payload["summary"]["failed"], 0,
+                                 f"H5：{label} 的报文被判为解析失败"
+                                 f"（failed={payload['summary']['failed']}），整份信号会丢失")
+
+    def test_empty_csp_with_report_only_still_yields_two_signals(self):
+        """H5 的正面意义：不能"没崩但 0 信号"。"""
+        status_line, headers = self.SAMPLES["空 CSP + RO"]
+        payload = self.run_report(make_document(status_line=status_line, response_headers=headers))
+        rule_ids = {f["rule_id"] for f in payload["findings"]}
+        self.assertEqual(payload["summary"].get("failed"), 0, "H5：这份报文不能判失败")
+        self.assertIn("header.csp-missing", rule_ids,
+                      f"H5：空值必须报 csp-missing，实际 {sorted(rule_ids)}")
+        self.assertIn("header.csp-report-only-only", rule_ids,
+                      f"H5：同时必须报 csp-report-only-only，实际 {sorted(rule_ids)}")

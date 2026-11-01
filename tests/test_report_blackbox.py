@@ -1125,6 +1125,8 @@ CONCRETE_TOKENS = (
     "unsafe-eval", "Referrer-Policy", "Cache-Control", "no-store",
     "Access-Control-Allow-Origin", "Access-Control-Allow-Credentials",
     "X-Powered-By", "Server", "Origin", "HTTPS", "Content-Length",
+    # 2.6 新增规则涉及的头名（不补会让新规则的 how 被误判为空话）
+    "Permissions-Policy", "X-XSS-Protection", "Permissions-Policy:",
 )
 
 
