@@ -28,13 +28,16 @@
 import argparse
 import ast
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOLS = ROOT / "tools"
+# 守卫目录可被覆盖：测试要在里面放临时探针时，指向临时目录，
+# 否则"登记的发现面"就是一棵可被测试临时改写的共享状态（真发生过竞态）。
+TOOLS = Path(os.environ.get("CYBERMATE_TOOLS_DIR") or (ROOT / "tools"))
 RESULTS = []
 
 # 由本文件自己执行、不在 tools/ 里的检查项（也要登记，才能与"实际跑了什么"对账）
@@ -138,7 +141,7 @@ def main():
         if args.skip_slow and gate["slow"]:
             skipped.append(gate["label"])
             continue
-        run(gate["label"], [sys.executable, f"tools/{gate['script']}", *gate["args"]])
+        run(gate["label"], [sys.executable, str(TOOLS / gate["script"]), *gate["args"]])
 
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:

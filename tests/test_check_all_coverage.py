@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -33,9 +34,12 @@ PROBE = (
 )
 
 
-def run_gate(*args):
+def run_gate(*args, env=None):
+    merged = dict(os.environ)
+    if env:
+        merged.update(env)
     proc = subprocess.run([sys.executable, "tools/check_all.py", *args],
-                          cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+                          cwd=str(PROJECT_ROOT), capture_output=True, text=True, env=merged)
     return proc.returncode, proc.stdout + proc.stderr
 
 
@@ -205,7 +209,9 @@ class TestGateSelfRegistration(unittest.TestCase):
 
     def test_new_guard_is_picked_up_without_editing_check_all(self):
         """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
-        probe = TOOLS / f"zz_selfreg_probe_{os.getpid()}.py"
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        probe = Path(sandbox.name) / "zz_selfreg_probe.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "自注册探针（测试用）"\n'
@@ -213,7 +219,7 @@ class TestGateSelfRegistration(unittest.TestCase):
             "sys.exit(0)\n",
             encoding="utf-8")
         try:
-            rc, output = run_gate("--skip-slow")
+            rc, output = run_gate("--skip-slow", env={"CYBERMATE_TOOLS_DIR": sandbox.name})
             labels = executed_labels(output)
             self.assertEqual(rc, 0, f"探针脚本让门禁变红了：{output[-400:]}")
             self.assertIn("自注册探针（测试用）", labels,
@@ -223,7 +229,9 @@ class TestGateSelfRegistration(unittest.TestCase):
 
     def test_failing_guard_turns_gate_red(self):
         """变异验证：自注册项失败时门禁必须红（不能"调用了但忽略退出码"）。"""
-        probe = TOOLS / f"zz_failing_probe_{os.getpid()}.py"
+        sandbox = tempfile.TemporaryDirectory()
+        self.addCleanup(sandbox.cleanup)
+        probe = Path(sandbox.name) / "zz_failing_probe.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "故意失败的探针（测试用）"\n'
@@ -231,7 +239,7 @@ class TestGateSelfRegistration(unittest.TestCase):
             "sys.exit(3)\n",
             encoding="utf-8")
         try:
-            rc, output = run_gate("--skip-slow")
+            rc, output = run_gate("--skip-slow", env={"CYBERMATE_TOOLS_DIR": sandbox.name})
             self.assertEqual(rc, 1, "守卫返回非 0 时门禁必须失败")
             self.assertIn("[FAIL] 故意失败的探针（测试用）", output)
             self.assertIn("未通过", output)
