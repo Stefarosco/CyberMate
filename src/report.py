@@ -486,47 +486,74 @@ def _warning_rows(results):
 # ---------------------------------------------------------------------------
 # Markdown 渲染
 # ---------------------------------------------------------------------------
+_SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
+
+
 def render_third_party(meta) -> list[str]:
-    """3.0-B（B2）：第三方建议独立成节，不并进我们的结论与清单。"""
+    """3.0-B（B2/C7）：第三方建议独立成节。
+
+    四约束：独立分组 / 标 evidence_source 与 verified_in_input / 不进任何计数 /
+    不参与 --fail-on 与 exit_code。措辞上不说"已复现"（那只意味着我们也报了同一 rule_id）。
+    """
     payload = meta.get("third_party")
     if not payload:
         return []
-    entries = [entry for entry in payload.get("entries", []) if entry.get("rule_id")]
-    if not entries:
+    all_entries = list(payload.get("entries") or [])
+    # 只把"能映射到我们规则"的条目放进主报告表格；未映射的留给 ingest 报告
+    entries = [entry for entry in all_entries if entry.get("rule_id")]
+    unmapped_n = len(all_entries) - len(entries)
+    equivalents = list(payload.get("equivalent_entries") or [])
+    if not entries and not equivalents:
         return []
+
+    min_severity = meta.get("min_severity")
+    hidden = 0
+    visible = []
+    for entry in entries:
+        if min_severity and _SEVERITY_RANK.get(entry.get("severity", "info"), 0) < \
+                _SEVERITY_RANK.get(min_severity, 0):
+            hidden += 1
+            continue
+        visible.append(entry)
+
     verified = sum(1 for entry in entries if entry.get("verified_in_input") is True)
-    summary = payload.get("summary", {})
-    lines = [
-        f"## 第三方建议（humble，未在本工具复核）（{len(entries)} 条）",
-        "",
-        f"> 另有 {len(entries)} 条来自 humble 的建议（{verified} 条已在本工具复现）。"
-        "这批条目不进上面的结论计数，也不进「现在就要动手」清单。",
-        "",
-    ]
-    equivalents = payload.get("equivalent_entries") or []
+    lines = [f"## 第三方建议（humble，未在本工具复核）（{len(entries)} 条）", ""]
+    lines.append(
+        f"> 另有 {len(entries)} 条来自 humble 的建议，"
+        f"其中 {verified} 条在本工具同一份输入上也报了同一规则。"
+        "这批条目不进上面的结论计数、不进「现在就要动手」、不参与 --fail-on 与退出码。"
+    )
+    if hidden:
+        lines.append(f"> 另有 {hidden} 条被 min-severity 隐藏。")
+    if unmapped_n:
+        lines.append(f"> 另有 {unmapped_n} 条 humble 建议映射不到本工具规则，"
+                     "见 `src.ingest` 输出的「未映射条目」节。")
+    lines.append("")
+    lines.append("| 条目 | 我们同一规则 | 复核状态 |")
+    lines.append("| --- | --- | --- |")
+    for entry in visible:
+        flag = entry.get("verified_in_input")
+        if flag is True:
+            status = "本工具同一规则也报了（不等于已核实为真）"
+        elif flag is False:
+            status = "本工具在提供的抓包中未复现"
+        else:
+            status = "未与输入对账"
+        same = "已报" if flag is True else "未报"
+        lines.append(
+            f"| `{entry.get('rule_id') or '（未映射）'}`"
+            f"（{markdown_cell(entry.get('evidence', ''))}）"
+            f" | {same} | {status} |"
+        )
+    lines.append("")
     if equivalents:
-        lines += ["", "### 同义异节（不套 rule_id、不计入 both）", ""]
+        lines += ["### 同义异节（不套 rule_id，不参与 both 计数）", ""]
         for item in equivalents:
             lines.append(
                 f"- `{item['evidence']}` ≈ 我们的 `{item['equivalent_of']}`"
-                "（humble 判「有但配错」，我们判「缺失/弱来源」，不套 rule_id）"
+                "（humble 判「有但配错」，我们判「缺失/弱来源」，因此不套 rule_id）"
             )
         lines.append("")
-    for entry in entries:
-        flag = entry.get("verified_in_input")
-        if flag is True:
-            tail = "已在本工具复现"
-        elif flag is False:
-            tail = "本工具在提供的抓包中未复现"
-        else:
-            tail = "未与输入对账"
-        lines.append(
-            f"- `{entry['rule_id']}`（{entry.get('severity', 'info')}）"
-            f"：{entry.get('evidence', '')} —— evidence_source=third-party；{tail}"
-        )
-        if entry.get("equivalent_of"):
-            lines.append(f"  - 同义异节：等价于本工具规则的另一种判法（{entry['equivalent_of']}），不计入 both")
-    lines.append("")
     return lines
 
 
@@ -542,7 +569,9 @@ def render_markdown(results, *, meta) -> str:
         entries_n = len([e for e in meta["third_party"].get("entries", []) if e.get("rule_id")])
         verified_n = sum(1 for e in meta["third_party"].get("entries", [])
                           if e.get("verified_in_input") is True)
-        lines.append(f"- 另有 {entries_n} 条来自 humble 的建议（{verified_n} 条已在本工具复现）")
+        lines.append(
+            f"- 另有 {entries_n} 条来自 humble 的建议，"
+            f"其中 {verified_n} 条在本工具同一份输入上也报了同一规则")
     if meta["summary"]["inputs"] == 0:
         lines.append("- 未找到任何可分析文件（检查路径与后缀）")
     lines.append("")

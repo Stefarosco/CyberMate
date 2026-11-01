@@ -612,5 +612,58 @@ class TestHelpers(TempDirMixin):
         self.assertEqual(summary["failed"], 1)
 
 
+class TestThirdPartyDoesNotAffectGates(unittest.TestCase):
+    """C7.2：第三方条目未经我们判据，不得让 --fail-on / exit_code 变红。"""
+
+    def test_third_party_high_does_not_fail_pipeline(self):
+        import json as _json
+        import tempfile
+        from src import report as rp
+
+        payload = {
+            "entries": [{"rule_id": "header.missing-coop", "severity": "high",
+                         "evidence": "Cross-Origin-Opener-Policy",
+                         "evidence_source": "third-party",
+                         "verified_in_input": False, "transaction": None}],
+            "equivalent_entries": [],
+        }
+        handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False,
+                                            encoding="utf-8")
+        _json.dump(payload, handle, ensure_ascii=False)
+        handle.close()
+        code = rp.main(["data/real/har_httpbin_post.har", "--third-party", handle.name,
+                        "--fail-on", "high", "--no-timestamp",
+                        "-o", "data/reports/_tp_gate.md"])
+        self.assertEqual(code, 0,
+                         "C7.2：第三方 high 不得让流水线红（它没经过我们的判据）")
+
+    def test_third_party_not_in_summary_counts(self):
+        """C7.3：第三方条目永不进 summary 的任何计数，也不进 findings。"""
+        import json as _json
+        import subprocess
+        import sys
+        from pathlib import Path as _P
+
+        third = {"entries": [{"rule_id": "header.missing-coop", "severity": "high",
+                              "evidence": "Cross-Origin-Opener-Policy",
+                              "evidence_source": "third-party",
+                              "verified_in_input": True, "transaction": None}],
+                 "equivalent_entries": []}
+        path = _P("data/reports/_tp_summary.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_json.dumps(third), encoding="utf-8")
+        out = subprocess.run([sys.executable, "-m", "src.report", "data/real/",
+                              "--third-party", str(path), "--format", "json",
+                              "--no-timestamp"], capture_output=True, text=True,
+                             encoding="utf-8")
+        payload = _json.loads(out.stdout)
+        self.assertEqual(payload["summary"]["findings"], 190,
+                         "C7.3：第三方条目不得进 summary.findings")
+        self.assertFalse(any(f["rule_id"] == "header.missing-coop"
+                             and f.get("evidence") == "Cross-Origin-Opener-Policy"
+                             for f in payload["findings"]),
+                         "C7.3：第三方条目不得混进 findings")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
