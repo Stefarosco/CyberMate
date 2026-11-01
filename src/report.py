@@ -1513,6 +1513,33 @@ def _redact_match(m) -> str:
     return f"{name}: " + _redact_pairs(body)
 
 
+# URL 查询串里的敏感参数：`?token=…`、`&api_key=…` 同样是凭据，客户把报告发出去
+# 也会一起发出去。名字保留、值遮掉（与 Cookie 同一契约）。
+_URL_SENSITIVE_PARAMS = frozenset({
+    "token", "access_token", "refresh_token", "id_token", "bearer",
+    "api_key", "apikey", "key", "secret", "client_secret", "password",
+    "passwd", "pwd", "sig", "signature", "auth", "authorization",
+    "session", "sessionid", "session_id", "sid", "jwt", "ticket", "code",
+})
+_URL_SENSITIVE_ALT = "|".join(sorted(_URL_SENSITIVE_PARAMS, key=len, reverse=True))
+# 不要求前面是 ? 或 &：规则给出的证据常常只是 `token=SECRET` 这一段本身。
+_URL_PARAM_RE = re.compile(
+    r"(?<![A-Za-z0-9_.\-])(" + _URL_SENSITIVE_ALT +
+    r")=([^&;\s\"'<>`|\]\}]{1,512})", re.IGNORECASE)
+
+
+def _redact_url_params(text: str) -> str:
+    def _sub(m):
+        name, value = m.group(1), m.group(2)
+        if name.lower() not in _URL_SENSITIVE_PARAMS:
+            return m.group(0)
+        # 与 Cookie 一致的占位符豁免：`?token=...` 这种示例不是真凭据
+        if set(value) <= {".", "<", ">", "*", "x", "X"}:
+            return m.group(0)
+        return name + "=REDACTED"
+    return _URL_PARAM_RE.sub(_sub, text)
+
+
 def redact_text(text: str) -> str:
     """遮掉 Cookie / 凭据的**值**，保留名字与属性。
 
@@ -1520,7 +1547,7 @@ def redact_text(text: str) -> str:
     `| 3 | cookie.missing-httponly | 后端 | … Set-Cookie: sess=TOPSECRET … |`，
     行首是表格序号，按行首判会一条都遮不到（第一版就是这么错的）。
     """
-    return _REDACT_HEADER_RE.sub(_redact_match, text)
+    return _redact_url_params(_REDACT_HEADER_RE.sub(_redact_match, text))
 
 
 def count_sensitive_values(results) -> int:
@@ -1536,6 +1563,9 @@ def count_sensitive_values(results) -> int:
                     if head in ("set-cookie", "cookie", "authorization",
                                 "proxy-authorization"):
                         count += max(1, len(_COOKIE_TOKEN_RE.findall(line)))
+                    # URL 里的敏感参数同样会被遮罩 → 同样要计入"要不要遮"的告警
+                    count += sum(1 for name, _ in _URL_PARAM_RE.findall(line)
+                                 if name.lower() in _URL_SENSITIVE_PARAMS)
     return count
 
 

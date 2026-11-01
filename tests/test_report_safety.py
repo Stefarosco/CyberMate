@@ -84,6 +84,54 @@ class TestOutputPathSafety(unittest.TestCase):
         self.assertRegex(text, r"\| `header\.", "正常写入必须包含规则行")
 
 
+class TestUrlQueryRedaction(unittest.TestCase):
+    """URL 查询串里的凭据也要遮——客户把报告发出去时，URL 会一起发出去。"""
+
+    def setUp(self):
+        import sys
+        sys.path.insert(0, str(PROJECT_ROOT / "src"))
+        import report as rp
+        self.rp = rp
+
+    def test_sensitive_params_are_masked(self):
+        for url in ("/p?token=SECRET123&page=2",
+                    "/p?api_key=AKIA1234&x=1",
+                    "https://a.test/cb?code=ABC123&state=xyz",
+                    "?sessionid=999&lang=zh"):
+            masked = self.rp.redact_text(url)
+            self.assertIn("REDACTED", masked, f"{url} 的敏感参数值没被遮")
+            self.assertEqual(masked.count("REDACTED"), 1, f"{url} 只应遮敏感那一项")
+            name = url.split("?")[-1].split("=")[0]
+            self.assertIn(name + "=", masked, "参数名必须保留，才能核对是哪一项")
+
+    def test_benign_params_untouched(self):
+        url = "/p?page=2&q=hello&utm_source=x"
+        self.assertEqual(self.rp.redact_text(url), url, "非敏感参数一个字节都不许改")
+
+    def test_placeholder_is_not_masked(self):
+        self.assertEqual(self.rp.redact_text("/p?token=..."), "/p?token=...",
+                         "示例里的占位符 `...` 不是真凭据，遮了会毁掉可照抄的示例")
+
+    def test_url_in_evidence_is_masked_end_to_end(self):
+        """走完整渲染链：JSON 仍合法、值不残留、参数名还在。"""
+        raw = (CRLF.join(["GET /p?token=SECRETTOKEN42&page=1 HTTP/1.1",
+                          "Host: a.example",
+                          "",
+                          "HTTP/1.1 200 OK",
+                          "Content-Type: text/html",
+                          "",
+                          "x"])).encode("latin-1")
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "u.raw"
+            src.write_bytes(raw)
+            out = Path(td) / "r.json"
+            self.assertEqual(self.rp.main([str(src), "--no-timestamp", "--redact",
+                                           "--format", "json", "-o", str(out)]), 0)
+            text = out.read_text(encoding="utf-8")
+        json.loads(text)
+        self.assertNotIn("SECRETTOKEN42", text, "URL 里的 token 值不许出现在交付 JSON 里")
+
+
 class TestRedactedOutputStaysWellFormed(unittest.TestCase):
     """遮罩不许破坏输出结构——三种格式各自有各自的「结构字符」。"""
 
