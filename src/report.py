@@ -366,6 +366,9 @@ def is_analytics_cookie_noise(finding) -> bool:
     return any(marker in evidence for marker in ANALYTICS_COOKIE_MARKERS)
 
 
+VERDICT_RANK = {"must-fix": 0, "should-fix": 1, "optional": 2, "ignore": 3}
+
+
 def decision_blocks(results, meta) -> dict:
     """M1 三块：一句话结论 / 现在就要动手 / 可以忽略。"""
     findings = all_findings(results)
@@ -377,9 +380,26 @@ def decision_blocks(results, meta) -> dict:
 
     top = []
     for entry in ac.top_actions(findings, limit=40):
-        if verdict_of(next(f for f in findings if f.rule_id == entry["rule_id"])) in (
+        if verdict_of(next(f for f in findings if f.rule_id == entry["rule_id"])) not in (
                 "must-fix", "should-fix"):
+            continue
+        rule_counts = {}
+        for finding in findings:
+            if finding.rule_id != entry["rule_id"]:
+                continue
+            verdict = verdict_of(finding)
+            if verdict not in ("must-fix", "should-fix"):
+                continue          # 动手档口径：optional/ignore 不在这张表里
+            rule_counts[verdict] = rule_counts.get(verdict, 0) + 1
+        if rule_counts:
+            entry = dict(entry)
+            entry["verdicts"] = rule_counts
+            entry["count"] = sum(rule_counts.values())
+            entry["verdict"] = max(rule_counts.items(),
+                                   key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
             top.append(entry)
+        else:
+            top.append(dict(entry, verdicts={}, count=entry.get("count", 0)))
         if len(top) >= 10:
             break
     headline = ac.summary_line(findings, inputs=meta["summary"]["ok"])
@@ -597,6 +617,39 @@ def render_third_party(meta) -> list[str]:
 TOP_LIMIT = 10   # 「现在就要动手」表最多列多少条规则（其余用一行明示）
 
 
+def _verdict_text(row) -> str:
+    """3.0-B.5：混档必须列全（含条数），单档保持简洁一个词。"""
+    counts = row.get("verdicts") or {}
+    if len(counts) <= 1:
+        return ac.VERDICT_DISPLAY.get(row.get("verdict", ""), row.get("verdict", "—"))
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], ac.VERDICT_RANK.get(kv[0], 9))
+                     if hasattr(ac, "VERDICT_RANK") else (-kv[1], kv[0]))
+    return " / ".join(f"{v} {n} 条" for v, n in ordered)
+
+
+def _mixed_suffix(row) -> str:
+    """命中列后补档位构成，避免"12 条 must-fix"把 2 条 should-fix 吞掉。"""
+    counts = row.get("verdicts") or {}
+    if len(counts) <= 1:
+        return ""
+    parts = " / ".join(f"{v} {n} 条"
+                       for v, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+    return f"（{parts}）"
+
+
+def _rule_mixed_suffix(counts) -> str:
+    """分节表（可以忽略 / 有空再修 / 可选加固）里同一规则的跨档说明。
+
+    这些表每行只数本节的条数，单看一行会以为整条规则就这么多。
+    """
+    counts = counts or {}
+    if len(counts) <= 1:
+        return ""
+    parts = " / ".join(f"{v} {n} 条"
+                       for v, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    return f"（该规则共 {sum(counts.values())} 条：{parts}）"
+
+
 def render_markdown(results, *, meta) -> str:
     lines = [f"# {meta['title']}", ""]
     lines.append(f"- 生成时间：{meta['time']}")
@@ -617,6 +670,14 @@ def render_markdown(results, *, meta) -> str:
 
     # 3.0-B（B1）：分组是**划分**不是叠加——命中可选加固的规则必须从其他节移出
     gathered_all = [finding for item in results if item.ok for finding in item.findings]
+    # 3.0-B.5：同一规则可能跨节（逐条档位不同）。任何一节的行都必须能被读者看出
+    # "这条规则在别处还有 N 条、属于哪个档"——否则行内单值会被当成整组结论。
+    rule_verdicts = {}
+    for finding in gathered_all:
+        action = ac.effective_action(finding)
+        verdict = action.verdict if action is not None else "optional"
+        rule_verdicts.setdefault(finding.rule_id, {})
+        rule_verdicts[finding.rule_id][verdict] = rule_verdicts[finding.rule_id].get(verdict, 0) + 1
     optional_rules = {finding.rule_id for finding in gathered_all
                       if ac.is_optional_hardening(finding)}
     blocks = decision_blocks(results, meta)
@@ -625,7 +686,10 @@ def render_markdown(results, *, meta) -> str:
     optional_total = sum(1 for finding in gathered_all
                          if finding.rule_id in optional_rules)
     if optional_total:
-        # C5（3.0-B.1）：不许"既计入又单列"——拆成五段，五项相加仍等于总数
+        # 3.0-B.7-C：五个数必须是 verdict 的一次完整切分
+        #   must-fix ｜ should-fix ｜ optional 拆成「可选加固」（名单内）+「有空再修」｜ ignore
+        # 旧式 `should_all - optional_total` 是空转：那 optional_total 条本来就属 optional 档，
+        # 不在 should-fix 里，减了又加等于把同一批说了两次（13/83/25/52/17 → 13/108/25/27/17）。
         must_n = sum(1 for f in gathered_all
                      if ac.effective_action(f) and ac.effective_action(f).verdict == "must-fix")
         should_all = sum(1 for f in gathered_all
@@ -634,12 +698,13 @@ def render_markdown(results, *, meta) -> str:
                          if ac.effective_action(f) and ac.effective_action(f).verdict == "optional")
         ignore_n = sum(1 for f in gathered_all
                        if ac.effective_action(f) and ac.effective_action(f).verdict == "ignore")
+        optional_fine = optional_n - optional_total
         total_n = len(gathered_all)
         inputs_n = meta["summary"]["ok"]
         blocks["headline"] = (
             f"{inputs_n} 份报文共 {total_n} 条信号："
-            f"{must_n} 条要立刻处理、{should_all - optional_total} 条尽快修、"
-            f"{optional_total} 条可选加固、{optional_n} 条加固建议、{ignore_n} 条可忽略。"
+            f"{must_n} 条要立刻处理、{should_all} 条尽快修、"
+            f"{optional_total} 条可选加固、{optional_fine} 条加固建议、{ignore_n} 条可忽略。"
             f"五项相加等于总数；下面按影响排序列出该动手的部分。"
         )
     lines.append("## 结论")
@@ -674,6 +739,15 @@ def render_markdown(results, *, meta) -> str:
             }
         entry["rule_id"] = rule_id
         entry["count"] = count
+        # 表内条数是"动手档"口径，故 verdicts 也必须同口径——
+        # 否则 3（should-fix 3 / optional 1）里会出现 sum(verdicts)=4 ≠ count=3
+        entry["verdicts"] = {}
+        for finding in actionable:
+            if finding.rule_id != rule_id:
+                continue
+            action_now = ac.effective_action(finding)
+            verdict_now = action_now.verdict if action_now else "optional"
+            entry["verdicts"][verdict_now] = entry["verdicts"].get(verdict_now, 0) + 1
         visible_top.append(entry)
     lines.append(f"## 现在就要动手（{len(actionable)} 条）")
     lines.append("")
@@ -695,7 +769,8 @@ def render_markdown(results, *, meta) -> str:
                 f"| {index} | {markdown_code(entry['rule_id'])}"
                 f" | {entry['who']} | {markdown_cell(entry['how'])}"
                 f" | {markdown_code(entry['verify'])}"
-                f" | {markdown_cell(entry['impact'])} | {entry['count']} |"
+                f" | {markdown_cell(entry['impact'])}{_mixed_suffix(entry)} | "
+                f"{entry['count']} |"
             )
     lines.append("")
     # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
@@ -752,8 +827,10 @@ def render_markdown(results, *, meta) -> str:
         for rule_id in sorted(grouped):
             sample = grouped[rule_id][0]
             reason = ac.ignore_reason(sample)
+            # 条数格必须是纯数字（4 BOT 的独立探针按"最后一格是数字"识别明细行）
             lines.append(f"| {markdown_code(rule_id)} | {len(grouped[rule_id])}"
-                         f" | {markdown_cell(reason)} |")
+                         f" | {markdown_cell(reason)}"
+                         f"{_rule_mixed_suffix(rule_verdicts.get(rule_id))} |")
         lines.append("")
 
     # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
@@ -779,7 +856,8 @@ def render_markdown(results, *, meta) -> str:
         for rule_id in sorted(grouped_optional):
             items = grouped_optional[rule_id]
             lines.append(f"| {markdown_code(rule_id)} | {len(items)}"
-                         f" | {markdown_cell(items[0].severity)} |")
+                         f" | {markdown_cell(items[0].severity)}"
+                         f"{_rule_mixed_suffix(rule_verdicts.get(rule_id))} |")
         lines.append("")
 
     summary = meta["summary"]
@@ -831,7 +909,7 @@ def render_markdown(results, *, meta) -> str:
                     f"| {markdown_code(row['rule_id'])} | "
                     f"{markdown_cell(row['target'] + ('（共 %d 条，逐条见 --json）' % row['count'] if row['count'] > 1 else ''))}"
                     f" | {row['count']} | {row['files']} | {row['severity']}"
-                    f" | {ac.VERDICT_DISPLAY[row['verdict']]} | {row['who']}"
+                    f" | {_verdict_text(row)} | {row['who']}"
                     f" | {markdown_cell(row['how'])} |"
                 )
             lines.append("")
@@ -1402,9 +1480,9 @@ def main(argv=None) -> int:
         description="CyberMate 报告层：批量分析并输出 Markdown / 单文件 HTML",
     )
     parser.add_argument("inputs", nargs="+", help="文件或目录（目录递归取报文类文件）")
-    parser.add_argument("--format", default="markdown",
+    parser.add_argument("--format", default=None,
                         choices=("markdown", "html", "json"),
-                        help="输出格式（默认 markdown）")
+                        help="输出格式（缺省按 -o 扩展名推断，推断不出用 markdown）")
     parser.add_argument("-o", "--output", default=None, help="输出文件路径（缺省写 stdout）")
     parser.add_argument("--min-severity", default=None,
                         choices=("high", "medium", "low", "info"),
@@ -1459,6 +1537,13 @@ def main(argv=None) -> int:
             print("先跑：python -m src.ingest humble <原始文件> --input <抓包目录> -o agree.json",
                   file=sys.stderr)
             return 2
+    # E1（3.0-B.6）：扩展名 .json → JSON；显式 --format 优先，冲突时提示一次
+    inferred = "json" if str(args.output or "").lower().endswith(".json") else None
+    if args.format is None and inferred:
+        args.format = inferred
+    elif args.format and inferred and args.format != inferred:
+        print(f"提示：--format {args.format} 与输出扩展名不一致，按 {args.format} 写",
+              file=sys.stderr)
     if args.format == "json":
         text = build_json_text(results, meta)
     elif args.format == "html":

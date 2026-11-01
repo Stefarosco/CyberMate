@@ -1379,6 +1379,18 @@ def _header_is_effective(response, header_name: str) -> bool:
     return False
 
 
+def _coep_requires_corp(pairs) -> bool:
+    """C3-a（3.0-B.4）：COEP 的生效值是否为 ``require-corp``。
+
+    只认第一个值段（``;`` 前），大小写不敏感；``credentialless`` / ``unsafe-none``
+    都不算——``credentialless`` 不要求被嵌资源声明 CORP，断言它会缺图是误报。
+    """
+    for _name, value in pairs or ():
+        if _first_value_segment(value) == "require-corp":
+            return True
+    return False
+
+
 def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity):
     pairs = response.headers.get_all_raw(header_name)
     off_pair = None
@@ -1441,8 +1453,17 @@ def _rule_cross_origin(ctx):
         header_name, rule_id, why = _CROSS_ORIGIN_HEADERS[2]
         ctx.checked(rule_id)
         if not _header_is_effective(response, header_name):
+            # C3-a（3.0-B.4）：COEP: require-corp 生效时，缺 CORP 不是"少一层加固"——
+            # 未声明 CORP 的第三方资源会被直接拒绝加载（缺图/缺脚本）。
+            # 档位提升由 actions.effective_action() 按这条 rationale 判（finding 无上下文）。
+            extra = ""
+            if _coep_requires_corp(response.headers.get_all_raw(
+                    "Cross-Origin-Embedder-Policy")):
+                extra = ("注意：本响应已启用 COEP: require-corp，此时没有 CORP 的第三方资源"
+                         "会被浏览器直接拒绝加载（页面会缺图、缺脚本）——这不是"
+                         "「少一层加固」，而是会立刻暴露的功能故障。")
             _emit_cross_origin_missing(ctx, response, header_name, rule_id, why,
-                                       "", "info")
+                                       extra, "info")
 
 
 _XCDP_BLACKLIST = ("all", "by-content-type", "by-ftp-filename")

@@ -753,7 +753,14 @@ def build_markdown(payload: dict) -> str:
     if not reconciled or (inputs_ok == 0 and payload_inputs_given(payload)):
         lines += [f"> {NO_INPUT_NOTE}", ""]
     for entry in third:
-        lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）—— 需判断：我们漏报，还是 humble 误报")
+        if entry.get("rule_id"):
+            lines.append(f"- `{entry['rule_id']}`（{entry['evidence']}）"
+                         "—— 需判断：我们漏报，还是 humble 误报")
+        else:
+            # E2（3.0-B.6）：不许把 Python 的 None 印进报告；
+            # 用与 3.0-B.2-E3 同一套说法（未映射 ≠ 漏报）
+            lines.append(f"- 未映射（`{entry['evidence']}`）—— 本工具无对应规则；"
+                         "不是漏报，是没有这条判据")
     lines.append("")
 
     # ③ 仅我们自己
@@ -840,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("path", help="第三方输出文件（humble JSON）")
     parser.add_argument("--input", action="append", default=None,
                         help="同一批抓包（文件或目录），给了才做一致性对账")
-    parser.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    parser.add_argument("--format", choices=["markdown", "json"], default=None, help="缺省按 -o 扩展名推断")
     parser.add_argument("-o", "--output", default=None, help="输出文件；缺省打印到 stdout")
     args = parser.parse_args(argv)
 
@@ -861,6 +868,13 @@ def main(argv: list[str] | None = None) -> int:
         code = 1                      # 部分失败
     else:
         code = 0                      # 全成功，或本来就没对账
+    if args.format is None:
+        # 3.0-B.6-E1：扩展名写 .json 却出 Markdown = 骗人（下游必然解析失败，却怪下游）
+        low = str(args.output or "").lower()
+        args.format = "json" if low.endswith(".json") else "markdown"
+    if args.format == "json" and str(args.output or "") and not str(args.output).lower().endswith(".json"):
+        print(f"提示：--format json 与输出文件 {args.output} 的扩展名不一致，以 --format 为准",
+              file=sys.stderr)
     text = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
             if args.format == "json" else build_markdown(payload))
     if args.output:

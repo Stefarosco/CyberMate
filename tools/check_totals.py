@@ -57,12 +57,15 @@ def main():
     total = payload["summary"]["findings"]
 
     # ---- A 聚合行 ----
-    rows = list(payload.get("top_actions") or [])
-    aggs = (payload.get("aggregates") or {})
-    for item in aggs.get("items", []) if isinstance(aggs, dict) else []:
-        rows.append(item)
+    # 聚合行优先用 aggregates（覆盖全部 finding）；没有时才退回 top_actions。
+    # 两者不能相加——同一批 finding 会在两处各出现一次。
+    aggs = payload.get("aggregates") or []
+    rows = list(aggs.get("items", []) if isinstance(aggs, dict) else aggs)
+    if not rows:      # 没有 aggregates 时才退回 top_actions（它有截断，不能当全集）
+        rows = list(payload.get("top_actions") or [])
 
     seen = 0
+    union = {}
     for row in rows:
         rule, cnt = row.get("rule_id"), row.get("count")
         if rule not in by_rule:
@@ -74,34 +77,38 @@ def main():
             continue
         if sum(vs.values()) != cnt:
             fails.append(f"A：{rule} verdicts 之和 {sum(vs.values())} != count {cnt}")
-        missing = set(by_rule[rule]) - set(vs)
-        extra = set(vs) - set(by_rule[rule])
+        # 聚合可能按 (规则, 目标) 分行 → 同一规则的多行要合并后再与该规则的真实分档比
+        union.setdefault(rule, collections.Counter()).update(vs)
+        if len(vs) > 1:
+            notes.append(f"混档：{rule} = " + " / ".join(f"{k} {v}" for k, v in vs.items()))
+
+    for rule, merged in union.items():
+        missing = set(by_rule[rule]) - set(merged)
+        extra = set(merged) - set(by_rule[rule])
         if missing:
             fails.append(f"A：{rule} verdicts 缺档位 {sorted(missing)}")
         if extra:
             fails.append(f"A：{rule} verdicts 多出档位 {sorted(extra)}")
-        if len(vs) > 1:
-            notes.append(f"混档：{rule} = " + " / ".join(f"{k} {v}" for k, v in vs.items()))
-
-    print(f"聚合行核对：{seen} 行")
+        if sum(merged.values()) != sum(by_rule[rule].values()):
+            fails.append(f"A：{rule} 合并后 {sum(merged.values())} 条 "
+                         f"!= findings 实际 {sum(by_rule[rule].values())} 条")
+    print(f"聚合行核对：{seen} 行 / {len(union)} 条规则")
 
     # ---- B 混档渲染 ----
+    # 判据：**存在一行**同时给出该规则的每个档位与条数。
+    # 不能要求"第一条提到该规则的行就完整"——同一规则可能跨节，某一节的行只数本节条数。
     if notes:
-        for line in notes:
-            rule = line.split("：", 1)[1].split(" =")[0]
+        lines = md.splitlines()
+        for note in notes:
+            rule = note.split("：", 1)[1].split(" =")[0]
             vs = next(r["verdicts"] for r in rows if r.get("rule_id") == rule)
-            for v, n in vs.items():
-                # 该行在 Markdown 里必须同时出现档位词与条数
-                pattern = re.compile(rf"{re.escape(rule)}[^\n]*", re.M)
-                m = pattern.search(md)
-                if not m:
-                    fails.append(f"B：{rule} 在 Markdown 里找不到行")
-                    continue
-                segment = m.group(0)
-                if v not in segment:
-                    fails.append(f"B：{rule} 混档但正文缺档位 {v}")
-                elif str(n) not in segment:
-                    fails.append(f"B：{rule} 混档但正文缺条数 {n}（{v}）")
+            candidates = [ln for ln in lines if f"`{rule}`" in ln]
+            if not candidates:
+                fails.append(f"B：{rule} 在 Markdown 里找不到行")
+                continue
+            ok = any(all(v in ln and str(n) in ln for v, n in vs.items()) for ln in candidates)
+            if not ok:
+                fails.append(f"B：{rule} 混档 {vs}，但没有一行把档位与条数写全")
         print(f"混档行 {len(notes)} 条，已核对渲染")
 
     # ---- C 结论句 ----

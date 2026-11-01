@@ -76,7 +76,10 @@ def row_counts(block):
                 rule = cand
                 break
         if rule:
-            nums = [c for c in cells if c.isdigit()]
+            # 条数格可能是 "3"、"3（该规则共 4 条：…）" 这类带说明的形态，
+            # 只取开头那个整数；尾部说明属展示层，不影响核对。
+            nums = [re.match(r"^(\d+)", c) for c in cells]
+            nums = [m.group(1) for m in nums if m]
             if nums:
                 counts[rule] = counts.get(rule, 0) + int(nums[-1])
     return counts

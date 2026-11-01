@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 try:                                          # 包内 / 脚本直跑双模式
     from . import analyzer as az
@@ -523,11 +523,16 @@ def aggregate(findings, *, files_by_rule=None):
                 "count": 1,
                 "severity": finding.severity,
                 "verdict": action.verdict if action else "optional",
+                # 3.0-B.5：聚合行必须带档位构成（混档不许塌成单值）
+                "verdicts": {(action.verdict if action else "optional"): 1},
                 "who": action.who if action else "—",
                 "how": action.how if action else "—",
             }
         else:
             row["count"] += 1
+            action_now = effective_action(finding)      # 逐条重算，别用上一轮的局部变量
+            verdict_now = action_now.verdict if action_now else "optional"
+            row["verdicts"][verdict_now] = row["verdicts"].get(verdict_now, 0) + 1
             if SEVERITY_RANK[finding.severity] > SEVERITY_RANK[row["severity"]]:
                 row["severity"] = finding.severity
 
@@ -653,6 +658,14 @@ def effective_action(finding) -> Action | None:
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
+    # C3-a：个别条目被环境判据提档（如 COEP: require-corp 下的 missing-corp），
+    # 由 analyzer 写在 finding.force_verdict 上——判定函数管"这一条进不进"，
+    # 常量表仍只负责"谁能进来"，两边不混。
+    forced = getattr(finding, "force_verdict", None)
+    if not forced and finding.rule_id == "header.missing-corp"             and "COEP: require-corp" in (finding.rationale or ""):
+        forced = "should-fix"      # C3-a：require-corp 下缺 CORP 是功能故障，不是加固建议
+    if forced and forced != action.verdict:
+        action = replace(action, verdict=forced)
     if finding.rule_id == "cookie.expires-too-long":
         return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):
