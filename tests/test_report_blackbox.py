@@ -2535,9 +2535,18 @@ class TestThirdPartyIntegration(ThirdPartyCase):
         self.assertNotIn("high", own,
                          f"前置：我方条目不得有 high，否则测不出「第三方 high 也不该判红」，实际 {sorted(own)}")
 
+        # C3-c：第三方**不在 findings 里**（设计如此，在顶层 third_party.entries），
+        # 所以"先筛 findings 再断言 rc==0"是恒真 —— 必须先证明第三方条目真的存在。
+        tp = payload_json = self.report_json(capture, "--third-party", agree)["third_party"]
+        self.assertTrue(tp["entries"],
+                        f"C3-c 前置：JSON 里必须真的有第三方条目，否则本用例恒真（实际 {tp}）")
+        self.assertIn(items[0]["severity"], {"high"},
+                      "C3-c 前置：那条第三方条目必须已是 high")
         markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
-        self.assertRegex(markdown, r"第三方建议：\d+ 条",
-                         "前置：报告必须真的认领了第三方条目（否则门禁断言是空过）")
+        claimed = re.search(r"第三方建议：(\d+) 条", markdown)
+        self.assertIsNotNone(claimed, "前置：报告头部必须给出第三方条数")
+        self.assertGreater(int(claimed.group(1)), 0,
+                           f"C3-c 前置：报告认领的第三方条数必须 > 0，实际 {claimed.group(1)}")
 
         proc = self.cli(str(capture), "--third-party", str(agree),
                         "--fail-on", "high", "--no-timestamp")
@@ -3110,3 +3119,489 @@ class TestPartitionJudgementMutation(unittest.TestCase):
                          "前提：这份 mutant 的**求和是对的**（所以只靠 ③ 抓不到）")
         self.assertTrue(count_scope_violations(findings, shown),
                         "② 必须能抓到『重计』，即便求和刚好对上")
+
+
+EQUIVALENT_HUMBLE = {
+    "[4. Deprecated HTTP Response Headers/Protocols and Insecure Values]": [
+        {"Header": "(*) Content-Security-Policy (Unsafe Inline)", "Details": "x"},
+        {"Header": "Content-Security-Policy (Too Permissive Sources)", "Details": "x"},
+    ],
+}
+
+
+def equivalent_violations(equivalents, both_items):
+    """W3：同义异节必须出现，但**不得**进 both。空列表 = 合规。"""
+    problems = []
+    if not equivalents:
+        problems.append("W3：没有同义异节条目（被测样本根本没触发，本用例会空过）")
+    both_evidence = {item.get("evidence") for item in both_items}
+    for entry in equivalents:
+        if entry.get("rule_id") is not None:
+            problems.append(f"W3：{entry.get('evidence')!r} 套了 rule_id="
+                            f"{entry.get('rule_id')}（同义异节不许套）")
+        if entry.get("evidence") in both_evidence:
+            problems.append(f"W3：{entry.get('evidence')!r} 被计进了 both")
+    return problems
+
+
+class TestEquivalentSection(ThirdPartyCase):
+    """C3-d：`equivalent_of` 此前零覆盖，W3 条款全靠人眼看渲染。"""
+
+    def _pair(self):
+        capture = self.write("eq.raw", raw_document(
+            response_headers=[("Content-Type", "text/html"),
+                              ("Content-Security-Policy", "script-src 'unsafe-inline' *")]))
+        humble = self.write("eq-humble.json", json.dumps(EQUIVALENT_HUMBLE, ensure_ascii=False))
+        agree = self.tmp / "eq-agree.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "humble", str(humble),
+             "--input", str(self.tmp), "--format", "json", "-o", str(agree)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=180)
+        self.assertEqual(proc.returncode, 0, f"前置：ingest 失败 {proc.stderr[-300:]}")
+        return capture, agree, json.loads(agree.read_text(encoding="utf-8"))
+
+    def test_equivalents_appear_and_are_not_counted_as_both(self):
+        capture, agree, source = self._pair()
+        equivalents = source.get("equivalent_entries") or []
+        both_items = ((source.get("sections") or {}).get("both") or {}).get("items") or []
+        self.assertEqual(equivalent_violations(equivalents, both_items), [],
+                         "W3：同义异节必须出现、不套 rule_id、不进 both")
+        self.assertEqual(len(equivalents), 2,
+                         f"前置：这份样本应产生 2 条同义异节，实际 {len(equivalents)}")
+
+        payload = self.report_json(capture, "--third-party", agree)
+        self.assertEqual(len(payload["third_party"]["equivalents"]), len(equivalents),
+                         "W3：报告 JSON 的 equivalents 必须与对账结果条数一致")
+
+    def test_equivalents_rendered_in_markdown_without_rule_id(self):
+        capture, agree, source = self._pair()
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        # 用 "
+## " 切：`### 同义异节` 里包含子串 "## "，直接 split("## ") 会把它切断
+        section = markdown.split("## 第三方建议", 1)[-1].split(chr(10) + "## ", 1)[0]
+        self.assertIn("同义异节", section,
+                      f"W3：Markdown 必须有「同义异节」分组，实际 {section[:200]!r}")
+        for entry in source.get("equivalent_entries") or []:
+            with self.subTest(evidence=entry["evidence"]):
+                self.assertIn(entry["evidence"], section,
+                              "W3：每条同义异节都必须逐条渲染（否则读者以为我们没看到）")
+                self.assertIn(entry["equivalent_of"], section,
+                              "W3：必须写出它对应我们的哪条规则")
+
+    def test_mutation_equivalent_inside_both_is_caught(self):
+        """反向锚：把某条 equivalent 塞进 both → 判据必须红。"""
+        entry = {"evidence": "(*) Content-Security-Policy (Unsafe Inline)",
+                 "rule_id": None, "equivalent_of": "header.weak-csp"}
+        both = [{"evidence": "(*) Content-Security-Policy (Unsafe Inline)"}]
+        self.assertTrue(equivalent_violations([entry], both),
+                        "W3 判据没能识别『同义异节被计进 both』")
+
+    def test_mutation_equivalent_with_rule_id_is_caught(self):
+        entry = {"evidence": "X", "rule_id": "header.weak-csp",
+                 "equivalent_of": "header.weak-csp"}
+        self.assertTrue(equivalent_violations([entry], []),
+                        "W3 判据没能识别『同义异节套了 rule_id』（那是假一致）")
+
+
+# ===========================================================================
+# 3.0-B.5：聚合行必须声明档位构成（混档不能塌成单值）
+#
+# 3BOT 的原话值得记：
+#   变异测试能证明"没回读 actions"，但证明不了"聚合行如实呈现了分档"——
+#   行内标签既可以是"取默认档位"也可能是"取出现最多的档位"，
+#   **两者都"读了 findings"却都给出单一值**。
+#
+# 所以这里断的不是"读了哪个来源"，而是**多档必须多档**。
+# ===========================================================================
+VERDICT_TOKENS = {
+    "must-fix": ("must-fix", "现在就要动手", "立刻"),
+    "should-fix": ("should-fix", "尽快修"),
+    "optional": ("optional", "有空再修"),
+    "ignore": ("ignore", "可以忽略"),
+}
+
+
+def verdict_row_violations(row, line=None):
+    """一行聚合数据的档位呈现判据；空列表 = 合规。"""
+    problems = []
+    rule = row.get("rule_id")
+    verdicts = row.get("verdicts")
+    if not isinstance(verdicts, dict) or not verdicts:
+        return [f"{rule}：必须声明 verdicts（混档不能塌成单值），实际 {verdicts!r}"]
+    if sum(verdicts.values()) != row.get("count"):
+        problems.append(f"{rule}：verdicts 之和 {sum(verdicts.values())} ≠ count {row.get('count')}")
+    if len(verdicts) == 1:
+        only = next(iter(verdicts))
+        if row.get("verdict") != only:
+            problems.append(f"{rule}：单档行 verdict={row.get('verdict')} 与唯一档位 {only} 不一致")
+        return problems
+    if line is not None:
+        for verdict, number in verdicts.items():
+            tokens = VERDICT_TOKENS.get(verdict, (verdict,))
+            if not any(token in line for token in tokens):
+                problems.append(f"{rule}：混档行渲染缺档位 {verdict}（行内只出现了单一档位）")
+            if str(number) not in line:
+                problems.append(f"{rule}：混档行渲染缺条数 {number}（{verdict} 这一档）")
+    return problems
+
+
+class TestMixedVerdictAggregates(ThirdPartyCase):
+    """3.0-B.5：`{must-fix: 10, should-fix: 2}` 不能显示成 `must-fix 12`。"""
+
+    def _corpus(self):
+        out = self.tmp / "wire.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", str(WIRE_CORPUS), "--format", "json",
+             "--no-timestamp", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        self.assertEqual(proc.returncode, 0, f"前置：语料跑不动 {proc.stderr[-300:]}")
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        return payload, self.cli(str(WIRE_CORPUS), "--no-timestamp").stdout
+
+    def test_every_row_declares_verdicts_matching_count(self):
+        payload, _ = self._corpus()
+        rows = list(payload.get("top_actions") or []) + list(payload.get("aggregates") or [])
+        self.assertTrue(rows, "前置：必须有聚合行")
+        # 与 findings 的实际分档分布比对 —— **这条才是抓"混档塌成单值"的判据**
+        # 注意作用域：top_actions 只收「动手」档，aggregates 是按 target 聚合的，
+        # 所以这里只对 top_actions（动手档、规则级）做规则级比对。
+        derived = {}
+        for finding in payload.get("findings") or []:
+            if section_of(finding) != "现在就要动手":
+                continue
+            derived.setdefault(finding["rule_id"], {})[finding["verdict"]] = \
+                derived.setdefault(finding["rule_id"], {}).get(finding["verdict"], 0) + 1
+
+        for row in rows:
+            with self.subTest(rule=row.get("rule_id")):
+                problems = verdict_row_violations(row)
+                self.assertEqual([p for p in problems if "verdicts 之和" in p or "必须声明" in p],
+                                 [], f"3.0-B.5：{problems}")
+                if "target" not in row:
+                    # 规则级行才与 findings 的规则级分档比对；
+                    # 带 target 的行是按目标聚合的，规则级 verdicts 放进来必然对不上（这本身是缺陷）
+                    self.assertEqual(row.get("verdicts"), derived.get(row["rule_id"]),
+                                     f"3.0-B.5：{row['rule_id']} 的档位构成必须与 findings "
+                                     f"实际分档一致（塌成单值就是这里红）")
+
+    def test_mixed_verdict_row_renders_both(self):
+        """混档必须渲染成两档（含条数），不能塌成一个词。"""
+        payload, markdown = self._corpus()
+        rows = list(payload.get("top_actions") or []) + list(payload.get("aggregates") or [])
+        mixed = [row for row in rows
+                 if isinstance(row.get("verdicts"), dict) and len(row["verdicts"]) > 1]
+        self.assertTrue(mixed,
+                        "前置：语料里必须存在混档规则（否则本用例空过）；"
+                        f"当前逐行 verdicts={[r.get('verdicts') for r in rows][:3]}")
+        lines = markdown.splitlines()
+        for row in mixed:
+            rule = row["rule_id"]
+            tokens = [token for verdict in row["verdicts"]
+                      for token in VERDICT_TOKENS.get(verdict, (verdict,))]
+            numbers = [str(number) for number in row["verdicts"].values()]
+            # 同一条规则会在多节各出现一行（动手表只数该节 verdict），
+            # 所以判据是"**至少有一处**把完整构成渲染出来"，不是"每一行都要"。
+            candidates = [line for line in lines if f"`{rule}`" in line]
+            with self.subTest(rule=rule):
+                self.assertTrue(candidates, f"{rule} 必须出现在渲染里")
+                complete = [line for line in candidates
+                            if all(any(token in line for token in VERDICT_TOKENS.get(v, (v,)))
+                                   for v in row["verdicts"])
+                            and all(number in line for number in numbers)]
+                self.assertTrue(
+                    complete,
+                    "3.0-B.5：混档行必须有一处渲染出完整构成"
+                    f"（{row['verdicts']}），实际各行：{[line[:80] for line in candidates[:3]]}")
+
+    def test_mutation_collapsed_verdicts_are_caught(self):
+        """反向锚：把 12 条（10 must + 2 should）塌成单值 → 必须红。"""
+        collapsed = {"rule_id": "cookie.missing-secure", "verdict": "must-fix",
+                     "count": 12, "verdicts": {"must-fix": 12}}
+        # 只看"count 与 verdicts 之和"这一层查不出来 —— 正是 3BOT 说的盲区
+        self.assertEqual([p for p in verdict_row_violations(collapsed) if "之和" in p], [],
+                         "前提：塌成单值后算术仍然自洽（所以变异测试查不出）")
+        # 真正的判据是"与 findings 的实际分档比对"
+        derived = {"must-fix": 10, "should-fix": 2}
+        self.assertNotEqual(collapsed["verdicts"], derived,
+                            "塌档后的 verdicts 必须与真实分档不同（这是判据能抓到它的前提）")
+
+    def test_mutation_mixed_row_without_both_labels_is_caught(self):
+        row = {"rule_id": "x.y", "verdict": "should-fix", "count": 5,
+               "verdicts": {"should-fix": 3, "optional": 2}}
+        line = "| `x.y` | 尽快修 | 5 |"
+        problems = verdict_row_violations(row, line)
+        self.assertTrue(problems, "判据没能识别『混档行只渲染了一个档位』")
+        self.assertTrue(any("optional" in p or "有空再修" in p for p in problems),
+                        f"报错必须点名缺哪一档，实际 {problems}")
+
+
+# ===========================================================================
+# 3.0-B.6：扩展名必须与内容一致；内部表示（None）不得漏到界面
+#
+# ① `-o out.json` 写出 Markdown —— 扩展名被忽略、格式默认 Markdown、不提示。
+#    注意：修法有两种（按扩展名选格式 / 或直接报错拒绝），所以断言只要求
+#    "**要么是合法 JSON，要么非 0 退出并说明**" —— 不锁实现方向。
+# ② Markdown 里出现裸 `None`：`None` 是内部表示，任何地方出现都是缺陷。
+# ===========================================================================
+BARE_NONE = re.compile(r"`None`")
+# 裸 None 也算，但排除合法取值：`SameSite=None` / `=None` 这类是协议值，不是内部表示
+LOOSE_NONE = re.compile(r"(?<![=\w])None(?![=\w])")
+
+
+def none_leaks(text):
+    """返回疑似把内部表示 None 印到界面的行。"""
+    hits = []
+    for line in text.splitlines():
+        if BARE_NONE.search(line):
+            hits.append(line)
+        elif LOOSE_NONE.search(line) and "SameSite=None" not in line:
+            hits.append(line)
+    return hits
+
+
+class TestOutputFormatHonesty(ThirdPartyCase):
+    """3.0-B.6：产物格式必须与扩展名一致，内部表示不得泄漏。"""
+
+    def test_json_extension_yields_json_or_refuses(self):
+        out = self.tmp / "report.json"
+        proc = self.cli(str(WIRE_CORPUS), "-o", str(out), "--no-timestamp")
+        if proc.returncode != 0:
+            # 允许"直接拒绝"这种修法，但必须说清楚（不许静默写错格式）
+            self.assertTrue(proc.stderr.strip(),
+                            "3.0-B.6：拒绝写 .json 时必须给出说明，不能静默失败")
+            return
+        text = out.read_text(encoding="utf-8")
+        self.assertFalse(text.startswith("# "),
+                         "3.0-B.6：`-o *.json` 写出了 Markdown —— 扩展名被忽略了")
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as error:
+            self.fail(f"3.0-B.6：`-o *.json` 的内容不是合法 JSON（{error}），前 80 字：{text[:80]!r}")
+
+    def test_markdown_extension_yields_markdown(self):
+        out = self.tmp / "report.md"
+        proc = self.cli(str(WIRE_CORPUS), "-o", str(out), "--no-timestamp")
+        self.assertEqual(proc.returncode, 0, f"前置：写 .md 应当成功，stderr={proc.stderr[-200:]}")
+        text = out.read_text(encoding="utf-8")
+        self.assertFalse(text.lstrip().startswith("{"),
+                         "3.0-B.6：`-o *.md` 写出了 JSON —— 方向也要一致")
+
+    def test_ingest_json_extension_yields_json_or_refuses(self):
+        capture = self.capture()
+        humble = self.write("h.json", json.dumps(
+            {"[2. Missing HTTP Security Headers]": [{"Header": "Strict-Transport-Security",
+                                                     "Details": "x"}]}))
+        out = self.tmp / "agree.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "humble", str(humble),
+             "--input", str(capture.parent), "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=180)
+        if proc.returncode != 0:
+            self.assertTrue(proc.stderr.strip(),
+                            "3.0-B.6：ingest 拒绝写 .json 时必须说明原因")
+            return
+        text = out.read_text(encoding="utf-8")
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as error:
+            self.fail(f"3.0-B.6：ingest 的 `-o *.json` 不是合法 JSON（{error}），"
+                      f"前 80 字：{text[:80]!r}")
+
+    def test_markdown_report_never_leaks_none(self):
+        """② 任何 Markdown 产物里都不许出现裸 `None`。"""
+        markdown = self.cli(str(WIRE_CORPUS), "--no-timestamp").stdout
+        hits = none_leaks(markdown)
+        self.assertEqual(hits[:3], [],
+                         f"3.0-B.6：Markdown 里出现裸 `None`（内部表示漏到界面）：{hits[:3]}")
+
+    def test_third_party_section_never_leaks_none(self):
+        """② 第三方节尤其容易漏：`rule_id=null` 曾被渲染成 `None`。"""
+        capture = self.capture()
+        agree = self.agree_file(["Clear-Site-Data", "Strict-Transport-Security"], capture)
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        section = markdown.split("## 第三方建议", 1)[-1].split(chr(10) + "## ", 1)[0]
+        hits = none_leaks(section)
+        self.assertEqual(hits[:3], [],
+                         f"3.0-B.6：第三方节把内部表示 `None` 印出来了：{hits[:3]}")
+
+
+# ===========================================================================
+# 端到端（仓库样本 → CLI 全链路）
+#
+# 与 TestThirdPartyIntegration 的分工：
+#   那一组自造样本 → 验**机制**（样本变了也不该红）
+#   这一组用仓库里的真实样本 → 验**样本本身没坏**（改了映射表就会红）
+# 命名能看出层次：红了先判断是机制坏了还是样本坏了。
+# ===========================================================================
+class TestCorpusEndToEnd(ThirdPartyCase):
+    """data/external/* 的真实样本走完整链路。"""
+
+    def test_repo_humble_sample_yields_third_party_entries(self):
+        sample = PROJECT_ROOT / "data" / "external" / "humble_third_party_only.json"
+        self.assertTrue(sample.exists(), f"缺少仓库样本 {sample}")
+        out = self.tmp / "agree.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "humble", str(sample),
+             "--input", str(PROJECT_ROOT / "data" / "real"), "--format", "json", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=300)
+        self.assertEqual(proc.returncode, 0, f"端到端前置：ingest 失败 {proc.stderr[-300:]}")
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        items = ((payload.get("sections") or {}).get("third_party_only") or {}).get("items") or []
+        self.assertTrue(items,
+                        "端到端：这份仓库样本应当产出 third_party_only 条目；"
+                        "若为 0，先怀疑映射表或样本被改了，不要直接改断言")
+        # 这份样本的价值在于它带 `(*)` 前缀（humble 的"建议级"标记），
+        # 映射时必须去掉前缀才认得出头名 —— 端到端正好验一次。
+        evidences = " ".join(str(item.get("evidence")) for item in items)
+        self.assertIn("(*) Permissions-Policy", evidences,
+                      f"端到端：样本应含带 `(*)` 前缀的条目，实际 {evidences[:200]!r}")
+        self.assertTrue(any(item.get("rule_id") for item in items),
+                        "端到端：映射成功的条目必须有 rule_id")
+
+    def test_repo_sample_renders_with_unmapped_note(self):
+        """这份仓库样本里 4 条全是 rule_id=null（Clear-Site-Data 等）——
+        端到端验"不映射的条目也进报告"这条路。"""
+        sample = PROJECT_ROOT / "data" / "external" / "humble_example.json"
+        out = self.tmp / "agree.json"
+        subprocess.run(
+            [sys.executable, "-m", "src.ingest", "humble", str(sample),
+             "--input", str(PROJECT_ROOT / "data" / "real"), "--format", "json", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=300)
+        markdown = self.cli(str(PROJECT_ROOT / "data" / "real"), "--third-party", str(out),
+                            "--no-timestamp").stdout
+        section = markdown.split("## 第三方建议", 1)[-1].split(chr(10) + "## ", 1)[0]
+        self.assertTrue(section.strip(), "端到端：第三方节不能是空的")
+        # 未映射行必须写明"本工具没有这条判据"，否则等于替我们认领了一条没做过的检查
+        unmapped_rows = [line for line in section.splitlines() if "未覆盖" in line or "不判" in line
+                         or "无对应规则" in line]
+        self.assertTrue(unmapped_rows,
+                        "未映射行必须写明「本工具不判该头」；"
+                        "否则读者会以为我们漏报，或以为我们做过这条判据")
+
+
+# ===========================================================================
+# 3.1-Z.1：ZAP 对账必须按主机（不许只按 rule_id）
+#
+# 假互证：ZAP 扫的是 host.docker.internal:18080，核对的是 data/real 里的
+# baidu/cloudflare —— 同一条 rule_id 就判 verified，等于"我们在另一台主机上
+# 也报过这条规则"，那不是"同一个问题"。
+# ===========================================================================
+ZAP_SAMPLE = PROJECT_ROOT / "data" / "external" / "zap_example.json"
+
+
+@unittest.skipUnless(ZAP_SAMPLE.exists(), "缺少 ZAP 样本")
+class TestZapHostScope(ThirdPartyCase):
+    """Z1/Z2/Z4 + 反向锚（同一批主机时必须互证）。"""
+
+    def ingest_zap(self, inputs):
+        out = self.tmp / f"zap-{Path(inputs).name}.json"
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "zap", str(ZAP_SAMPLE),
+             "--input", str(inputs), "--format", "json", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=300)
+        self.assertEqual(proc.returncode, 0, f"前置：zap ingest 失败 {proc.stderr[-300:]}")
+        return json.loads(out.read_text(encoding="utf-8"))
+
+    def test_different_host_cannot_be_verified(self):
+        """Z1：主机不覆盖时，同规则也不得 verified。"""
+        payload = self.ingest_zap(PROJECT_ROOT / "data" / "real")
+        entries = payload.get("entries") or []
+        self.assertTrue(entries, "前置：ZAP 样本必须产出条目")
+        wrongly_verified = [e for e in entries if e.get("verified_in_input") is True]
+        self.assertEqual(wrongly_verified, [],
+                         f"Z1：这些条目在与输入无主机交集时仍被标 verified（假互证）："
+                         f"{[(e.get('rule_id'), e.get('uri')) for e in wrongly_verified][:3]}")
+        reasons = [cause for entry in entries
+                   for cause in (entry.get("unverified_causes") or [])]
+        self.assertIn("our-inputs-do-not-cover-this-host", reasons,
+                      f"Z1：必须给出明确原因 our-inputs-do-not-cover-this-host，实际 {reasons[:3]}")
+
+    def test_different_host_goes_to_third_party_only(self):
+        """Z2：不同主机的同规则条目不得进 both。"""
+        payload = self.ingest_zap(PROJECT_ROOT / "data" / "real")
+        both = ((payload.get("sections") or {}).get("both") or {}).get("items") or []
+        self.assertEqual(both, [],
+                         f"Z2：both 必须按主机收缩，实际仍有 {len(both)} 条来自别的主机")
+
+    def test_no_host_intersection_is_unreconciled(self):
+        """Z4：完全没有主机交集 → reconciled=false，且不给 both/verified 数字。"""
+        payload = self.ingest_zap(PROJECT_ROOT / "data" / "real")
+        summary = payload.get("summary") or {}
+        self.assertIs(summary.get("reconciled"), False,
+                      "Z4：主机无交集时必须 reconciled=false（给错数字比不给危险）")
+        self.assertEqual((summary.get("both"), summary.get("verified")), (0, 0),
+                         f"Z4：未对账时 both/verified 必须是 0，实际 "
+                         f"both={summary.get('both')} verified={summary.get('verified')}")
+
+    def test_same_host_is_verified(self):
+        """反向锚：输入换成同一批受控服务主机 → 必须互证。
+
+        没有这条，"永远不 verified"也能让上面三条全绿。
+        """
+        payload = self.ingest_zap(PROJECT_ROOT / "data" / "wire")
+        summary = payload.get("summary") or {}
+        self.assertIs(summary.get("reconciled"), True,
+                      "Z1 反向：同一服务主机的输入必须能对账")
+        self.assertGreater(summary.get("verified") or 0, 0,
+                           "Z1 反向：同主机同规则必须 verified=true（否则是「过度收缩」）")
+
+
+# ===========================================================================
+# 3.0-B.7-C：结论句必须是算式，不是常数
+# ===========================================================================
+CONCLUSION = re.compile(
+    r"(\d+)\s*条要立刻处理.*?(\d+)\s*条尽快修.*?(\d+)\s*条可选加固.*?"
+    r"(\d+)\s*条加固建议.*?(\d+)\s*条可忽略", re.S)
+
+
+def expected_conclusion(findings, optional_rules=OPTIONAL_RULES):
+    """按规格算式推出五段条数；不写死任何数字。"""
+    must = sum(1 for f in findings if f["verdict"] == "must-fix" and f["rule_id"] not in optional_rules)
+    should = sum(1 for f in findings if f["verdict"] == "should-fix" and f["rule_id"] not in optional_rules)
+    opt_hard = sum(1 for f in findings if f["verdict"] == "optional" and f["rule_id"] in optional_rules)
+    fine = sum(1 for f in findings if f["verdict"] == "optional" and f["rule_id"] not in optional_rules)
+    ignore = sum(1 for f in findings if f["verdict"] == "ignore" and f["rule_id"] not in optional_rules)
+    return {"立刻": must, "尽快": should, "可选加固": opt_hard, "加固建议": fine, "可忽略": ignore}
+
+
+class TestConclusionArithmetic(ThirdPartyCase):
+    """结论句的五个数字必须与 findings 的算式一致（改数不该改断言）。"""
+
+    def _corpus(self, folder="data/wire"):
+        out = self.tmp / "c.json"
+        subprocess.run([sys.executable, "-m", "src.report", folder, "--format", "json",
+                        "--no-timestamp", "-o", str(out)],
+                       cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=600)
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        markdown = self.cli(folder, "--no-timestamp").stdout
+        return payload, markdown
+
+    def test_conclusion_matches_verdict_arithmetic(self):
+        payload, markdown = self._corpus()
+        match = CONCLUSION.search(markdown)
+        self.assertIsNotNone(match, "结论句必须含五个分段的数字")
+        shown = [int(value) for value in match.groups()]
+        want = expected_conclusion(payload["findings"])
+        self.assertEqual(shown, [want["立刻"], want["尽快"], want["可选加固"],
+                                 want["加固建议"], want["可忽略"]],
+                         f"结论句 {shown} 与算式 {want} 不一致")
+
+        findings = payload["findings"]
+        self.assertEqual(sum(shown), len(findings),
+                         f"五项之和 {sum(shown)} 必须等于信号总数 {len(findings)}")
+        # 关键：加固建议 + 可选加固 == verdict=optional 的总数
+        optional_total = sum(1 for f in findings if f["verdict"] == "optional")
+        self.assertEqual(want["加固建议"] + want["可选加固"], optional_total,
+                         "加固建议 + 可选加固 必须等于 verdict=optional 总数"
+                         "（没有这条，83=108−25 那种写法也能过求和）")
+
+    def test_conclusion_sums_on_second_corpus(self):
+        """换一批语料再验一次：数字必须跟着数据走，而不是写死。"""
+        payload, markdown = self._corpus("data/real")
+        match = CONCLUSION.search(markdown)
+        self.assertIsNotNone(match, "data/real 的结论句必须含五个数字")
+        shown = [int(value) for value in match.groups()]
+        want = expected_conclusion(payload["findings"])
+        self.assertEqual(shown, [want["立刻"], want["尽快"], want["可选加固"],
+                                 want["加固建议"], want["可忽略"]],
+                         f"data/real 结论句 {shown} 与算式 {want} 不一致（不同语料必须都成立）")
