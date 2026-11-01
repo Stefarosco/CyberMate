@@ -114,12 +114,40 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
     return proc
 
 
-def record(name, ok, detail):
+def record(name, ok, detail, verify=None):
     RESULTS.append((name, ok, None))
     line = f"[{'PASS' if ok else 'FAIL'}] {name}"
     print(f"{line}\n        {detail}")
     if line.startswith("[FAIL]"):
         PRINTED_FAILURES.append(name)
+    # 独立复核：detail 是"检查自报的数字"，verify() 是"门禁自己再算一遍"。
+    # 不一致说明检查在说谎——与"信不信检查的返回值"无关，因为推导是独立的。
+    if verify is not None and ok:
+        try:
+            expected = verify(detail)
+        except Exception as exc:                      # noqa: BLE001
+            record(f"{name}·复核", False, f"复核本身失败：{type(exc).__name__}: {exc}")
+        else:
+            if expected is not None and expected != detail:
+                record(f"{name}·复核", False,
+                       f"自报「{detail}」≠ 独立复算「{expected}」")
+
+
+def recount_corpus(_declared_detail=None):
+    """独立复算：不信任何检查的自报，自己再跑一次报告取 summary。
+
+    `record(..., verify=recount_corpus)` 用它比对"检查印出的数字"与"门禁自己算的数字"——
+    谎只有一个来源，所以对不上就是有人在说谎（或代码变了而口径没变）。
+    """
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "recount.json"
+        subprocess.run([sys.executable, "-m", "src.report", "data/real",
+                        "--format", "json", "--no-timestamp", "-o", str(out)],
+                       cwd=str(ROOT), capture_output=True, text=True)
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        summary = payload["summary"]
+    return (f"inputs {summary['inputs']} / ok {summary['ok']} / "
+            f"failed {summary['failed']} / findings {summary['findings']}")
 
 
 def main():
@@ -194,7 +222,7 @@ def main():
             ok = summary["failed"] == 0 and summary["ok"] == summary["inputs"]
             detail = (f"inputs {summary['inputs']} / ok {summary['ok']} / "
                       f"failed {summary['failed']} / findings {summary['findings']}")
-        record("真实语料 failed==0", ok, detail)
+        record("真实语料 failed==0", ok, detail, verify=recount_corpus)
 
     # 6. ZAP：同一主机 → 对账；无交集 → 拒绝出数字
     zap = ROOT / "data" / "external" / "zap_example.json"
