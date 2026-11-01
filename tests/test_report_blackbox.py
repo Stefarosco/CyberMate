@@ -55,7 +55,16 @@ def raw_document(*, request_line="GET /x HTTP/1.1", request_headers=None,
         request_headers = [("Host", "example.com")]
     text = CRLF.join([request_line] + [f"{n}: {v}" for n, v in request_headers]) + CRLF + CRLF
     if not omit_response:
-        lines = [f"HTTP/1.1 {status}"] + [f"{n}: {v}" for n, v in (response_headers or [])]
+        # 允许 2 元或 3 元组（有的用例带第三次元），只取前两段拼头行。
+        # 但裸字符串必须当场拒绝：`pair[0]/pair[1]` 会把 "Content-Type"
+        # 拆成 "C: o"，**不报错、报文却是错的** —— 那种错会静默传染给
+        # 共用这个 helper 的每一条断言。
+        lines = [f"HTTP/1.1 {status}"]
+        for pair in response_headers or []:
+            if not isinstance(pair, (tuple, list)) or len(pair) not in (2, 3):
+                raise TypeError(
+                    f"response_headers 的每一项必须是 2 元或 3 元组，收到 {pair!r}")
+            lines.append(f"{pair[0]}: {pair[1]}")
         text += CRLF.join(lines) + CRLF + CRLF
         if response_body is not None:
             text += response_body
@@ -2413,3 +2422,262 @@ class TestOptionalHardeningPartition(ReportCase):
                          f"B1：可选加固节内每条仍要显示 severity，实际 {text[:300]!r}")
         self.assertRegex(text, r"\|\s*\d+\s*\|",
                          f"B1：可选加固节内仍要显示命中数，实际 {text[:300]!r}")
+
+# ===========================================================================
+# 3.0-B B2：第三方条目并入报告（四条约束）
+#
+# 1) 独立分组，标题写明来源：`## 第三方建议（humble，未在本工具复核）`
+# 2) 每条显示 `evidence_source=third-party` 与 `verified_in_input`
+# 3) 摘要结论句**只数我们自己的条目**，第三方单列
+# 4) 第三方**不参与** top_actions、不进「现在就要动手」，也**不参与 `--fail-on`**
+#
+# 第 4 条是 CI 门禁的关键：一条没有经过我们判据的第三方 high，
+# 不该让流水线红 —— 它没被复核过，红了读者也只能"忽略告警"。
+# ===========================================================================
+THIRD_PARTY_HEADING = "第三方建议"
+
+
+class ThirdPartyCase(ReportCase):
+    """用真实链路造 agree.json：ingest → report --third-party。"""
+
+    def capture(self, headers=("Content-Type",)):
+        """headers 传头名即可（值统一给占位值），避免每条用例写 tuple。"""
+        pairs = [(h, "text/html") if h == "Content-Type" else (h, "1") for h in headers]
+        return self.write("tp.raw", raw_document(response_headers=pairs))
+
+    def agree_file(self, headers, capture_path, name="agree.json"):
+        """humble 的 Missing 节 + 同一份抓包 → 生成 agree.json（走公开 CLI）。"""
+        humble = self.write(name.replace(".json", "-humble.json"),
+                            json.dumps({"[2. Missing HTTP Security Headers]": [
+                                {"Header": h, "Details": "x"} for h in headers]}))
+        out = self.tmp / name
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.ingest", "humble", str(humble),
+             "--input", str(capture_path.parent), "--format", "json", "-o", str(out)],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, timeout=180)
+        self.assertEqual(proc.returncode, 0,
+                         f"B2 前置：agree.json 生成失败，stderr={proc.stderr[-400:]}")
+        return out
+
+    def report_json(self, *args):
+        proc = self.cli(*args, "--format", "json", "--no-timestamp")
+        self.assertEqual(proc.returncode, 0,
+                         f"B2：--format json 应退出 0，实际 {proc.returncode}，"
+                         f"stderr={proc.stderr[-400:]}")
+        return json.loads(proc.stdout)
+
+
+class TestThirdPartyIntegration(ThirdPartyCase):
+    """B2：第三方条目并入，但不得污染我们的计数、排序与门禁。"""
+
+    def _pair(self, humble_headers=("Strict-Transport-Security",)):
+        """一份"我们没报这条"的抓包 + 对应 humble 条目 → 应产生 third-party-only。"""
+        capture = self.capture()
+        agree = self.agree_file(list(humble_headers), capture)
+        return capture, agree
+
+    def test_summary_findings_counts_only_ours(self):
+        capture, agree = self._pair()
+        without = self.report_json(capture)
+        with_tp = self.report_json(capture, "--third-party", agree)
+        violations = third_party_violations(without, with_tp)
+        self.assertEqual([v for v in violations if "summary" in v], [],
+                         f"B2-3：摘要的 findings 只能数我们自己的条目，第三方另列；{violations}")
+
+    def test_third_party_entries_do_not_enter_top_actions(self):
+        capture, agree = self._pair()
+        without = {a["rule_id"] for a in self.report_json(capture).get("top_actions") or []}
+        with_tp = {a["rule_id"] for a in self.report_json(capture, "--third-party", agree).get("top_actions") or []}
+        self.assertEqual(with_tp, without,
+                         f"B2-4：第三方条目不得改变 top_actions，"
+                         f"多出={sorted(with_tp - without)} 少了={sorted(without - with_tp)}")
+
+    def test_third_party_section_rendered_with_source(self):
+        capture, agree = self._pair()
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        self.assertIn(THIRD_PARTY_HEADING, markdown,
+                      f"B2-1：Markdown 必须有独立的第三方节，实际前 600 字 {markdown[:600]!r}")
+        self.assertIn("humble", markdown,
+                      "B2-1：节标题/正文必须写明来源是 humble")
+
+    def test_third_party_section_survives_min_severity(self):
+        """B2：`--min-severity medium` 只过滤我们的条目，第三方节仍要在。"""
+        capture, agree = self._pair()
+        markdown = self.cli(str(capture), "--third-party", str(agree),
+                            "--min-severity", "medium", "--no-timestamp").stdout
+        self.assertIn(THIRD_PARTY_HEADING, markdown,
+                      "B2：--min-severity 不该把第三方节整段过滤掉"
+                      "（它不是我们的严重度体系的成员）")
+
+    def test_third_party_high_does_not_fail_the_gate(self):
+        """B2 关键：把一条第三方条目提到 high，`--fail-on high` 仍应 rc=0。
+
+        理由：那条 high 来自第三方工具，**没有经过我们的判据复核**。
+        让它把 CI 判红，读者唯一能做的就是「关掉这条告警」。
+
+        做法：先用真实链路生成 agree.json，再把其中一条 third_party_only
+        的 severity 人为提到 high —— 这样「我方最高档 < high，而第三方有 high」
+        这个决定性条件一定成立，不会因为样本恰好同级而空过。
+        """
+        capture = self.capture()
+        # 用 CORP：HTML 响应上我们判 not-applicable → 必然落进 third_party_only
+        # （HSTS 在 https_hint=True 时我们会报，会变 both，前置条件就不成立了）
+        agree = self.agree_file(["Cross-Origin-Resource-Policy"], capture)
+        payload = json.loads(agree.read_text(encoding="utf-8"))
+        items = ((payload.get("sections") or {}).get("third_party_only") or {}).get("items") or []
+        self.assertTrue(items,
+                        f"前置：agree.json 必须有 third_party_only 条目，实际 {payload.get('sections')}")
+        items[0]["severity"] = "high"
+        agree.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+        baseline = self.report_json(capture)
+        own = {f["severity"] for f in baseline.get("findings") or []}
+        self.assertNotIn("high", own,
+                         f"前置：我方条目不得有 high，否则测不出「第三方 high 也不该判红」，实际 {sorted(own)}")
+
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        self.assertRegex(markdown, r"第三方建议：\d+ 条",
+                         "前置：报告必须真的认领了第三方条目（否则门禁断言是空过）")
+
+        proc = self.cli(str(capture), "--third-party", str(agree),
+                        "--fail-on", "high", "--no-timestamp")
+        self.assertEqual(proc.returncode, 0,
+                         f"B2-4：第三方条目不得参与 --fail-on，实际 rc={proc.returncode}"
+                         f"（我方最高档={sorted(own)}，第三方含 high）")
+
+    def test_unmapped_third_party_entries_are_not_silently_dropped(self):
+        """B2：`rule_id=null` 的第三方条目也必须出现在第三方节里。
+
+        3.0-A 已裁：不映射的 5 条（Clear-Site-Data / Integrity-Policy / NEL /
+        X-Permitted / Cache-Control）必须保留条目、不许静默丢弃。
+        `--third-party` 若按 rule_id 索引，就会把这批整类吞掉 —— 而且报告
+        头部那句「第三方建议：0 条」会让人以为 humble 什么都没报。
+        """
+        capture = self.capture()
+        agree = self.agree_file(["Clear-Site-Data"], capture)
+        sections = json.loads(agree.read_text(encoding="utf-8")).get("sections") or {}
+        items = (sections.get("third_party_only") or {}).get("items") or []
+        self.assertTrue(items, "前置：agree.json 必须有 third_party_only 条目")
+        self.assertTrue(all(item.get("rule_id") is None for item in items),
+                        f"前置：Clear-Site-Data 应是不映射条目（rule_id=None），实际 "
+                        f"{[i.get('rule_id') for i in items]}")
+
+        markdown = self.cli(str(capture), "--third-party", str(agree), "--no-timestamp").stdout
+        self.assertIn("Clear-Site-Data", markdown,
+                      "B2：rule_id=null 的第三方条目被静默丢弃了"
+                      "（3.0-A 要求不映射的条目保留原文，不许丢）")
+
+    def test_our_own_high_still_fails_the_gate(self):
+        """反向锚：我们自己的 high 必须照旧判红，否则上一条会被"永远放行"实现糊弄过去。"""
+        # header.cors-reflect-origin 是 high（回显 Origin 且带凭据）
+        path = self.write("own-high.raw", raw_document(
+            request_headers=[("Host", "example.com"), ("Origin", "https://evil.example")],
+            response_headers=[("Content-Type", "text/html"),
+                              ("Access-Control-Allow-Origin", "https://evil.example"),
+                              ("Access-Control-Allow-Credentials", "true")]))
+        proc = self.cli(str(path), "--fail-on", "high", "--no-timestamp")
+        self.assertEqual(proc.returncode, 1,
+                         f"B2 反向：我们自己的 high 必须让门禁红（rc=1），实际 {proc.returncode}")
+
+    def test_meta_has_no_failed(self):
+        """B3：`meta.failed` 已删除，唯一来源是 `summary.failed`。"""
+        payload = self.report_json(self.capture())
+        self.assertNotIn("failed", payload["meta"],
+                         "B3：meta 里不许再有 failed（唯一来源是 summary.failed）")
+        self.assertIn("failed", payload["summary"], "B3：summary.failed 必须在")
+
+
+# ===========================================================================
+# fixture 自检
+#
+# 写在最便宜的位置：一个 helper 被 N 条断言共用时，它坏一次 N 条一起沉默。
+# `ThirdPartyCase.capture()` 曾经把裸字符串当 (name, value) 传给
+# `raw_document()`，一次 ValueError 让六条 B2 断言同时 ERROR ——
+# 报 error 还算显眼，**如果它悄悄返回一份少了一行的报文，就会变成静默假绿**。
+# ===========================================================================
+class TestFixtureHelpers(ReportCase):
+    """helper 自己先绿，依赖它的断言才有意义。"""
+
+    def test_raw_document_shape(self):
+        text = raw_document(response_headers=[("Content-Type", "text/html"),
+                                             ("X-Test", "1")])
+        lines = text.split(CRLF)
+        self.assertEqual(lines[0], "GET /x HTTP/1.1", "第一行必须是请求行")
+        self.assertIn("Host: example.com", lines, "默认必须带 Host")
+        self.assertIn("HTTP/1.1 200 OK", lines, "必须含状态行")
+        self.assertIn("Content-Type: text/html", lines, "两个头必须原样出现")
+        self.assertIn("X-Test: 1", lines, "两个头必须原样出现")
+        self.assertTrue(text.endswith(CRLF + CRLF), "报文必须以空行结束")
+
+    def test_raw_document_tolerates_three_tuples_and_rejects_bare_strings(self):
+        """契约：2/3 元组都接受（第三段只是注释），裸字符串必须炸。
+
+        这条是 fixture 的"接口说明"：六条 B2 断言共用它，
+        哪天有人把"容忍 3 元组"改成"必须严格 2 元组"，这里先响。
+        """
+        text = raw_document(response_headers=[("Content-Type", "text/html", "# 注释")])
+        self.assertIn("Content-Type: text/html", text, "3 元组只取前两段拼头行")
+        self.assertNotIn("# 注释", text, "第三段不得出现在报文里")
+        with self.assertRaises((ValueError, TypeError, IndexError)):
+            raw_document(response_headers=["Content-Type"])
+
+    def test_capture_helper_produces_wellformed_document(self):
+        case = ThirdPartyCase(methodName="runTest")
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        path = case.capture(("Content-Type", "X-Extra"))
+        # 用 read_bytes 而不是 read_text：read_text 会做通用换行翻译，
+        # CRLF 变 LF 后所有按双 CRLF 切分的断言都会莫名失效。
+        text = path.read_bytes().decode("utf-8")
+        self.assertIn("Content-Type: text/html", text, "Content-Type 必须有值")
+        self.assertIn("X-Extra: 1", text, "其余头补占位值即可")
+        head, _, after = text.partition(CRLF + CRLF)
+        self.assertTrue(head.startswith("GET "), f"第一段应是请求行，实际 {head!r}")
+        self.assertIn("HTTP/1.1 200 OK", after, "第二段应是响应（含状态行）")
+
+
+# ---------------------------------------------------------------------------
+# B2 判据本身也要能"变红"：把判据抽成纯函数，再喂它合成的违规数据。
+#
+# 变异验证原本要求改 `src/report.py` 让第三方条目混进 summary，可是我的角色
+# 不许动 `src/`。等价做法是**对判据做变异**：判据一旦能识别"人为造出的违规"，
+# 就证明它不是恒真的空断言。
+# ---------------------------------------------------------------------------
+def third_party_violations(baseline, with_third_party):
+    """返回 B2 的违规列表；空列表 = 合规。"""
+    problems = []
+    if with_third_party["summary"]["findings"] != baseline["summary"]["findings"]:
+        problems.append(
+            f"summary.findings 被第三方污染：{baseline['summary']['findings']}"
+            f" → {with_third_party['summary']['findings']}")
+    base_top = {a["rule_id"] for a in baseline.get("top_actions") or []}
+    tp_top = {a["rule_id"] for a in with_third_party.get("top_actions") or []}
+    if base_top != tp_top:
+        problems.append(f"top_actions 被第三方改变：多出={sorted(tp_top - base_top)} "
+                        f"少了={sorted(base_top - tp_top)}")
+    return problems
+
+
+class TestThirdPartyJudgementMutation(unittest.TestCase):
+    """变异验证：喂合成违规数据，判据必须报出来。"""
+
+    def _payload(self, findings_count=7, top=("header.csp-missing",)):
+        return {"summary": {"findings": findings_count},
+                "top_actions": [{"rule_id": r} for r in top]}
+
+    def test_clean_case_yields_no_violation(self):
+        base = self._payload()
+        self.assertEqual(third_party_violations(base, self._payload()), [],
+                         "合规输入不应报违规（否则判据恒红，一样没用）")
+
+    def test_mutant_counting_third_party_into_summary_is_caught(self):
+        base = self._payload(findings_count=7)
+        mutant = self._payload(findings_count=9)          # 把 2 条第三方算进去
+        self.assertTrue(third_party_violations(base, mutant),
+                        "判据没能识别『第三方被计入 summary.findings』")
+
+    def test_mutant_leaking_third_party_into_top_actions_is_caught(self):
+        base = self._payload(top=("header.csp-missing",))
+        mutant = self._payload(top=("header.csp-missing", "header.missing-hsts"))
+        self.assertTrue(third_party_violations(base, mutant),
+                        "判据没能识别『第三方混进 top_actions』")

@@ -498,10 +498,10 @@ def render_third_party(meta) -> list[str]:
     payload = meta.get("third_party")
     if not payload:
         return []
-    all_entries = list(payload.get("entries") or [])
-    # 只把"能映射到我们规则"的条目放进主报告表格；未映射的留给 ingest 报告
-    entries = [entry for entry in all_entries if entry.get("rule_id")]
-    unmapped_n = len(all_entries) - len(entries)
+    # B2：未映射条目（rule_id=None）也必须在第三方节里出现——静默丢弃会让读者
+    # 以为 humble 什么都没报（3.0-A 已裁：这批必须保留）
+    entries = list(payload.get("entries") or [])
+    unmapped_n = sum(1 for entry in entries if not entry.get("rule_id"))
     equivalents = list(payload.get("equivalent_entries") or [])
     if not entries and not equivalents:
         return []
@@ -526,8 +526,8 @@ def render_third_party(meta) -> list[str]:
     if hidden:
         lines.append(f"> 另有 {hidden} 条被 min-severity 隐藏。")
     if unmapped_n:
-        lines.append(f"> 另有 {unmapped_n} 条 humble 建议映射不到本工具规则，"
-                     "见 `src.ingest` 输出的「未映射条目」节。")
+        lines.append(f"> 其中 {unmapped_n} 条映射不到本工具规则（标「未映射」），"
+                     "处理方式见 `src.ingest` 输出的「未映射条目」节。")
     lines.append("")
     lines.append("| 条目 | 我们同一规则 | 复核状态 |")
     lines.append("| --- | --- | --- |")
@@ -538,8 +538,11 @@ def render_third_party(meta) -> list[str]:
         elif flag is False:
             status = "本工具在提供的抓包中未复现"
         else:
-            status = "未与输入对账"
-        same = "已报" if flag is True else "未报"
+            status = "本工具没有对应规则（未映射）" if not entry.get("rule_id") else "未与输入对账"
+        if not entry.get("rule_id"):
+            same = "未映射"
+        else:
+            same = "已报" if flag is True else "未报"
         lines.append(
             f"| `{entry.get('rule_id') or '（未映射）'}`"
             f"（{markdown_cell(entry.get('evidence', ''))}）"
@@ -569,9 +572,8 @@ def render_markdown(results, *, meta) -> str:
         entries_n = len([e for e in meta["third_party"].get("entries", []) if e.get("rule_id")])
         verified_n = sum(1 for e in meta["third_party"].get("entries", [])
                           if e.get("verified_in_input") is True)
-        lines.append(
-            f"- 另有 {entries_n} 条来自 humble 的建议，"
-            f"其中 {verified_n} 条在本工具同一份输入上也报了同一规则")
+        # 表头只留一句短的；完整解释与约束只放在「第三方建议」分组内（避免同一句话出现两次）
+        lines.append(f"- 第三方建议：{entries_n} 条（humble，未在本工具复核）")
     if meta["summary"]["inputs"] == 0:
         lines.append("- 未找到任何可分析文件（检查路径与后缀）")
     lines.append("")

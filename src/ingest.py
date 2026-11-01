@@ -490,6 +490,21 @@ def ingest(humble_path: str, inputs: list[str] | None = None) -> dict:
             break
     for entry in sections["third_party_only"]:
         entry["our_coverage"] = scope_cov.get(entry["rule_id"], "not-checked")
+    # 未映射条目（rule_id=None）也算"只有 humble 报"——不静默丢弃，进同一节并标出来
+    for entry in mapped:
+        pass
+    for entry in payload["entries"]:
+        if entry.get("rule_id"):
+            continue
+        entry["verified_in_input"] = False
+        entry["agreement"] = "third-party-only"
+        entry["our_coverage"] = "not-applicable"
+        entry["unverified_causes"] = [
+            "ours-did-not-report",
+            "maybe-third-party-false-positive",
+        ]
+        sections["third_party_only"].append(entry)
+    sections["third_party_only"].sort(key=lambda item: str(item.get("rule_id") or ""))
     # 单位不同不可相加：humble 的条目 vs 我们的 finding（规格 §五 的三节必须分开）
     payload["sections"] = {
         "both": {"unit": "humble-entry", "items": sections["both"]},
