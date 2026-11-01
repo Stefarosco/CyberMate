@@ -25,20 +25,39 @@ VERDICTS = ("must-fix", "should-fix", "optional", "ignore")
 # 3.0-B（B1）：这些规则**无论 severity 一律归入「可选加固」分组**（只影响展示，
 # 不改 verdict / severity / JSON 字段）。名单是常量表，黑盒可直接 import。
 OPTIONAL_HARDENING_RULES = frozenset({
-    "header.missing-coop",
-    "header.missing-coep",
+    # C2（3.0-B.1）：missing-coop / referrer-policy-unsafe 有可被利用的路径
+    # （window.opener、URL 里的 token），属 should-fix，**不许**搬进可选加固
+    # C1（3.0-B.1）：missing-coep 的 verdict 是 should-fix，不满足准入条件 → 不在表内
     "header.missing-corp",
     "header.cross-domain-policies-not-none",
-    "header.referrer-policy-unsafe",
     "header.missing-permissions-policy",
     "header.missing-referrer-policy",
     "header.x-xss-protection-legacy",
 })
 
 
+def optional_admitted(rule_id: str) -> bool:
+    """C1：进「可选加固」的前提——verdict 必须是 optional，severity 只能是 info/low。
+
+    这条件写死在代码里，并由测试逐条守（不靠人记）。
+    """
+    action = ACTIONS.get(rule_id)
+    if rule_id not in OPTIONAL_HARDENING_RULES or action is None:
+        return False
+    return action.verdict == "optional"
+
+
 def is_optional_hardening(finding) -> bool:
-    """该 finding 是否属于「可选加固」展示分组。"""
-    return getattr(finding, "rule_id", None) in OPTIONAL_HARDENING_RULES
+    """该 finding 是否属于「可选加固」展示分组。
+
+    C1/C3：除了名单，还要过两道动态门——
+    - verdict 必须是 optional（should-fix 一律留在「动手」）
+    - severity 只能是 info/low（COEP 生效时 missing-coop 会升 medium → 自动出表）
+    """
+    rule_id = getattr(finding, "rule_id", None)
+    if not optional_admitted(rule_id):
+        return False
+    return getattr(finding, "severity", "") in {"info", "low"}
 
 
 VERDICT_DISPLAY = {

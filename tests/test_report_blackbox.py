@@ -24,11 +24,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # 3.0-B 规格 §B1 的「可选加固」常量表（黑盒按**规格**抄一份，
 # 不从实现反射取——否则实现把名单改窄了，断言会跟着一起变，等于没验）。
 OPTIONAL_RULES = frozenset({
-    "header.missing-coop",
-    "header.missing-coep",
+    # 3.0-B.1 C1/C2：missing-coop / missing-coep / referrer-policy-unsafe 的 verdict 是
+    # should-fix（有可被利用的路径：window.opener、URL 里的 token），**不许**进可选加固
     "header.missing-corp",
     "header.cross-domain-policies-not-none",
-    "header.referrer-policy-unsafe",
     "header.missing-permissions-policy",
     "header.missing-referrer-policy",
     "header.x-xss-protection-legacy",
@@ -2298,6 +2297,13 @@ class TestOptionalHardeningPartition(ReportCase):
     """B1：四节互不重叠，并集 = 全部 finding。"""
 
     RULE_PATTERN = re.compile(r"`([a-z][a-z0-9]*(?:\.[a-z0-9\-]+)+)`")
+
+    @staticmethod
+    def admitted_rules():
+        """3.0-B.1 C1/C2：可选加固只收准入通过的规则（should-fix 一律留在动手）。"""
+        from src import actions as _ac
+        return {rule_id for rule_id in _ac.OPTIONAL_HARDENING_RULES
+                if _ac.optional_admitted(rule_id)}
 
     def _sample(self):
         """一份 HTML：既有 must/should（cookie/header），也有 OPTIONAL_RULES 成员（coop/coep/PP/RP）。"""

@@ -557,9 +557,23 @@ def render_markdown(results, *, meta) -> str:
     optional_total = sum(1 for finding in gathered_all
                          if finding.rule_id in optional_rules)
     if optional_total:
-        blocks["headline"] = blocks["headline"].replace(
-            "条尽快修",
-            f"条尽快修（其中 {optional_total} 条属「可选加固」，见下节单列）", 1)
+        # C5（3.0-B.1）：不许"既计入又单列"——拆成五段，五项相加仍等于总数
+        must_n = sum(1 for f in gathered_all
+                     if ac.effective_action(f) and ac.effective_action(f).verdict == "must-fix")
+        should_all = sum(1 for f in gathered_all
+                         if ac.effective_action(f) and ac.effective_action(f).verdict == "should-fix")
+        optional_n = sum(1 for f in gathered_all
+                         if ac.effective_action(f) and ac.effective_action(f).verdict == "optional")
+        ignore_n = sum(1 for f in gathered_all
+                       if ac.effective_action(f) and ac.effective_action(f).verdict == "ignore")
+        total_n = len(gathered_all)
+        inputs_n = meta["summary"]["ok"]
+        blocks["headline"] = (
+            f"{inputs_n} 份报文共 {total_n} 条信号："
+            f"{must_n} 条要立刻处理、{should_all - optional_total} 条尽快修、"
+            f"{optional_total} 条可选加固、{optional_n} 条加固建议、{ignore_n} 条可忽略。"
+            f"五项相加等于总数；下面按影响排序列出该动手的部分。"
+        )
     lines.append("## 结论")
     lines.append("")
     lines.append(blocks["headline"])
@@ -631,8 +645,10 @@ def render_markdown(results, *, meta) -> str:
         lines.append("（没有这一类）")
         lines.append("")
     else:
-        lines.append("这些项不会让站点被直接攻破，分档只为把它们从「现在就要动手」里挪出来；"
-                     "整改顺序由你按业务决定。")
+        lines.append("这一组按「是否需要独立的整改排期」划分：它们通常是加固建议，"
+                     "不构成立即被攻破的路径。若你的业务在这些点上暴露"
+                     "（例如 URL 里带 token、页面依赖 window.opener），"
+                     "请以每条明细的 impact 为准优先处理——分档不替你判断后果。")
         lines.append("")
         lines.append("| 规则 | 条数 | severity |")
         lines.append("| --- | --- | --- |")
@@ -1194,8 +1210,8 @@ def build_json_text(results, meta) -> str:
     }
     payload = {
         "meta": {key: meta[key] for key in
-                 ("title", "time", "version", "https_hint", "min_severity",
-                  "failed") if key in meta},
+                 ("title", "time", "version", "https_hint", "min_severity")
+                 if key in meta},
         "summary": meta["summary"],
         "decision": decision_payload,
         "top_actions": decision_payload["top_actions"],

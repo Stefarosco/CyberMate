@@ -227,6 +227,17 @@ class TestOptionalHardeningGuard(unittest.TestCase):
                 self.assertNotEqual(ac.ACTIONS[rule_id].verdict, "must-fix",
                                     f"{rule_id} 是 must-fix，不许进「可选加固」分组")
 
+    def test_optional_admission_conditions_hold(self):
+        """C1（3.0-B.1）：进「可选加固」的前提由代码写死，这里逐条守。"""
+        from src import analyzer as az
+        for rule_id in ac.OPTIONAL_HARDENING_RULES:
+            with self.subTest(rule_id=rule_id):
+                self.assertTrue(ac.optional_admitted(rule_id),
+                                f"{rule_id} 不满足准入条件（verdict 必须是 optional）")
+                self.assertEqual(ac.ACTIONS[rule_id].verdict, "optional")
+                self.assertIn(az.RULE_SPECS[rule_id].severity, {"info", "low"},
+                              f"{rule_id} 的默认 severity 必须是 info/low")
+
     def test_optional_rules_all_exist(self):
         for rule_id in ac.OPTIONAL_HARDENING_RULES:
             self.assertIn(rule_id, ac.ACTIONS)
