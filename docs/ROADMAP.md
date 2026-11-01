@@ -24,7 +24,7 @@
 | 2.3 | 23 条规则分析层 + `Finding` / `AnalysisReport` + CLI | ✅ | 702 用例；19 条歧义裁决；报告 CSV/JSON |
 | 2.5 | 真实输入接入（HAR / curl / Burp / raw）+ 宽松正文 + scheme 通道 | ✅ | 1076 用例；24 份真实样本 0 崩溃 |
 | **2.4** | **报告层：Markdown / 单文件 HTML / 批量 / `--fail-on` 门禁 / 注入防护** | ✅ | **1331 用例**（报告层黑盒 116 条）；10 份裁决（2.4.1–2.4.8 + 2.5.12）；真实语料 137 条信号；可行动性 137/137、行动正确性例外 0（8 类：7 真触发 + 1 空过）；5 个评审检查器入 `tools/`；结项 `docs/2.4-结项.md`（锚 `0c0372c`） |
-| 2.6 | 规则补强：缺 CSP 规则、CSRF/分析类 cookie 白名单、**`X-XSS-Protection` 规则缺失** | 待办 | 来自 3BOT 真实样本复核。`X-XSS-Protection`：语料里 3 处确为 `0`，报告零 finding、零 `not-applicable` coverage —— 属规则缺失，不是本阶段缺陷，但必须记，否则"7/7 PASS"会让人以为这个头被验过（实为空过） |
+| **2.6** | **规则补强：新增 5 条（`x-xss-protection-legacy` / `csp-missing` / `csp-wildcard-allowlist` / `csp-report-only-only` / `missing-permissions-policy`），23 → 28 条** | **进行中**（规格 `adfeff8`） | 四轨并行：1 BOT 实现 / 2 BOT 黑盒 / 3BOT 真实语料回归 / 4 BOT 红队规格 |
 | **3.0** | **实战验收**：真实站点全流程 + 可读性 + 使用手册 | 待办 | **3.0 结项即宣告成功** |
 
 ## 3.0 的验收清单（结项条件）
