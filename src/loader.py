@@ -464,6 +464,11 @@ def adapt_har(data: bytes, path: Path, notes: list):
     transactions = []
     cookies_noted = {"request": False, "response": False}
     query_noted = False
+    # v1.5（V2 复核）：HAR 里"数组被忽略"与"声明了正文"必须是**结构化事实**，
+    # 不能靠嗅探 notes 里的中文文案——实测把「已忽略」换成同义的「已丢弃」（语义不变）
+    # 就能让两条用例变红。文案是人看的，判定只认这些字段。
+    ignored = {"cookies": False, "queryString": False}
+    declared_body = []          # 每个事务一条：{"declared", "has_text", "has_params"}
     for index, entry in enumerate(entries, start=1):
         label = f"entry {index}"
         if not isinstance(entry, dict):
@@ -484,6 +489,7 @@ def adapt_har(data: bytes, path: Path, notes: list):
             headers=_har_headers(request, notes, f"{label} 请求"),
         )
         if isinstance(request.get("queryString"), list) and request["queryString"]:
+            ignored["queryString"] = True
             if not query_noted:
                 notes.append(
                     "HAR 的 queryString 数组已忽略（query 一律取 url 里 ? 之后的原文，"
@@ -491,6 +497,7 @@ def adapt_har(data: bytes, path: Path, notes: list):
                 )
                 query_noted = True
         if isinstance(request.get("cookies"), list) and request["cookies"]:
+            ignored["cookies"] = True
             if not cookies_noted["request"]:
                 notes.append(
                     "HAR 的 request.cookies 数组已忽略（Cookie 已在 request.headers 里，"
@@ -499,6 +506,13 @@ def adapt_har(data: bytes, path: Path, notes: list):
                 cookies_noted["request"] = True
         post_data = request.get("postData")
         if isinstance(post_data, dict):
+            text = post_data.get("text")
+            params = post_data.get("params")
+            declared_body.append({
+                "declared": True,
+                "has_text": bool(isinstance(text, str) and text.strip()),
+                "has_params": bool(isinstance(params, list) and params),
+            })
             if post_data.get("mimeType"):
                 notes.append(f"{label}: postData.mimeType={post_data.get('mimeType')!r}")
             request_message.body = _har_body(post_data, notes=notes,
@@ -533,6 +547,7 @@ def adapt_har(data: bytes, path: Path, notes: list):
                 if content.get("size") and not content.get("text"):
                     notes.append(f"{label}: content.size={content.get('size')} 但无 text，正文按空处理")
             if isinstance(response.get("cookies"), list) and response["cookies"]:
+                ignored["cookies"] = True
                 if not cookies_noted["response"]:
                     notes.append(
                         "HAR 的 response.cookies 数组已忽略（Set-Cookie 已在 "
@@ -542,7 +557,14 @@ def adapt_har(data: bytes, path: Path, notes: list):
 
         transactions.append(_Transaction(request=request_message,
                                          response=response_message))
-    return _build_canonical(transactions, notes)
+    while len(declared_body) < len(transactions):
+        # 没有 postData 的事务也占位：下标必须与事务号对齐，否则规则会读错行
+        declared_body.append({"declared": False, "has_text": False, "has_params": False})
+
+    return _build_canonical(transactions, notes), {
+        "ignored": ignored,
+        "declared_body": declared_body,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1308,7 +1330,13 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         canonical_text, raw_bytes = _ADAPTERS["legacy"](data, file_path, notes)
         encoding = "latin-1"
     else:
-        canonical_text = _ADAPTERS[source_format](data, file_path, notes)
+        adapted = _ADAPTERS[source_format](data, file_path, notes)
+        # v1.5：HAR 适配器除了正文，还要交回"解析时看到的结构化事实"（数组被忽略、
+        # postData 是否声明正文）。别的适配器只返回文本，两种形状在这里归一。
+        if isinstance(adapted, tuple):
+            canonical_text, har_facts = adapted
+        else:
+            canonical_text, har_facts = adapted, {}
         raw_bytes, encoding = _encode_canonical(canonical_text, notes)
 
     strict = source_format == "legacy"
@@ -1330,10 +1358,10 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
     # 光在 notes 里写一句不够——覆盖率表里 cookie 规则显示 not-applicable，
     # 读者会读成"没有 cookie 问题"。把这件事挂到 exchange 上，让 analyzer 记成 skipped。
     if source_format in ("har", "h2-har"):
-        exchange.har_array_only = {
-            "cookies": any("cookies" in note and "忽略" in note for note in notes),
-            "queryString": any("queryString" in note and "忽略" in note for note in notes),
-        }
+        # 标记来自适配器交回的结构化事实，**不从 notes 文案反推**——
+        # 文案改一个字不该改判定（V2 实测：把「已忽略」换成「已丢弃」能让两条用例变红）。
+        exchange.har_ignored = dict(har_facts.get("ignored") or {"cookies": False, "queryString": False})
+        exchange.har_declared_body = list(har_facts.get("declared_body") or [])
 
     return LoadedExchange(
         exchange=exchange,

@@ -791,7 +791,13 @@ def effective_action(finding) -> Action | None:
     # 证据不足却写"尽快修"，与 A3 同一把尺子量下来是两套口径。
     # 响应侧（下发了会话 Cookie / 正文含敏感字面量）证据是自证的，档位不动，仍是 should-fix。
     if finding.rule_id == "header.cache-on-sensitive" and finding.severity == "info":
-        return replace(action, verdict="optional")
+        # V2 复核：降了档位却留着"造成越权读取"的 impact，等于同一行里两套话。
+        # 档位与后果必须同源：证据只到"请求带会话 Cookie + 响应有正文"时，就只说这个。
+        return replace(
+            action, verdict="optional",
+            impact=("若响应正文确实含用户专属数据，共享缓存或下一个请求者可能拿到这份内容；"
+                    "本条证据只到「请求带会话 Cookie + 响应有正文」，未确认正文归属，故列为可选加固。"),
+        )
     if finding.rule_id == "cookie.expires-too-long":
         return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):

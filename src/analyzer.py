@@ -690,7 +690,7 @@ def _rule_cookies(ctx):
     if not pairs:
         # v1.5：HAR 常把 Cookie 只写进 response.cookies 数组、不写 Set-Cookie 头。
         # 这种情况下「不适用」会被读成「没有 cookie 问题」——必须显式记 skipped。
-        if getattr(ctx.exchange, "har_array_only", {}).get("cookies"):
+        if getattr(ctx.exchange, "har_ignored", {}).get("cookies"):
             reason = ("HAR 只给了 response.cookies 数组、没有 Set-Cookie 头："
                       "本工具的 cookie 属性规则只看 Set-Cookie，因此对这些输入未判定")
             for rule_id in _COOKIE_RULES:
@@ -2097,7 +2097,7 @@ def _rule_request_side(ctx):
     target = request.target
     # v1.5：HAR 常把查询参数写进 request.queryString 数组、URL 里没有 `?`。
     # 这种情况两条查询串规则「什么都没看到」，不能记 clean，也不能记 not-applicable。
-    har_qs_only = (bool(getattr(ctx.exchange, "har_array_only", {}).get("queryString"))
+    har_qs_only = (bool(getattr(ctx.exchange, "har_ignored", {}).get("queryString"))
                    and (target is None or not target.query_pairs))
     if har_qs_only:
         reason = ("HAR 只给了 request.queryString 数组、URL 里没有查询串："
@@ -2117,6 +2117,28 @@ def _rule_request_side(ctx):
                 "部分中间设备会丢弃或误处理，值得记录。证据取请求行。"
             ),
         )
+    elif request.method in ("GET", "HEAD"):
+        # v1.5（4 BOT）：HAR 把请求正文放在 postData 里，不参与定界，body_kind 恒为 NONE，
+        # 于是"GET 带正文"在 HAR 里永远不报。这里按 postData 的**结构化声明**补两态：
+        #   声明了且 text/params 非空 → hit（证据取请求行，属 HAR 重建，见输入注记）
+        #   声明了但两者都空       → skipped（"声明了正文但抓包里没有"，不能算 clean）
+        bodies = getattr(ctx.exchange, "har_declared_body", None) or []
+        decl = bodies[ctx.transaction] if 0 <= ctx.transaction < len(bodies) else None
+        if decl and decl.get("declared"):
+            if decl.get("has_text") or decl.get("has_params"):
+                ctx.emit(
+                    "request.get-with-body", evidence=request.start_line, where="request",
+                    rationale=(
+                        f"{request.method} 请求在 HAR 的 postData 里声明了正文"
+                        "（text 或 params 非空）：部分中间设备会丢弃或误处理，值得记录。"
+                        "抓包里没有可定界的原始正文，证据取重建的请求行。"
+                    ),
+                )
+            else:
+                ctx.skip(
+                    "request.get-with-body",
+                    "HAR 声明了 postData，但 text 与 params 都为空：抓包里没有正文可判",
+                )
 
     cookie_found = ctx.first_value(request.headers, "Cookie",
                                    "request.cookie-over-http")
