@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -101,6 +102,209 @@ class TestGateStateIsHonest(unittest.TestCase):
                          "判不出锚点时不许打印「全部通过」：\n" + proc.stdout[-600:])
         self.assertNotEqual(proc.returncode, 0,
                             "判不出锚点时退出码必须非 0：\n" + proc.stdout[-600:])
+
+
+class TestAnchorCannotBeForged(unittest.TestCase):
+    """锚点四道门（4 BOT 红队给的三条伪造路径）。"""
+
+    def _env(self):
+        env = dict(os.environ)
+        env.setdefault("CYBERMATE_GIT", "C:/Program Files/Git/cmd/git.exe")
+        return env
+
+    @staticmethod
+    def _git_exe():
+        """用项目自己的探测结果，别用 PATH 上那个坏的 /mingw64/bin/git。"""
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        exe = git_bin.git_bin()
+        if exe is None:
+            raise unittest.SkipTest("本机找不到能跑的 git，无法验证锚点守卫")
+        return exe
+
+    def _make_repo(self, tmp, git_exe):
+        """建一个干净的小仓库，返回 (repo, run)。"""
+        from pathlib import Path as _P
+        repo = _P(tmp) / "repo"
+        repo.mkdir()
+        base = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+        def run(*a):
+            return subprocess.run([git_exe] + list(a), cwd=str(repo),
+                                  capture_output=True, text=True, env=base)
+
+        for args in (("init", "-q"), ("config", "user.name", "t"),
+                     ("config", "user.email", "t@example.invalid")):
+            self.assertEqual(run(*args).returncode, 0, "仓库初始化失败")
+        (repo / "a.txt").write_text("1\n", encoding="utf-8")
+        self.assertEqual(run("add", "a.txt").returncode, 0)
+        self.assertEqual(run("commit", "-q", "-m", "init").returncode, 0)
+        return repo, run
+
+    def test_home_gitconfig_cannot_hide_untracked(self):
+        """**不碰任何 `GIT_*` 变量**，只把 HOME 指向带 `[status] showUntrackedFiles = no`
+        的 `.gitconfig`，也能把脏树报成干净 —— 所以拉黑列不完，必须重建最小环境。
+
+        4 BOT 的根因：`ls-files -v` 只列已跟踪文件，「未跟踪即脏」全靠 status 的默认值。
+        """
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        git_exe = self._git_exe()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, _run = self._make_repo(tmp, git_exe)
+            (repo / "junk.py").write_text("x=1\n", encoding="utf-8")
+            self.assertIn("junk.py", git_bin.anchor_report(repo)["dirty"],
+                          "前置条件不成立：基线应当看见未跟踪文件")
+
+            fake_home = Path(tmp) / "home"
+            fake_home.mkdir()
+            (fake_home / ".gitconfig").write_text(
+                "[status]\n\tshowUntrackedFiles = no\n", encoding="utf-8")
+            saved = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+            os.environ["HOME"] = str(fake_home)
+            os.environ["USERPROFILE"] = str(fake_home)
+            try:
+                report = git_bin.anchor_report(repo)
+            finally:
+                for key, value in saved.items():
+                    if value is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = value
+            self.assertIn("junk.py", report["dirty"],
+                          "HOME 里的 .gitconfig 把未跟踪文件藏掉了 —— 环境没隔离干净：%s" % report)
+
+    def test_missing_path_is_unknown_not_exception(self):
+        """公开函数收到不存在的路径要落「判不出」，不许抛 NotADirectoryError。"""
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        with tempfile.TemporaryDirectory() as tmp:
+            report = git_bin.anchor_report(Path(tmp) / "no-such-dir")
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(report["head"], "unknown", report)
+        self.assertTrue(report["reason"], "判不出必须给理由：%s" % report)
+
+    def test_git_config_env_injection_cannot_hide_untracked(self):
+        """GIT_CONFIG_COUNT / KEY_n / VALUE_n 能注入任意配置，必须被洗掉。
+
+        1 BOT 实攻：注入 `status.showUntrackedFiles=no` 后，旧实现的
+        anchor_report 返回 dirty="" 而真实存在 `?? junk.py` —— 门禁会打「工作树 干净」。
+        """
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        git_exe = self._git_exe()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, _run = self._make_repo(tmp, git_exe)
+            (repo / "junk.py").write_text("x=1\n", encoding="utf-8")
+            self.assertIn("junk.py", git_bin.anchor_report(repo)["dirty"],
+                          "前置条件不成立：基线应当看见未跟踪文件")
+
+            inject = {"GIT_CONFIG_COUNT": "1",
+                      "GIT_CONFIG_KEY_0": "status.showUntrackedFiles",
+                      "GIT_CONFIG_VALUE_0": "no"}
+            os.environ.update(inject)
+            try:
+                report = git_bin.anchor_report(repo)
+            finally:
+                for key in inject:
+                    os.environ.pop(key, None)
+            self.assertIn("junk.py", report["dirty"],
+                          "GIT_CONFIG_* 注入把未跟踪文件藏掉了 —— 环境没洗干净：%s" % report)
+
+    def test_sparse_checkout_is_legit_not_forgery(self):
+        """sparse-checkout 是合法工作流，不能用同一个判据把它判成伪造。
+
+        1 BOT 实攻：`ls-files -v` 里 skip-worktree 与 assume-unchanged 都是"看不见的改动"，
+        但 sparse 是有意把文件移出工作树 —— 一律判伪造会逼人 `--no-skip-worktree`，那才真危险。
+        """
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        git_exe = self._git_exe()
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, run = self._make_repo(tmp, git_exe)
+            (repo / "out").mkdir()
+            (repo / "out" / "y.txt").write_text("2\n", encoding="utf-8")
+            self.assertEqual(run("add", "out/y.txt").returncode, 0)
+            self.assertEqual(run("commit", "-q", "-m", "out").returncode, 0)
+            run("sparse-checkout", "set", "--cone", ".")
+            info = repo / ".git" / "info"
+            info.mkdir(exist_ok=True)
+            if not (info / "sparse-checkout").exists():
+                (info / "sparse-checkout").write_text("/*\n!out/\n", encoding="utf-8")
+
+            report = git_bin.anchor_report(repo)
+            self.assertTrue(report["ok"],
+                            "合法 sparse-checkout 被判成伪造了：%s" % report)
+            self.assertIn("sparse-checkout", report.get("note", ""),
+                          "合法 sparse 必须在 note 里说明，不能静默通过：%s" % report)
+
+            (info / "sparse-checkout").unlink()
+            forged = git_bin.anchor_report(repo)
+            self.assertFalse(forged["ok"],
+                             "没有 sparse 却留着 skip-worktree = 隐藏改动，必须判不出：%s" % forged)
+            self.assertIn("skip-worktree", forged["reason"], forged["reason"])
+
+    def test_git_dir_env_cannot_redirect_the_anchor(self):
+        """GIT_DIR / GIT_WORK_TREE 指到别处时，门禁必须仍读这棵树。"""
+        env = self._env()
+        env["GIT_DIR"] = str(PROJECT_ROOT / "no_such_dir")
+        env["GIT_WORK_TREE"] = str(PROJECT_ROOT / "no_such_dir")
+        proc = subprocess.run(
+            [sys.executable, "tools/check_all.py", "--skip-tests", "--skip-slow"],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, env=env)
+        state = [ln for ln in proc.stdout.splitlines() if ln.startswith("[STATE]")]
+        self.assertTrue(state, f"门禁没有输出 [STATE] 行：{proc.stdout[:300]}")
+        self.assertNotIn("未知", state[0],
+                         "GIT_DIR 环境变量把锚点弄丢了 —— 说明环境没洗过：\n" + state[0])
+        real = subprocess.run([self._git_exe(), "rev-parse", "--short", "HEAD"],
+                              cwd=str(PROJECT_ROOT), capture_output=True, text=True,
+                              env=self._env())
+        self.assertIn(real.stdout.strip(), state[0],
+                      "报告的 HEAD 不是这棵树的 HEAD：\n" + state[0])
+
+    def test_assume_unchanged_is_detected(self):
+        """assume-unchanged 能让脏树报干净，且不依赖任何环境变量 —— 必须判成判不出。"""
+        sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+        import git_bin                                    # noqa: PLC0415
+        git_exe = self._git_exe()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            env = dict(os.environ)
+            env.pop("GIT_DIR", None)
+            env.pop("GIT_WORK_TREE", None)
+
+            def run(*a):
+                return subprocess.run(
+                    [git_exe] + list(a), cwd=str(repo), capture_output=True,
+                    text=True, env=env)
+
+            def need(*a):
+                proc = run(*a)
+                self.assertEqual(proc.returncode, 0, f"git {a} 失败：{proc.stderr}")
+
+            need("init", "-q")
+            need("config", "user.name", "t")
+            need("config", "user.email", "t@example.invalid")
+            (repo / "a.txt").write_text("1\n", encoding="utf-8")
+            need("add", "a.txt")
+            need("commit", "-q", "-m", "init")
+
+            self.assertTrue(git_bin.anchor_report(repo)["ok"], "基线应该是可判定的")
+
+            need("update-index", "--assume-unchanged", "a.txt")
+            (repo / "a.txt").write_text("1\n2\n", encoding="utf-8")
+            status = run("status", "--porcelain")
+            self.assertEqual(status.stdout.strip(), "",
+                             "前置条件不成立：assume-unchanged 之后 git status 应当是空的")
+
+            report = git_bin.anchor_report(repo)
+            self.assertFalse(report["ok"],
+                             "索引里有 assume-unchanged 条目时必须判「判不出」，"
+                             f"实际：{report}")
+            self.assertIn("assume-unchanged", report["reason"],
+                          f"原因里要点名 assume-unchanged：{report['reason']}")
 
 
 if __name__ == "__main__":

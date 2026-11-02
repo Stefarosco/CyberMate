@@ -204,20 +204,19 @@ def main():
     # v1.5：PATH 上的 /mingw64/bin/git 在本机会间歇 Permission denied（权限位看着正常），
     # 那次让门禁写出「HEAD unknown」并让一条用例 skip —— "OK(skipped=1)" 与 "OK" 变成两个锚。
     # 这里改成先找一个真正能跑的 git（tools/git_bin.py），找不到才算"判不出"。
+    anchor_reason = ""
+    anchor = {"note": ""}
     try:
         try:
-            from tools.git_bin import git as _git          # 被当成包导入时
+            from tools.git_bin import anchor_report        # 被当成包导入时
         except ImportError:
-            from git_bin import git as _git                # 直接 `python tools/check_all.py` 时 sys.path[0] 是 tools/
-        head_run = _git(["rev-parse", "--short", "HEAD"], cwd=str(ROOT))
-        dirty_run = _git(["status", "--porcelain"], cwd=str(ROOT))
-        if head_run is None or dirty_run is None:
-            raise OSError("no working git")
-        head = head_run.stdout.strip() or "unknown"
-        git_ok = head_run.returncode == 0 and dirty_run.returncode == 0
-        dirty = dirty_run.stdout.strip()
-    except (OSError, ImportError):
+            from git_bin import anchor_report              # 直接 `python tools/check_all.py` 时 sys.path[0] 是 tools/
+        anchor = anchor_report(ROOT)
+        head, dirty, git_ok = anchor["head"], anchor["dirty"], anchor["ok"]
+        anchor_reason = anchor["reason"]
+    except (OSError, ImportError) as exc:
         head, dirty, git_ok = "unknown", "", False
+        anchor_reason = "锚点探测不可用（%s）" % type(exc).__name__
     default_dir = (ROOT / "tools").resolve()
     try:
         is_default = TOOLS.resolve() == default_dir
@@ -228,23 +227,30 @@ def main():
     # 5 BOT：git 不可用时原实现打印「工作树 干净」——把"判不出来"说成"干净"，
     # 与本项目的红线（判不出就说判不出）冲突。这里三态：有未提交改动 / 干净 / 未知。
     if not git_ok:
-        tree_state = "未知（git 不可用）"
+        tree_state = "未知（%s）" % (anchor_reason or "git 不可用")
     else:
         tree_state = "有未提交改动" if dirty else "干净"
     print(f"[STATE] HEAD {head} ｜ 工作树 {tree_state}"
           f" ｜ 门禁目录 {gate_dir}")
     if not git_ok:
-        print("[WARN] git 不可用：HEAD 与工作树状态都判不出来，本次结果无法对应到任何提交")
+        print("[WARN] 锚点判不出：%s" % (anchor_reason or "git 不可用"))
         # 1 BOT（v1.5 白盒复核）实测：这里原来只打 WARN 就继续，末行照样打印
         # 「全部通过（N 项）」并退出 0 —— 「判不出锚点」被记成「通过」。
         # 与 m94_check 那条「判不出 = 通过」同源：门禁自己也得讲三态。
         # 锚点是这份报告唯一的出处（哪棵树、哪个提交），判不出就不能给绿灯。
         record("锚可判定（git 可用）", False,
-               "HEAD / 工作树状态判不出来，本次结果无法对应到任何提交；"
-               "装 git、修正 PATH，或用 CYBERMATE_GIT=<git 可执行文件> 显式指定后重跑")
+               (anchor_reason or "HEAD / 工作树状态判不出来")
+               + "；本次结果无法对应到任何提交。装 git、修正 PATH，"
+                 "或用 CYBERMATE_GIT=<git 可执行文件> 显式指定后重跑")
     if dirty:
         # 真发生过：评审方把 record(...) 改成恒 True 的变异后没复原，门禁照样全绿。
         print("[WARN] 工作树有未提交改动：本次结果只代表这棵树，不代表任何已提交状态")
+    if anchor.get("note"):
+        print("[WARN] %s" % anchor["note"])
+    # 「通过时也出声」：门禁能判锚，但它不防伪造的 git 可执行文件（1 BOT / 4 BOT 都攻过）。
+    # 边界用断言句式写，比让人以为"绿灯=锚不可伪造"安全（4 BOT 的建议原文）。
+    print("[信任边界] 锚点只证明「跑 git 的那一刻这棵树是这样」，不证明「跑的人没换过 git」"
+          "（HEAD 已用 .git 裸文件做第二意见交叉校验）")
     print()
 
     gates = discover_gates()
