@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+from pathlib import Path
 import re
 import sys
 
@@ -51,16 +52,28 @@ def main(path):
             and not l.startswith("| # ") and not l.startswith("| 问题 ")]
     rules = re.findall("`((?:cookie|header|request)\\.[a-z-]+)`", todo)
     verdicts = {}
+    probe_error = ""
     try:
-        sys.path.insert(0, r"D:/CyberMate")
+        # 2.4.x 修复：原写法硬编码 `D:/CyberMate`，在 worktree / CI / 别的克隆里
+        # 会 import **别人那棵树**的 actions（两棵树同一天可能已经不同），
+        # 于是这条判据实际是在用主树的答案验这棵树的报告。改成按脚本位置定根。
+        root = str(Path(__file__).resolve().parent.parent)
+        if root not in sys.path:
+            sys.path.insert(0, root)
         from src import actions as A
         verdicts = {k: v.verdict for k, v in A.ACTIONS.items()}
-    except Exception:                                        # noqa: BLE001
-        pass
-    only_ms = all(verdicts.get(r, "?") in ("must-fix", "should-fix") for r in rules) if verdicts else None
-    res.append(("③ 清单存在/仅 must|should/<=10 条",
-                bool(rows) and (only_ms is not False) and len(rows) <= 10,
-                "清单行=%d 规则=%d 仅must/should=%s" % (len(rows), len(rules), only_ms)))
+    except Exception as exc:                                 # noqa: BLE001
+        probe_error = "%s: %s" % (type(exc).__name__, exc)
+    # 判不出 ≠ 通过：拿不到 verdict 时，只要清单里出现了规则 ID，就必须判失败。
+    # 旧写法 `only_ms = None` 配 `only_ms is not False` 等于把"查不了"算成"过了"——
+    # 与「门禁三态：不许把判不出说成干净」同源的病，只是长在门禁自己身上。
+    only_ms = (all(verdicts.get(r, "?") in ("must-fix", "should-fix") for r in rules)
+               if verdicts else None)
+    ok3 = bool(rows) and len(rows) <= 10 and (only_ms is True or (only_ms is None and not rules))
+    detail3 = "清单行=%d 规则=%d 仅must/should=%s" % (len(rows), len(rules), only_ms)
+    if probe_error:
+        detail3 += "｜判不出（%s）" % probe_error
+    res.append(("③ 清单存在/仅 must|should/<=10 条", ok3, detail3))
 
     # ④ 一句话结论
     one = re.search(r"(\d+\s*份[^\n]{0,140}条信号[^\n]*)", concl)

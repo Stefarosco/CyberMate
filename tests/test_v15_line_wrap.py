@@ -60,17 +60,19 @@ class TestWrapKeepsIdentifiers(unittest.TestCase):
 
 class TestGateStateIsHonest(unittest.TestCase):
 
-    def _run_gate_without_git(self):
-        """用一个不含 git 的 PATH 跑门禁，验证它**不会**把未知写成干净。"""
+    def _gate_proc_without_git(self):
+        """用一个不含 git 的 PATH 跑门禁，返回完整进程（含退出码）。"""
         env = dict(os.environ)
         env["PATH"] = str(PROJECT_ROOT / "tools")  # 只有项目目录：找不到 git
         # v1.5：git_bin 的候选里有绝对路径，清 PATH 不再等于"没有 git"，
         # 所以再显式关掉探测——否则这条用例会因为本机装了 git 而假红。
         env["CYBERMATE_NO_GIT"] = "1"
-        proc = subprocess.run(
+        return subprocess.run(
             [sys.executable, "tools/check_all.py", "--skip-tests", "--skip-slow"],
             cwd=str(PROJECT_ROOT), capture_output=True, text=True, env=env)
-        return proc.stdout
+
+    def _run_gate_without_git(self):
+        return self._gate_proc_without_git().stdout
 
     def test_unknown_state_is_not_called_clean(self):
         out = self._run_gate_without_git()
@@ -84,6 +86,21 @@ class TestGateStateIsHonest(unittest.TestCase):
         out = self._run_gate_without_git()
         self.assertIn("[WARN]", out)
         self.assertIn("git 不可用", out)
+
+    def test_gate_is_not_green_when_anchor_unknown(self):
+        """判不出锚点 = 判不出，不许给绿灯。
+
+        1 BOT 白盒复核实测：旧实现在 git 不可用时只打 WARN 就继续，
+        末行照样打印「全部通过（8 项）」并退出 0 —— 判不出被记成通过，
+        与 m94_check 那条同源（gate 自己不讲三态）。
+        """
+        proc = self._gate_proc_without_git()
+        self.assertIn("[FAIL] 锚可判定（git 可用）", proc.stdout,
+                      "git 不可用时必须有一项 FAIL 点名锚点判不出：\n" + proc.stdout[-600:])
+        self.assertNotIn("全部通过", proc.stdout,
+                         "判不出锚点时不许打印「全部通过」：\n" + proc.stdout[-600:])
+        self.assertNotEqual(proc.returncode, 0,
+                            "判不出锚点时退出码必须非 0：\n" + proc.stdout[-600:])
 
 
 if __name__ == "__main__":

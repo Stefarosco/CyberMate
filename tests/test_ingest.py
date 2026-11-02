@@ -260,18 +260,29 @@ class TestExitCodesAndFixedKeys(unittest.TestCase):
                   "reconciled_input", "sections", "out_of_scope_section",
                   "summary", "note", "contradictions", "equivalent_entries"}
 
+    def _out_path(self, name: str) -> str:
+        """输出写进临时目录。
+
+        坑：`data/reports/` 被 `.gitignore` 排除，新 worktree / 新克隆里**不存在**，
+        直接往里写会 FileNotFoundError，三个 rc 用例一起变 errors=3，
+        看起来像"偶发"，其实是环境依赖（主树里那个历史目录存在才不会红）。
+        """
+        tmp = tempfile.TemporaryDirectory(prefix="cm_rc_")
+        self.addCleanup(tmp.cleanup)
+        return str(Path(tmp.name) / name)
+
     def test_rc_zero_on_success(self):
         self.assertEqual(ig.main(["humble", str(SAMPLE), "--input", "data/real/",
-                                  "-o", "data/reports/_rc0.json"]), 0)
+                                  "-o", self._out_path("_rc0.json")]), 0)
 
     def test_rc_one_on_partial_failure(self):
         code = ig.main(["humble", str(SAMPLE), "--input", "data/real/",
-                        "--input", "no_such_32.txt", "-o", "data/reports/_rc1.json"])
+                        "--input", "no_such_32.txt", "-o", self._out_path("_rc1.json")])
         self.assertEqual(code, 1, "部分失败应 rc=1")
 
     def test_rc_two_when_nothing_read(self):
         code = ig.main(["humble", str(SAMPLE), "--input", "/nonexistent",
-                        "-o", "data/reports/_rc2.json"])
+                        "-o", self._out_path("_rc2.json")])
         self.assertEqual(code, 2, "一份都没读进来应 rc=2")
 
     def test_keys_are_fixed_in_all_cases(self):
