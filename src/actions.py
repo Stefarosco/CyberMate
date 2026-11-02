@@ -785,6 +785,13 @@ def effective_action(finding) -> Action | None:
     if (finding.rule_id in NON_SCRIPT_CSP_RULES
             and finding.severity == "info"):
         return replace(action, verdict="optional")
+    # A4（v1.5）：cache-on-sensitive 的**请求侧**判定降 optional。
+    # 这条的 info 档来自证据强度，不是影响大小：能看到的只有"请求带了会话 Cookie"，
+    # 看不到响应是否用户专属，也就无法证明可被共享缓存留存。
+    # 证据不足却写"尽快修"，与 A3 同一把尺子量下来是两套口径。
+    # 响应侧（下发了会话 Cookie / 正文含敏感字面量）证据是自证的，档位不动，仍是 should-fix。
+    if finding.rule_id == "header.cache-on-sensitive" and finding.severity == "info":
+        return replace(action, verdict="optional")
     if finding.rule_id == "cookie.expires-too-long":
         return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):

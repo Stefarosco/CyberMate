@@ -166,3 +166,35 @@ class TestA3NonScriptCspTier(unittest.TestCase):
         self.assertNotIn("header.referrer-policy-unsafe", actions.NON_SCRIPT_CSP_RULES)
         base = actions.ACTIONS["header.referrer-policy-unsafe"]
         self.assertEqual(base.verdict, "should-fix")
+
+
+class TestA4CacheSensitiveTier(unittest.TestCase):
+    """A4：cache-on-sensitive 的请求侧（info）降 optional，响应侧（low）不动。
+
+    尺子：档位跟着**证据强度**走，不跟"我觉得严重不严重"走。
+    - 请求侧只看得到"请求带了会话 Cookie"，看不到响应是否用户专属 → 证据不足 → optional
+    - 响应侧是自证证据（下发了会话 Cookie / 正文含敏感字面量）→ 仍是 should-fix
+    """
+
+    def _verdict(self, name):
+        # 走 CLI 而不是内部 API：档位是报告层的产物，直接从内部函数取等于绕过了被测路径。
+        import json
+        import subprocess
+        path = PROJECT_ROOT / "data" / "wire" / name
+        self.assertTrue(path.exists(), f"夹具不存在：{path}")
+        proc = subprocess.run([sys.executable, "-m", "src.report", str(path),
+                               "--format", "json", "--no-timestamp"],
+                              cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+        payload = json.JSONDecoder().raw_decode(proc.stdout[proc.stdout.find("{"):])[0]
+        hits = [f for f in payload["findings"] if f["rule_id"] == "header.cache-on-sensitive"]
+        self.assertTrue(hits, f"{name} 没有 cache-on-sensitive 命中，前置条件不成立")
+        return [(f["severity"], f["verdict"]) for f in hits]
+
+    def test_request_side_info_is_optional(self):
+        got = self._verdict("wire_get_with_session_cookie.raw")
+        self.assertEqual(got, [("info", "optional")], f"请求侧证据不足应降 optional，实际 {got}")
+
+    def test_response_side_low_stays_should_fix(self):
+        got = self._verdict("wire_cookie-session.raw")
+        self.assertEqual(got, [("low", "should-fix")], f"响应侧证据自证，档位不该动，实际 {got}")
