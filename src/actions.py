@@ -242,7 +242,10 @@ ACTIONS = {
         impact="token 会进浏览器历史、Referer 头和代理日志，等于长期公开散发凭据。",
     ),
     "request.get-with-body": Action(
-        verdict="must-fix", who="前端",
+        # v1.5：severity 是 info（提示），verdict 却是 must-fix —— 又是一对"提示却要立刻动手"。
+        # 统一成 optional：GET 带正文确实是缺陷（改 POST 很便宜），但没有确定的泄露后果，
+        # 归"有空再修"更符合我们自己的四档语义。
+        verdict="optional", who="前端",
         how="把带正文的请求改成 `POST`（或 `PUT`），GET 只用于无副作用的读取",
         verify="grep -nE '^GET .*\\\\r?$' <抓包文件>  # 再对照是否有 Content-Length/Transfer-Encoding",
         impact="中间缓存、代理与部分客户端会丢弃或重放这个正文，请求结果不可预期。",

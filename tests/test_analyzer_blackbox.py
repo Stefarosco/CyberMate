@@ -1562,13 +1562,15 @@ class TestRequestSide(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "request.get-with-body")
 
-    def test_cookie_over_http_is_info(self):
+    def test_cookie_over_http_is_high(self):
         document = make_document(
             request_line="GET /profile HTTP/1.1",
             request_headers=["Host: example.com", "Cookie: sid=abc"],
         )
         report = self.analyze(document, https_hint=False)
-        finding = self.assert_single(report, "request.cookie-over-http", "info")
+        # v1.5：severity 由 info 提为 high —— 明文链路带 Cookie 是确定的凭据暴露，
+        # 与它 must-fix 的档位一致（原来 info+must-fix 自相矛盾）。
+        finding = self.assert_single(report, "request.cookie-over-http", "high")
         self.assertEqual(finding.where, "request")
 
     def test_cookie_over_https_is_silent(self):

@@ -342,7 +342,10 @@ _RULE_SPECS = (
     _RuleSpec("request.get-with-body", "info", "request",
               "GET/HEAD 请求带正文",
               ("RFC 9110 §9.3.1",)),
-    _RuleSpec("request.cookie-over-http", "info", "request",
+    # v1.5：severity 原为 info，与 verdict=must-fix（现在就改）自相矛盾。
+    # 这条的后果是确定的——明文链路上 Cookie 等同被读走，所以提 severity 到 high，
+    # 而不是把"必须改"降成"有空再改"。
+    _RuleSpec("request.cookie-over-http", "high", "request",
               "明文 HTTP 上传输 Cookie",
               ("OWASP WSTG-SESS-02", "CWE-319")),
     _RuleSpec("request.duplicate-param", "info", "request",
