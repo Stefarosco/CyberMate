@@ -2,7 +2,7 @@
 
 来源：4 BOT 红队 + 主管复核。原实现有两个洞，都属于「门禁自己不讲三态」：
 
-① 硬编码别处的树：``sys.path.insert(0, r"D:/CyberMate")`` 会让**任何** worktree /
+① 硬编码别处的树：``sys.path.insert(0, r"D:/CyberMate-Project/CyberMate")`` 会让**任何** worktree /
    CI / 别的克隆在跑这条判据时 import **主树**的 ``actions``——两棵树同一天就可能
    已经不同，于是「用 A 树的答案验 B 树的报告」，而报告上写着 PASS。
 ② 拿不到 verdict 当成通过：``only_ms = None`` 配 ``only_ms is not False`` →

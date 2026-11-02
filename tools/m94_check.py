@@ -54,7 +54,7 @@ def main(path):
     verdicts = {}
     probe_error = ""
     try:
-        # 2.4.x 修复：原写法硬编码 `D:/CyberMate`，在 worktree / CI / 别的克隆里
+        # 2.4.x 修复：原写法硬编码 `D:/CyberMate-Project/CyberMate`，在 worktree / CI / 别的克隆里
         # 会 import **别人那棵树**的 actions（两棵树同一天可能已经不同），
         # 于是这条判据实际是在用主树的答案验这棵树的报告。改成按脚本位置定根。
         root = str(Path(__file__).resolve().parent.parent)

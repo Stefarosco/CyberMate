@@ -6,7 +6,7 @@
 ## 抓法（可复现）
 
 ```bash
-cd D:/CyberMate
+cd D:/CyberMate-Project/CyberMate
 C=/c/Windows/System32/curl.exe        # 本机 /mingw64/bin/curl 与 git 一样会 Permission denied
 for u in https://www.wikipedia.org https://www.cloudflare.com https://httpbin.org/get; do
   n=$(echo "$u" | sed 's|https://||; s|[/.]|_|g')
