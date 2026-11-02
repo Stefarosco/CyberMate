@@ -1908,6 +1908,29 @@ def _sensitive_body_line(response):
     return None
 
 
+# v1.5（V2 反例）：③分支原来只看"请求带会话 Cookie + 有正文"，同一条响应里
+# 是否**真的有用户专属数据**完全不看 —— 于是出现成对反例：正文写了真实邮箱 + 余额的
+# 那份停在 info（A4 后被降 optional），而多写一个 `token=` 字面量的那份因为命中②分支
+# 反而是 low/should-fix。档位在"证据更弱"的方向上更严，尺子反了。
+# 这里只做**保守**识别：邮箱、中国大陆手机号、余额/balance 关键词。
+# 命中了就把③的 severity 提到 low（与②同一档），A4 的降档只留给真正证据不足的那些。
+_USER_SPECIFIC_PATTERNS = (
+    re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),   # 邮箱
+    re.compile(r"(?<!\d)1[3-9]\d{9}(?!\d)"),                        # 大陆手机号
+    re.compile(r"(余额|账户余额|balance|account\s*balance)", re.I),     # 账户数据
+)
+
+
+def _user_specific_hit(response):
+    """正文里是否出现用户专属数据（邮箱 / 手机号 / 余额）。命中返回一句描述。"""
+    for line in response.headers.trailing_lines:
+        text = _TAG_RE.sub(" ", line)
+        for idx, pattern in enumerate(_USER_SPECIFIC_PATTERNS):
+            if pattern.search(text):
+                return ("邮箱" if idx == 0 else "手机号" if idx == 1 else "账户余额")
+    return None
+
+
 def _response_has_body(response) -> bool:
     """响应有没有正文内容（两种口径任一非空即算）。
 
@@ -2034,16 +2057,22 @@ def _rule_cache_on_sensitive(ctx):
             break
     if session_cookie is None:
         return
+    # V2 成对反例的修法：正文里**真的有**用户专属数据时，这条不再算"证据不足"，
+    # 档位提到 low（与②同档），A4 的 info→optional 只留给正文看不出用户数据的那些。
+    user_data = _user_specific_hit(response)
     ctx.emit(
         # 裁决 §E-S1：where = evidence 的来源侧。这条的判定对象是响应（缺 no-store），
         # 但证据取自请求的 Cookie 行，所以 where="request"，并在 rationale 里说清两者关系。
         "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
-        where="request", header=raw_name, severity="info",
+        where="request", header=raw_name, severity=("low" if user_data else "info"),
         rationale=(
             f"带会话类 Cookie「{session_cookie}」的 GET 未禁缓存："
             "判定针对响应缺 Cache-Control: no-store，"
-            "证据取自请求的 Cookie 行；请求携带凭据、响应有正文，"
-            "可能被共享缓存留存（CWE-525）。"
+            "证据取自请求的 Cookie 行；"
+            + (f"且响应正文里出现用户专属数据（{user_data}，值不在此复述），"
+               "被共享缓存留存后会直接泄露给下一个请求者（CWE-525）。"
+               if user_data else
+               "请求携带凭据、响应有正文，可能被共享缓存留存（CWE-525）。")
         ),
     )
 
