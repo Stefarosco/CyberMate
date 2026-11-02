@@ -76,8 +76,13 @@ SEVERITY_MEANING = {
     "high": "影响大、修复成本低，建议立刻处理（不等于本站已被利用）",
     "medium": "影响取决于具体上下文；急不急以 verdict 为准（不等于本站已被利用）",
     "low": "加固建议；若 verdict 是 must-fix，说明后果是确定的，照样要立刻做",
+    # 这里的例子必须是**真实存在**的 info+should-fix，否则图例自己在编例子。
+    # A3/A4 之后 CSP 类降了 optional，旧例子（CSP 通配来源）已不成立——
+    # 现在语料里仅剩 `header.referrer-policy-unsafe` 是 info 却仍要动手的：
+    # 写了 `unsafe-url` / `no-referrer-when-downgrade` 比完全不写更危险（URL 参数会漏给第三方）。
     "info": "提示；是否需要动手只看 verdict——info 也可能进「现在就要动手」"
-            "（例如 CSP 用通配来源时，收窄白名单很便宜）",
+            "（例如 Referrer-Policy 写成 unsafe-url，比不写更危险："
+            "URL 里的参数会被带到第三方）",
 }
 # 2.4.1-M4a：分析类 cookie 的过期时间长是统计需要，不是会话风险
 ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
