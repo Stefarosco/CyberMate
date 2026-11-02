@@ -6,3 +6,6 @@ data/reports/
 /tmp/
 /scratch_out/
 agree.json
+
+# 所有评审/BOT 的临时工作树都放这里，不再落到 D: 根目录
+/.worktrees/
