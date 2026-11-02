@@ -941,16 +941,8 @@ def render_markdown(results, *, meta) -> str:
     # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
     # （表里的 count 是该规则全部命中数，可能含 optional 的那部分；
     #   这里的 shown/rest 只在 must/should 的逐条 finding 上算，才与结论句的 13+83 对得上）
+    shown_actionable, rest_counts, rest_total = actionable_truncation(actionable, visible_top)
     actionable_rules = {finding.rule_id for finding in actionable}
-    shown_ids = {entry["rule_id"] for entry in visible_top}
-    shown_actionable = sum(1 for finding in actionable if finding.rule_id in shown_ids)
-    rest_counts = {}
-    for finding in actionable:
-        if finding.rule_id in shown_ids:
-            continue
-        rest_counts[finding.rule_id] = rest_counts.get(finding.rule_id, 0) + 1
-    rest_total = sum(rest_counts.values())
-    assert shown_actionable + rest_total == len(actionable), "截断说明的两个数必须覆盖全部动手档"
     if len(visible_top) < len(actionable_rules):
         lines.append(
             f"<details><summary>其余 {rest_total} 条分属以下 {len(rest_counts)} 条规则"
@@ -1298,6 +1290,25 @@ def _html_table(headers, rows) -> str:
     return "".join(parts)
 
 
+def actionable_truncation(actionable, visible_top):
+    """『动手表只列前 N 条』的剩余量，MD/HTML 必须用同一个算法。
+
+    单位必须是 finding 条数：表内 count 是该规则全部命中数（可能含 optional 部分），
+    而 actionable 只含 must/should；用 len(actionable) - len(visible_top) 会把
+    规则行数当 finding 数相减（data/real 实测：真值 24 条，错算法给 91 条）。
+    """
+    shown_ids = {entry["rule_id"] for entry in visible_top}
+    shown_actionable = sum(1 for finding in actionable if finding.rule_id in shown_ids)
+    rest_counts = {}
+    for finding in actionable:
+        if finding.rule_id in shown_ids:
+            continue
+        rest_counts[finding.rule_id] = rest_counts.get(finding.rule_id, 0) + 1
+    rest_total = sum(rest_counts.values())
+    assert shown_actionable + rest_total == len(actionable), "截断说明的两个数必须覆盖全部动手档"
+    return shown_actionable, rest_counts, rest_total
+
+
 def render_html(results, *, meta) -> str:
     summary = meta["summary"]
     head = [
@@ -1354,9 +1365,10 @@ def render_html(results, *, meta) -> str:
             ],
         ))
         if len(split["actionable"]) > len(blocks["top"]):
+            _, _, rest_total_html = actionable_truncation(split["actionable"], blocks["top"])
             body.append(
                 f"<p>（本表只列前 {len(blocks['top'])} 条；其余 "
-                f"{len(split['actionable']) - len(blocks['top'])} 条按规则见下方各输入小节与 --json）</p>"
+                f"{rest_total_html} 条按规则见下方各输入小节与 --json）</p>"
             )
     body.append(f"<h2>可以忽略（{len(split['ignore'])} 条）</h2>")
     if split["ignore"]:
