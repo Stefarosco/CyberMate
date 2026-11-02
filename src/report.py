@@ -455,6 +455,15 @@ def decision_blocks(results, meta) -> dict:
             entry = dict(entry)
             entry["verdicts"] = rule_counts
             entry["count"] = sum(rule_counts.values())
+            # v1.5-C（第二批）：人工确认条数必须在**两份渲染器共用**的数据里算，
+            # 否则 Markdown 有、HTML 没有（实测就是这么漏的）。
+            entry["human_n"] = sum(
+                1 for finding in findings
+                if finding.rule_id == entry["rule_id"]
+                and verdict_of(finding) in ("must-fix", "should-fix")
+                and getattr(finding, "verified_by", "tool") == "human")
+            if entry["human_n"]:
+                entry["human_suffix"] = f"（人工确认 {entry['human_n']}）"
             entry["verdict"] = max(rule_counts.items(),
                                    key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
             top.append(entry)
@@ -898,7 +907,7 @@ def render_markdown(results, *, meta) -> str:
                 f" | {entry['who']} | {markdown_cell(entry['how'])}"
                 f" | {markdown_code(entry['verify'])}"
                 f" | {markdown_cell(entry['impact'])}{_mixed_suffix(entry)} | "
-                f"{entry['count']}{entry.get('other_note', '')} |"
+                f"{entry['count']}{entry.get('human_suffix', '')}{entry.get('other_note', '')} |"
             )
     lines.append("")
     # 动手表只列前 N 条规则：截断量必须**算出来**，且口径与表内一致
@@ -1283,7 +1292,9 @@ def render_html(results, *, meta) -> str:
                 (str(index), f"<code>{escape_html(entry['rule_id'])}</code>",
                  escape_html(entry["who"]), escape_html(entry["how"]),
                  f"<code>{escape_html(entry['verify'])}</code>",
-                 escape_html(entry["impact"]), str(entry["count"]))
+                 escape_html(entry["impact"]),
+                 str(entry["count"]) + (f"（人工确认 {entry['human_n']}）"
+                                        if entry.get("human_n") else ""))
                 for index, entry in enumerate(blocks["top"], start=1)
             ],
         ))

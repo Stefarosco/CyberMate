@@ -105,6 +105,36 @@ class TestConfirmContract(unittest.TestCase):
         self.assertIn("人工确认：1 条", text, "报告正文必须写出人工确认了几条")
         self.assertIn("未列入的一律为工具发现", text)
 
+    def test_body_marks_the_rule_row_in_both_renderers(self):
+        """正文表格里要看得见"哪条规则含人工确认的条目"——MD 与 HTML 都必须有。
+
+        这条是被自己的实现打脸补上的：一开始只在 Markdown 那条路径算，
+        HTML 换成共用数据后才出现（`decision_blocks` 是两份渲染器共用的那份）。
+        """
+        import io
+        from contextlib import redirect_stdout
+        _, payload = run(str(SAMPLE))
+        cand = [f for f in payload["findings"] if f["verdict"] in ("must-fix", "should-fix")]
+        self.assertTrue(cand, "这份样本应有动手档条目，用例才有意义")
+        confirm = str(confirm_file([cand[0]["confirm_key"]]))
+        for fmt, assert_in in (("markdown", "（人工确认 1）"), ("html", "（人工确认 1）")):
+            out = Path(tempfile.mkdtemp()) / f"r.{fmt}"
+            with redirect_stdout(io.StringIO()):
+                rc = rp.main([str(SAMPLE), "--no-timestamp", "--format", fmt,
+                              "-o", str(out), "--confirm", confirm])
+            self.assertEqual(rc, 0)
+            self.assertIn(assert_in, out.read_text(encoding="utf-8"),
+                          f"{fmt} 正文里没有人工确认标记")
+
+    def test_body_has_no_mark_without_confirm(self):
+        import io
+        from contextlib import redirect_stdout
+        out = Path(tempfile.mkdtemp()) / "r.md"
+        with redirect_stdout(io.StringIO()):
+            rp.main([str(SAMPLE), "--no-timestamp", "-o", str(out)])
+        self.assertNotIn("人工确认 1", out.read_text(encoding="utf-8"),
+                         "没传 --confirm 时正文不许出现人工确认标记")
+
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()
