@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import html
+import dataclasses
+import hashlib
 import json
 import re
 import sys
@@ -734,6 +736,9 @@ def render_markdown(results, *, meta) -> str:
     lines.append(f"- 生成时间：{meta['time']}")
     lines.append(f"- 工具版本：{meta['version']}（规则集 {meta.get('ruleset_version', 'unknown')}，"
                  f"提交 {meta.get('commit', 'unknown')}）")
+    if meta.get("confirm"):
+        lines.append(f"- 人工确认：{meta['confirm']['count']} 条（来源 {meta['confirm']['source']}；"
+                     f"未列入的一律为工具发现）")
     digests = [(item.label, input_digest(item.path)) for item in results if item.ok]
     if digests:
         lines.append("- 输入指纹（sha256 前 16 位）：" +
@@ -1483,6 +1488,68 @@ def render_html(results, *, meta) -> str:
 # ---------------------------------------------------------------------------
 # 公共入口
 # ---------------------------------------------------------------------------
+CONFIRM_KEY_RE = re.compile(r"^([a-z][a-z0-9.\-]+)@([^@]+)@(.+)$")
+
+
+class ConfirmError(Exception):
+    """人工确认清单本身有问题（格式错 / 有匹配不到的键）。"""
+
+
+def confirm_key(item, finding) -> str:
+    """比对键：``规则 @ 输入标签 @ 位置``。
+
+    `where` 是解析器给的位置串（请求行 / 响应状态行 / 头名），比事务序号稳：
+    同一事务里同一规则可能命中多处，只用序号会把它们一并标成"人工确认"——
+    实测一次确认被记成 2 条。**确认到哪一条，必须精确到哪一条。**
+    """
+    where = (finding.where or "-").replace("@", "＠")
+    # 同一事务、同一位置仍可能命中多条（例：一个响应里三个 cookie 都缺 Secure）。
+    # 再带 8 位证据指纹，确认才精确到"这一条"，不会一确认就标一片。
+    digest = hashlib.sha1((finding.evidence or "").encode("utf-8")).hexdigest()[:8]
+    return f"{finding.rule_id}@{item.label}@{where}#{digest}"
+
+
+def apply_confirm(results, path) -> dict:
+    """把人工确认清单打到 findings 上。
+
+    设计取舍：
+    * 只标 ``verified_by``，**不改证据、不改档位**——人工确认是"我们看过这条"，
+      不是"这条更重要"；
+    * 清单里有、树上没有的键 → 抛 :class:`ConfirmError`（写错规则名或输入被换掉
+      时必须红，否则客户会以为"已经确认过");
+    * 不传 ``--confirm`` 时，任何 finding 都不得出现 ``verified_by=human``。
+    """
+    raw = Path(path).read_text(encoding="utf-8")
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ConfirmError(f"确认清单不是合法 JSON：{exc}") from exc
+    keys = payload.get("confirmed") if isinstance(payload, dict) else payload
+    if not isinstance(keys, list) or not keys:
+        raise ConfirmError("确认清单里没有 confirmed 数组（或为空）")
+    wanted = set()
+    for key in keys:
+        if not isinstance(key, str) or not CONFIRM_KEY_RE.match(key):
+            raise ConfirmError(f"确认键格式不对：{key!r}（应为 rule_id@输入标签@位置）")
+        wanted.add(key)
+    seen = set()
+    for item in results:
+        tagged = []
+        for finding in item.findings:
+            key = confirm_key(item, finding)
+            if key in wanted:
+                seen.add(key)
+                tagged.append(dataclasses.replace(finding, verified_by="human"))
+            else:
+                tagged.append(finding)
+        item.findings = tagged
+    missing = sorted(wanted - seen)
+    if missing:
+        raise ConfirmError("确认清单里有 {} 个键匹配不到任何 finding：{}".format(
+            len(missing), ", ".join(missing[:5])))
+    return {"count": len(seen), "source": Path(path).name}
+
+
 def collect_results(inputs, *, https_hint="auto"):
     """批量分析：返回 ``(results, roots)``。目录展开规则见 :func:`collect_inputs`。"""
     roots = [Path(item) for item in inputs]
@@ -1496,7 +1563,7 @@ def collect_results(inputs, *, https_hint="auto"):
 
 def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown",
                  title=None, include_coverage=True, timestamp=None,
-                 aggregate=True) -> str:
+                 aggregate=True, confirm_info=None) -> str:
     """渲染一份报告（Markdown 或 HTML），返回文本；不做任何 I/O 之外的副作用。"""
     if fmt not in ("markdown", "html"):
         raise ValueError(f"未知输出格式 {fmt!r}；支持 markdown / html")
@@ -1517,6 +1584,9 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "aggregate": aggregate,
         "summary": summarize(results),
     }
+    if confirm_info is not None:
+        meta["confirm"] = confirm_info
+        meta["summary"]["human_confirmed"] = confirm_info["count"]
     if fmt == "html":
         return bound_line_lengths(render_html(results, meta=meta))
     return bound_line_lengths(render_markdown(results, meta=meta))
@@ -1659,6 +1729,10 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
             findings.append({
                 "input": item.label,
                 "rule_id": finding.rule_id,
+                "verified_by": getattr(finding, "verified_by", "tool"),
+                # 写进 JSON 是为了让客户能**复制这一串**去做人工确认清单，
+                # 否则只能读源码猜格式（`--confirm` 的输入契约就该是输出给的）。
+                "confirm_key": confirm_key(item, finding),
                 "severity": finding.severity,
                 "category": finding.category,
                 "where": finding.where,
@@ -1693,7 +1767,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "third_party": _third_party_payload(meta),
         "meta": {key: meta[key] for key in
                  ("title", "time", "version", "ruleset_version", "commit",
-                  "https_hint", "min_severity")
+                  "confirm", "https_hint", "min_severity")
                  if key in meta},
         "summary": meta["summary"],
         "decision": _redact_deep(decision_payload),
@@ -1821,6 +1895,10 @@ def main(argv=None) -> int:
     parser.add_argument("--redact", action="store_true",
                         help="把 Set-Cookie / Cookie / Authorization 的**值**替换为 "
                              "REDACTED（保留 cookie 名与属性）；不加会在含原文时告警")
+    parser.add_argument("--confirm", metavar="FILE",
+                        help="人工确认清单（JSON）：{\"confirmed\": [\"rule_id@输入标签@位置\", ...]}。"
+                             "命中的 finding 在 JSON 里标 verified_by=human；未命中的一律 tool。"
+                             "清单里出现匹配不到任何 finding 的键 → 报错退出（不许静默忽略）")
     parser.add_argument("--json", action="store_true",
                         help="输出 JSON（含 actions 映射、top_actions、aggregates、findings）")
     args = parser.parse_args(argv)
@@ -1828,6 +1906,13 @@ def main(argv=None) -> int:
     if args.json:
         args.format = "json"
     results, _roots = collect_results(args.inputs, https_hint=args.https_hint)
+    confirm_info = None
+    if getattr(args, "confirm", None):
+        try:
+            confirm_info = apply_confirm(results, args.confirm)
+        except (ConfirmError, OSError) as exc:
+            print(f"确认清单有问题：{exc}", file=sys.stderr)
+            return 2
     aggregate = not args.no_aggregate
     meta = {
         "title": args.title or "CyberMate 分析报告",
@@ -1841,6 +1926,9 @@ def main(argv=None) -> int:
         "aggregate": aggregate,
         "summary": summarize(results),
     }
+    if confirm_info is not None:
+        meta["confirm"] = confirm_info
+        meta["summary"]["human_confirmed"] = confirm_info["count"]
     if args.third_party:
         try:
             meta["third_party"] = json.loads(

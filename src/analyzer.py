@@ -140,6 +140,9 @@ class Finding:
     rationale: str
     refs: tuple[str, ...] = ()
     transaction: int = 0
+    # v1.5-C：这条是工具发现的，还是人工确认过的？默认 tool；
+    # 只有 `--confirm` 清单命中的才标 human（判定逻辑在 src/report.py）。
+    verified_by: str = "tool"
 
 
 @dataclass

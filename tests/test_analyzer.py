@@ -114,8 +114,11 @@ class TestFindingModel(unittest.TestCase):
         self.assertEqual(
             list(finding.__dataclass_fields__),
             ["rule_id", "severity", "category", "title", "evidence", "where",
-             "header", "rationale", "refs", "transaction"],
+             "header", "rationale", "refs", "transaction", "verified_by"],
         )
+        # v1.5-C：`verified_by` 默认必须是 tool——只有 `--confirm` 命中的才叫 human。
+        # 这条断言的作用是防止"默认值被改成 human"，那等于把工具发现说成人工确认。
+        self.assertEqual(finding.verified_by, "tool")
 
     def test_transaction_defaults_to_zero(self):
         finding = az.Finding("r", "info", "cookie", "t", "e", "response", None, "w")
