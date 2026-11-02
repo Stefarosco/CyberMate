@@ -688,6 +688,16 @@ def _rule_cookies(ctx):
 
     pairs = response.headers.get_all_raw("Set-Cookie")
     if not pairs:
+        # v1.5：HAR 常把 Cookie 只写进 response.cookies 数组、不写 Set-Cookie 头。
+        # 这种情况下「不适用」会被读成「没有 cookie 问题」——必须显式记 skipped。
+        if getattr(ctx.exchange, "har_array_only", {}).get("cookies"):
+            reason = ("HAR 只给了 response.cookies 数组、没有 Set-Cookie 头："
+                      "本工具的 cookie 属性规则只看 Set-Cookie，因此对这些输入未判定")
+            for rule_id in _COOKIE_RULES:
+                # 逐条记 skipped：只记一个 meta id 不会改变覆盖率表，
+                # 读者看到的仍是 not-applicable，等于白记。
+                ctx.skip(rule_id, reason)
+            return
         return                      # 不适用
 
     valid = []

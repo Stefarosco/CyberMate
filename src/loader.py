@@ -1326,6 +1326,15 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
     if not exchange.transactions:
         raise AdapterError(f"{file_path.name}: 规范化后没有任何事务")
 
+    # v1.5（5 BOT 口子 #3）：HAR 的 cookies / queryString 数组不参与判定。
+    # 光在 notes 里写一句不够——覆盖率表里 cookie 规则显示 not-applicable，
+    # 读者会读成"没有 cookie 问题"。把这件事挂到 exchange 上，让 analyzer 记成 skipped。
+    if source_format in ("har", "h2-har"):
+        exchange.har_array_only = {
+            "cookies": any("cookies" in note and "忽略" in note for note in notes),
+            "queryString": any("queryString" in note and "忽略" in note for note in notes),
+        }
+
     return LoadedExchange(
         exchange=exchange,
         canonical_text=canonical_text,
