@@ -122,5 +122,13 @@ def main() -> int:
     return 0
 
 
+# 门禁登记（自注册）：跑整批语料约 10 秒，所以标 SLOW——
+# `check_all --skip-slow` 会跳过它，完整门禁会跑到它。
+GATE_LABEL = "独立验收探针"
+GATE_ARGS = ()
+GATE_ORDER = 85
+GATE_SLOW = True
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
