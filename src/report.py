@@ -300,12 +300,53 @@ def markdown_cell(value) -> str:
     text = text.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
     return text.replace("|", "\\|")
 
+def _code_span_bounds(text: str, cut: int):
+    """切点落在代码片段内部时，返回 (片段起点, 片段终点)；否则 None。
+
+    5 BOT 实测：定长硬折会把规则 ID 劈成 `head\\ner.cors-wildcard-with-credentials`、
+    `cookie.expires-too-\\nlong`——而 CSS 注释里写着"规则 ID 不许断开：客户要按它去搜"。
+    """
+    for open_tag, close_tag in (("<code>", "</code>"), ("`", "`")):
+        start = text.rfind(open_tag, 0, cut)
+        if start < 0:
+            continue
+        end = text.find(close_tag, start + len(open_tag))
+        if end < 0:
+            continue
+        end += len(close_tag)
+        if end > cut:                          # 切点确实在片段内
+            return start, end
+    return None
+
+
 def wrap_long_text(value, width: int = 900) -> str:
-    """把超长证据按宽度硬折行——报告最长单行必须 <=2000 字符（手机可读）。"""
+    """把超长证据折行，行宽**永不超过 width**，且尽量不切断代码片段与行内标识符。
+
+    优先级：行内空白 → 片段终点（放得下才用）→ 片段起点（退得不难看才用）→ 定长硬折。
+    行宽上限是硬约束（手机可读、下游断言 ≤2000）：宁可切得难看，也不许越界。
+    """
     text = "" if value is None else str(value)
     if len(text) <= width:
         return text
-    return chr(10).join(text[index:index + width] for index in range(0, len(text), width))
+    lines = []
+    rest = text
+    while len(rest) > width:
+        cut = width
+        space = rest.rfind(" ", width // 2, width + 1)
+        if space > 0:
+            cut = space
+        bounds = _code_span_bounds(rest, cut)
+        if bounds is not None:
+            start, end = bounds
+            if end <= width:
+                cut = end                     # 放到片段之后
+            elif start >= width // 2:
+                cut = start                   # 退到片段之前
+        lines.append(rest[:cut].rstrip())
+        rest = rest[cut:].lstrip()
+    if rest:
+        lines.append(rest)
+    return chr(10).join(lines)
 
 
 def is_long_evidence(evidence) -> bool:

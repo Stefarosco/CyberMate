@@ -202,12 +202,15 @@ def main():
     # 状态指纹：每个读输出的人（和每个评审 Agent）第一眼就能确认"这是哪棵树"。
     # 反复被拿旧锚报同一个已修问题，根因就是输出里没有"我验的是哪棵树"。
     try:
-        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
-                              capture_output=True, text=True).stdout.strip() or "unknown"
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
-                               capture_output=True, text=True).stdout.strip()
+        head_run = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
+                                  capture_output=True, text=True)
+        dirty_run = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
+                                   capture_output=True, text=True)
+        head = head_run.stdout.strip() or "unknown"
+        git_ok = head_run.returncode == 0 and dirty_run.returncode == 0
+        dirty = dirty_run.stdout.strip()
     except OSError:
-        head, dirty = "unknown", ""
+        head, dirty, git_ok = "unknown", "", False
     default_dir = (ROOT / "tools").resolve()
     try:
         is_default = TOOLS.resolve() == default_dir
@@ -215,8 +218,16 @@ def main():
         is_default = False
     gate_dir = f"tools（默认）" if is_default else f"{TOOLS}（已重定向）"
     # 门禁目录是可注入输入（CYBERMATE_TOOLS_DIR）：可注入的东西不进指纹，等于指纹只覆盖一半。
-    print(f"[STATE] HEAD {head} ｜ 工作树 {'有未提交改动' if dirty else '干净'}"
+    # 5 BOT：git 不可用时原实现打印「工作树 干净」——把"判不出来"说成"干净"，
+    # 与本项目的红线（判不出就说判不出）冲突。这里三态：有未提交改动 / 干净 / 未知。
+    if not git_ok:
+        tree_state = "未知（git 不可用）"
+    else:
+        tree_state = "有未提交改动" if dirty else "干净"
+    print(f"[STATE] HEAD {head} ｜ 工作树 {tree_state}"
           f" ｜ 门禁目录 {gate_dir}")
+    if not git_ok:
+        print("[WARN] git 不可用：HEAD 与工作树状态都判不出来，本次结果无法对应到任何提交")
     if dirty:
         # 真发生过：评审方把 record(...) 改成恒 True 的变异后没复原，门禁照样全绿。
         print("[WARN] 工作树有未提交改动：本次结果只代表这棵树，不代表任何已提交状态")
