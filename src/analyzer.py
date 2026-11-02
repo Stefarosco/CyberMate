@@ -1364,7 +1364,8 @@ def _rule_permissions_policy(ctx):
 
 _CROSS_ORIGIN_HEADERS = (
     ("Cross-Origin-Opener-Policy", "header.missing-coop",
-     "COOP 缺失：同源打开的窗口之间仍共享浏览上下文，攻击者可用窗口引用（window.opener）做跨站脚本注入面。"),
+     "COOP 缺失：同源打开的窗口之间仍共享浏览上下文；当页面存在可被诱导跳转或 opener 引用时，"
+     "window.opener 会成为跨站脚本注入面。"),
     ("Cross-Origin-Embedder-Policy", "header.missing-coep",
      "COEP 缺失：页面无法声明「只加载明确授权的跨域资源」，因此也用不上依赖隔离的强特性（如 SharedArrayBuffer）。"),
     ("Cross-Origin-Resource-Policy", "header.missing-corp",

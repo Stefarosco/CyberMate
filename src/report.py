@@ -56,10 +56,12 @@ SEVERITY_DISPLAY = ("high", "medium", "low", "info")
 # （四节守恒的断言按小节标题解析，加小节会被算成第五节）。
 SCOPE_LINES = (
     "**检查范围**：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，"
-    f"共 {len(ac.ACTIONS)} 条规则；raw / curl / Burp 的证据是抓包原文（可在文件里逐字搜到），"
-    "HAR 的证据是按 name/value 重建的头行（两个字段都能在文件里逐字搜到，见输入注记）。",
+    f"共 {len(ac.ACTIONS)} 条规则。证据出处按容器不同：raw / curl 是原文（可在文件里逐字搜到）；"
+    "Burp(XML) 是解码后的报文文本（`base64=\"true\"` 的元素在文件里是 base64 串，搜不到明文）；"
+    "HAR 是按 name/value 重建的头行（name 与 value 两个字段都能在文件里逐字搜到）。",
     "**不检查**：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、"
-    "不判断业务逻辑缺陷，也看不到抓包里没出现的响应。",
+    "不判断业务逻辑缺陷，也看不到抓包里没出现的响应。"
+    "HAR 的 `cookies` / `queryString` 数组不参与判定（只看头行与 URL 原文，见输入注记）。",
     "**结论性质**：这是配置层信号 + 整改建议，不是漏洞报告；"
     "severity 的 high 表示「影响大、修复成本低，建议立刻处理」，**不等于本站已经被利用**。",
 )
@@ -547,12 +549,15 @@ def _coverage_stats(results) -> dict:
     return stats
 
 
-def _never_evaluated(results):
-    """「一次都没被评估过」的规则：既没有 hit 也没有 clean。
+def _premise_never_met(results):
+    """「判据前提在这批输入里没出现过」的规则：既没有 hit，也没有 clean。
 
-    0 命中在这份报告里有两个来源，混在一起读就会把「没测」当成「没问题」：
-    - clean：判据前提成立、检查后未命中 → 确实看过
-    - not-applicable / skipped：前提不成立或证据不足 → 根本没看
+    三种状态不能混读，混了就会把「没测」和「不适用」都说成「没问题」：
+    - clean：判据前提成立、检查后未命中 → 确实看过，确实没中
+    - not-applicable：看过前提，判定这条规则对这份输入没有意义 → 不是「没看」
+    - skipped：证据不足（通道未知、正文不完整），想看看不了
+
+    这里只收 hit=0 且 clean=0 的规则：它们的「0 命中」不能当作「没风险」的证据。
     """
     seen = {}
     for item in results:
@@ -563,10 +568,7 @@ def _never_evaluated(results):
             seen[rule_id][state] = seen[rule_id].get(state, 0) + 1
     rows = []
     for rule_id in az.RULE_IDS:
-        counter = seen.get(rule_id)
-        if counter is None:
-            rows.append((rule_id, {name: 0 for name in COVERAGE_STATES}))
-            continue
+        counter = seen.get(rule_id) or {name: 0 for name in COVERAGE_STATES}
         if counter.get("hit", 0) == 0 and counter.get("clean", 0) == 0:
             rows.append((rule_id, counter))
     return rows
@@ -1222,27 +1224,29 @@ def render_markdown(results, *, meta) -> str:
         for state in COVERAGE_STATES:
             lines.append(f"| {state} | {stats.get(state, 0)} |")
         lines.append("")
-        never = _never_evaluated(results)
+        never = _premise_never_met(results)
         lines.append(
-            "> **0 命中要分两种读法**：`clean` 是「判据前提成立、检查后未命中」（确实看过）；"
-            "`not-applicable` / `skipped` 是「前提不成立或证据不足」（根本没看）。"
-            "混着读会把「没测」当成「没问题」。"
+            "> **0 命中要分三种读法**：`clean` 是「判据前提成立、检查后未命中」（确实看过、确实没中）；"
+            "`not-applicable` 是「看过前提，判定这条规则对这份输入没意义」（不是没看）；"
+            "`skipped` 是「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。"
         )
         lines.append("")
         if never:
-            lines.append(f"#### 从未被评估过的规则（{len(never)} 条）")
+            lines.append(f"#### 判据前提在本批输入里未出现的规则（{len(never)} 条）")
             lines.append("")
-            lines.append("这批输入里这些规则**一次都没有真正下过判断**；"
-                         "它们的 0 命中不构成「该风险不存在」的证据，需要另补样本。")
+            lines.append("这些规则既没有命中、也没有「看过但没中」；说明它们的判据前提在这批抓包里没成立。"
+                         "**这不等于「没有问题」，也不等于「工具没看」**——"
+                         "原因要么是不适用（例如没有明文 HTTP 响应、没有 CORS 相关头），"
+                         "要么是证据不足（例如通道未知）。要确认风险状态，得补上能让前提成立的样本。")
             lines.append("")
-            lines.append("| 规则 | not-applicable | skipped |")
+            lines.append("| 规则 | 不适用 | 证据不足 |")
             lines.append("| --- | --- | --- |")
             for rule_id, counter in never:
                 lines.append(f"| {markdown_code(rule_id)} | {counter.get('not-applicable', 0)} "
                              f"| {counter.get('skipped', 0)} |")
             lines.append("")
         else:
-            lines.append(f"（{len(az.RULE_IDS)} 条规则在这批输入里都至少被评估过一次）")
+            lines.append(f"（{len(az.RULE_IDS)} 条规则在这批输入里都至少给出过一次判断）")
             lines.append("")
         skipped = _skipped_rows(results)
         if skipped:
@@ -1580,25 +1584,27 @@ def render_html(results, *, meta) -> str:
             ("状态", "条数"),
             [(escape_html(state), str(stats.get(state, 0))) for state in COVERAGE_STATES],
         ))
-        never = _never_evaluated(results)
+        never = _premise_never_met(results)
         body.append(
-            "<blockquote><p><strong>0 命中要分两种读法</strong>：<code>clean</code> 是"
-            "「判据前提成立、检查后未命中」（确实看过）；<code>not-applicable</code> / "
-            "<code>skipped</code> 是「前提不成立或证据不足」（根本没看）。"
-            "混着读会把「没测」当成「没问题」。</p></blockquote>"
+            "<blockquote><p><strong>0 命中要分三种读法</strong>：<code>clean</code> 是"
+            "「判据前提成立、检查后未命中」（确实看过、确实没中）；<code>not-applicable</code> 是"
+            "「看过前提，判定这条规则对这份输入没意义」（不是没看）；<code>skipped</code> 是"
+            "「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。</p></blockquote>"
         )
         if never:
-            body.append(f"<h3>从未被评估过的规则（{len(never)} 条）</h3>")
-            body.append("<p>这批输入里这些规则<b>一次都没有真正下过判断</b>；"
-                        "它们的 0 命中不构成「该风险不存在」的证据，需要另补样本。</p>")
+            body.append(f"<h3>判据前提在本批输入里未出现的规则（{len(never)} 条）</h3>")
+            body.append("<p>这些规则既没有命中、也没有「看过但没中」；说明它们的判据前提在这批抓包里没成立。"
+                        "<b>这不等于「没有问题」，也不等于「工具没看」</b>——原因要么是不适用"
+                        "（例如没有明文 HTTP 响应、没有 CORS 相关头），要么是证据不足（例如通道未知）。"
+                        "要确认风险状态，得补上能让前提成立的样本。</p>")
             body.append(_html_table(
-                ("规则", "not-applicable", "skipped"),
+                ("规则", "不适用", "证据不足"),
                 [(f"<code>{escape_html(rule_id)}</code>",
                   str(counter.get("not-applicable", 0)), str(counter.get("skipped", 0)))
                  for rule_id, counter in never],
             ))
         else:
-            body.append(f"<p>（{len(az.RULE_IDS)} 条规则在这批输入里都至少被评估过一次）</p>")
+            body.append(f"<p>（{len(az.RULE_IDS)} 条规则在这批输入里都至少给出过一次判断）</p>")
         skipped = _skipped_rows(results)
         if skipped:
             body.append("<h3>skipped 原因（逐条）</h3>")
@@ -1862,6 +1868,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         return redact_text(value) if (redact and isinstance(value, str)) else value
     # 3BOT：`notes` 曾经是"只写字段"——loader 写了、report 复制了、**没有任何地方读它**，
     # 而附录还写着"记进 notes"。处理过程不显示，等于只回溯了一半。
+    include_cov = bool(meta.get("include_coverage", True))
     inputs = [{
         "label": item.label,
         "format": item.source_format,
@@ -1870,10 +1877,13 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "notes": list(item.notes or []),
         "sha256": input_digest(item.path),
         "scheme": getattr(item, "scheme", None) or "unknown",
-        # v1.5：把逐规则覆盖状态放进 JSON，客户/下游脚本才能自己判断
-        # 「这条规则的 0 命中是看过没中，还是根本没看」。
-        "coverage": dict(item.coverage) if item.ok else {},
     } for item in results]
+    if include_cov:
+        # v1.5：逐规则覆盖状态。字段放在这里、**受 --no-coverage 控制**——
+        # 否则开关只对 MD/HTML 生效，JSON 消费者拿不到同一个承诺（4 BOT 实测两次输出字节数相同）。
+        for entry, item in zip(inputs, results):
+            if item.ok:
+                entry["coverage"] = dict(item.coverage)
     findings = []
     for item in results:
         if not item.ok:
@@ -1925,6 +1935,14 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
                   "confirm", "https_hint", "min_severity")
                  if key in meta},
         "summary": meta["summary"],
+        # 4 BOT：`coverage` 里的裸字符串 clean 会被下游读成「已确认无风险」。
+        # 语义必须机器可读地跟数据一起走，不能指望客户去翻文档。
+        **({"coverage_legend": {
+            "hit": "判据成立且命中，见 findings[]",
+            "clean": "判据前提成立、检查后未命中（确实看过、确实没中）",
+            "not-applicable": "看过前提，判定该规则对本输入没意义（不是没看，也不是没问题）",
+            "skipped": "证据不足，想看看不了（原因见 inputs[].notes 与报告 skipped 节）",
+        }} if include_cov else {}),
         "decision": _redact_deep(decision_payload),
         "top_actions": _redact_deep(decision_payload["top_actions"]),
         # 4 BOT：`verdict_default` 与 `findings[].verdict` 平级躺着，任何 `grep verdict`

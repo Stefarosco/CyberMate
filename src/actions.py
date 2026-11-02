@@ -201,20 +201,23 @@ ACTIONS = {
         how="不要原样回显 `Origin`：改成固定白名单比对，命中才回写具体来源，"
             "并去掉无关来源的 `Access-Control-Allow-Credentials: true`",
         verify="curl -sI -H 'Origin: https://evil.example' https://<域名>/ | grep -i access-control-allow-origin",
-        impact="任意站点都能带着用户的 Cookie 读走接口数据，等于把登录态借给别人。",
+        impact="任意网站都能借用户浏览器读取本接口的响应；是否真能读走登录态数据，"
+               "取决于该接口是否同时允许凭据、返回什么——本工具只报配置信号，不验证利用。",
     ),
     "header.cors-null-origin": Action(
         verdict="should-fix", who="后端",
         how="在 CORS 白名单里删掉 `null`（`Access-Control-Allow-Origin: null` 一律不放行）",
         verify="curl -sI -H 'Origin: null' https://<域名>/ | grep -i access-control-allow-origin",
-        impact="沙箱 iframe 与本地文件页都能借 `null` 来源取得跨域读取权限。",
+        impact="以 `null` 来源发出的请求也会被放行；沙箱 iframe 与本地文件页正是这种来源。"
+               "能否读到数据取决于接口返回内容。",
     ),
     "header.server-version-leak": Action(
         verdict="optional", who="运维",
         how="把 `Server` / `X-Powered-By` 换成不带版本的字符串（如 `Server: web`），"
             "或在反向代理里 `server_tokens off`",
         verify="curl -sI https://<域名>/ | grep -iE '^(server|x-powered-by)'",
-        impact="攻击者能直接对号入座已知版本漏洞，省掉一轮探测。",
+        impact="公开的版本号可被拿去对号公开漏洞列表，省掉一轮探测；"
+               "能不能真被利用取决于该版本是否存在可用漏洞。",
     ),
     "header.missing-referrer-policy": Action(
         verdict="optional", who="后端",

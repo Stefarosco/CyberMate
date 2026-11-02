@@ -63,14 +63,14 @@ class TestNeverEvaluated(unittest.TestCase):
         return int(match.group(1)) if match else None
 
     def _md_rule_ids(self):
-        block = self.markdown.split("从未被评估过的规则", 1)
+        block = self.markdown.split("判据前提在本批输入里未出现的规则", 1)
         if len(block) < 2:
             return set()
         tail = block[1].split("#### skipped 原因", 1)[0]
         return set(re.findall(r"\| `([a-z][a-z0-9.\-]+)` \|", tail))
 
     def _html_rule_ids(self):
-        block = self.html.split("从未被评估过的规则", 1)
+        block = self.html.split("判据前提在本批输入里未出现的规则", 1)
         if len(block) < 2:
             return set()
         tail = block[1].split("<h3>skipped 原因", 1)[0]
@@ -78,17 +78,17 @@ class TestNeverEvaluated(unittest.TestCase):
 
     def test_markdown_lists_exactly_the_independent_set(self):
         self.assertEqual(self._md_rule_ids(), self.expected,
-                         "MD 里「从未被评估过」的规则名单与独立复算不一致")
+                         "MD 里「判据前提未出现」的规则名单与 JSON 独立复算不一致")
 
     def test_html_matches_markdown(self):
         self.assertEqual(self._html_rule_ids(), self._md_rule_ids(),
                          "HTML 与 Markdown 给出的名单必须一致")
 
     def test_heading_count_matches_rows(self):
-        count = self._md_heading_count()
-        self.assertIsNotNone(count, f"报告里没有「从未被评估过的规则」这一节（期望 {len(self.expected)} 条）")
-        self.assertEqual(count, len(self._md_rule_ids()),
-                         f"标题写 {count} 条，实际列出 {len(self._md_rule_ids())} 条")
+        match = re.search(r"判据前提在本批输入里未出现的规则（(\d+) 条）", self.markdown)
+        self.assertIsNotNone(match, f"报告里没有这一节（期望 {len(self.expected)} 条：{sorted(self.expected)}）")
+        self.assertEqual(int(match.group(1)), len(self._md_rule_ids()),
+                         "标题写的条数与实际列出的行数不一致")
 
     def test_json_exposes_per_input_coverage(self):
         """JSON 必须逐输入给出 coverage，客户才能自己判断 0 命中属于哪一种。"""
@@ -96,12 +96,27 @@ class TestNeverEvaluated(unittest.TestCase):
             if item.get("ok"):
                 self.assertIn("coverage", item, f"{item['label']} 缺 coverage")
                 self.assertTrue(item["coverage"], f"{item['label']} 的 coverage 为空")
+        self.assertIn("coverage_legend", self.payload, "JSON 必须自带状态语义，否则裸字符串会被读成'已确认无风险'")
+        for state in ("clean", "not-applicable", "skipped", "hit"):
+            self.assertIn(state, self.payload["coverage_legend"])
+
+    def test_no_coverage_also_applies_to_json(self):
+        """`--no-coverage` 必须对 JSON 生效——开关只对 MD/HTML 生效等于许了假诺。"""
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", str(REAL), "--format", "json",
+             "--no-timestamp", "--no-coverage"],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-400:])
+        off = json.JSONDecoder().raw_decode(proc.stdout[proc.stdout.find("{"):])[0]
+        self.assertNotIn("coverage_legend", off)
+        for item in off["inputs"]:
+            self.assertNotIn("coverage", item, f"{item['label']} 在 --no-coverage 下仍带 coverage")
 
     def test_zero_hit_is_explained(self):
-        """必须有一句把 clean / not-applicable 的区别说出来，否则读者只能猜。"""
         for text, name in ((self.markdown, "Markdown"), (self.html, "HTML")):
-            self.assertIn("0 命中要分两种读法", text, f"{name} 里缺 0 命中的口径说明")
-            self.assertIn("clean", text)
+            self.assertIn("0 命中要分三种读法", text, f"{name} 里缺 0 命中的口径说明")
+            for state in ("clean", "not-applicable", "skipped"):
+                self.assertIn(state, text, f"{name} 的口径没有说到 {state}")
 
 
 if __name__ == "__main__":
