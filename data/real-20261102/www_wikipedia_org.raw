@@ -1,0 +1,26 @@
+HTTP/1.1 200 OK
+date: Mon, 02 Nov 2026 05:51:36 GMT
+cache-control: s-maxage=86400, must-revalidate, max-age=3600
+server: ATS/9.2.16
+etag: W/"1de35-65f0f30bb66c0"
+last-modified: Fri, 30 Oct 2026 13:58:27 GMT
+content-type: text/html
+age: 33349
+accept-ranges: bytes
+x-cache: cp5020 miss, cp5020 hit/491290
+x-cache-status: hit-front
+strict-transport-security: max-age=106384710; includeSubDomains; preload
+report-to: { "group": "wm_nel", "max_age": 604800, "endpoints": [{ "url": "https://intake-logging.wikimedia.org/v1/events?stream=w3c.reportingapi.network_error&schema_uri=/w3c/reportingapi/network_error/1.0.0" }] }
+nel: { "report_to": "wm_nel", "max_age": 604800, "failure_fraction": 0.05, "success_fraction": 0.0}
+set-cookie: WMF-Last-Access=02-Nov-2026;Path=/;HttpOnly;secure;Expires=Fri, 04 Dec 2026 12:00:00 GMT
+set-cookie: WMF-Last-Access-Global=02-Nov-2026;Path=/;Domain=.wikipedia.org;HttpOnly;secure;Expires=Fri, 04 Dec 2026 12:00:00 GMT
+x-client-ip: 114.42.206.52
+set-cookie: GeoIP=TW:CHA:Changhua:24.06:120.55:v4; Path=/; secure; Domain=.wikipedia.org
+set-cookie: NetworkProbeLimit=0.001;Path=/;Secure;SameSite=None;Max-Age=3600
+set-cookie: WMF-Uniq=DydUOTJcy9FifOvMc574-QQMAAAAAFvdiNfDSpaCoX2jcveNDCGHopPIPEkVMeKM;Domain=.wikipedia.org;Path=/;HttpOnly;secure;SameSite=None;Expires=Tue, 02 Nov 2027 00:00:00 GMT
+content-length: 122421
+x-request-id: 23365a0d-d446-4936-848b-2d21bf60b9a8
+x-analytics: 
+server-timing: cache;desc="hit-front", host;desc="cp5020",co_id;desc="2156391587"
+
+# curl_url: https://www.wikipedia.org

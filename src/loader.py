@@ -1202,6 +1202,19 @@ def detect_scheme(source_format: str, data: bytes, exchange) -> str | None:
     if source_format == "legacy":
         return None
 
+    # v1.5：`curl -D` 只写响应头，协议前缀不进文件 → 通道判不出来（91 份语料里 78 份如此，
+    # 于是 HSTS 类规则全进 skipped）。若抓包时把 URL 记成一行元数据，就按它判：
+    #   抓完后追加一行：  # curl_url: <完整 URL>
+    # （python/printf 都行，只要是以 # 开头、含 url: 的一行，见下面前缀正则）
+    # 只认这一种显式行，不从文件名/目录名猜。
+    try:
+        text = _decode_source(data, [])
+    except Exception:                                            # noqa: BLE001
+        text = ""
+    meta = re.search(r"(?im)^[ 	]*#[ 	]*(?:curl_)?url[ 	]*:[ 	]*(https?://\S+)", text)
+    if meta:
+        return _scheme_from_url(meta.group(1))
+
     if source_format == "har":
         try:
             payload = json.loads(_decode_source(data, []))

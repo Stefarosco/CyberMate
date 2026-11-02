@@ -1,0 +1,10 @@
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 210
+content-type: application/json
+x-content-type-options: nosniff
+date: Mon, 02 Nov 2026 15:07:29 GMT
+
+# curl_url: https://httpbin.org/get

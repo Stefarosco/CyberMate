@@ -144,6 +144,8 @@ class InputResult:
     # N1：除 message_warnings 之外的证据缺口（invalid_lines / 控制字符 /
     # chunk 扩展 / trailer），逐条记录，报告必须展示
     integrity: list = field(default_factory=list)
+    # A5：通道判不出、但响应头里有线索的输入（只做可见化，不进 JSON 契约）
+    scheme_clues: tuple = ()
 
     @property
     def ok(self) -> bool:
@@ -185,17 +187,73 @@ def _relative_label(path: Path, roots) -> str:
     return path.name
 
 
+_DECLARED_SCHEME = {"yes": "https", "no": "http"}
+
+
 def _hint_for(loaded, https_hint):
-    if https_hint == "yes":
-        return True
-    if https_hint == "no":
-        return False
+    """抓包能判出通道时**以抓包为准**；判不出来才退到用户显式声明。
+
+    抓包证据是传输层事实（URL 前缀 / `:443` 端口），用户声明只是意图；
+    两者相反时不许静默采信用户那句——由 _hint_conflict() 出一条 message_warnings。
+    """
     scheme = getattr(loaded, "scheme", None)
     if scheme == "https":
         return True
     if scheme == "http":
         return False
+    if https_hint == "yes":
+        return True
+    if https_hint == "no":
+        return False
     return None
+
+
+def _hint_conflict(loaded, https_hint) -> str | None:
+    """用户显式声明的通道与抓包判出的通道相反时，返回要写进报告的那句话。"""
+    scheme = getattr(loaded, "scheme", None)
+    declared = _DECLARED_SCHEME.get(str(https_hint).lower())
+    if not scheme or not declared or scheme == declared:
+        return None
+    return (f"通道：抓包里的协议是 {scheme}，而 --https-hint {https_hint} 声明的是 {declared}；"
+            f"两者不一致，已按抓包证据计算，HSTS 类规则按 {scheme} 判定")
+
+
+def _clue_headers(exchange) -> tuple:
+    """响应头里"能提示源站部署了 TLS"的头名（可见化用，**不参与判定**）。
+
+    * ``Strict-Transport-Security``：RFC 6797 §7.2 要求 UA 忽略非安全传输上的 STS，
+      所以它只说明源站按 HTTPS 在配置，不证明本次报文走了 TLS；
+    * ``Alt-Svc`` 且值里含 ``:443``：声明的是替代服务地址，同样不是传输层证据。
+
+    放在报告层而不是 loader：LoadedExchange 的字段集合有契约用例钉着（test_loader），
+    为一个纯展示字段去改公共数据结构不划算。
+    """
+    clues = set()
+    for transaction in exchange.transactions:
+        response = transaction.response
+        if response is None:
+            continue
+        if response.headers.get_all("Strict-Transport-Security"):
+            clues.add("Strict-Transport-Security")
+        for name, value in response.headers.pairs:
+            if name.strip().lower() == "alt-svc" and ":443" in value:
+                clues.add("Alt-Svc")
+    return tuple(sorted(clues))
+
+
+def _clueful_unknown(results) -> int:
+    """通道未判定、但响应头里有 STS / Alt-Svc:443 的输入数（只数，不改判定）。"""
+    return sum(1 for item in results
+               if item.ok and not getattr(item, "scheme", None)
+               and getattr(item, "scheme_clues", ()))
+
+
+def _clue_sentence(results) -> str:
+    count = _clueful_unknown(results)
+    if not count:
+        return ""
+    return (f"；其中 {count} 项响应头含 `Strict-Transport-Security` 或 `Alt-Svc`（含 :443），"
+            f"可作为你判断通道的线索，但不是传输层证据")
 
 
 def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
@@ -217,6 +275,11 @@ def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
     result.coverage = dict(report.coverage)
     result.skipped = list(report.skipped)
     result.message_warnings = list(report.message_warnings)
+    conflict = _hint_conflict(loaded, https_hint)
+    if conflict:
+        result.message_warnings.append(
+            {"transaction": 0, "where": "request", "warning": conflict})
+    result.scheme_clues = _clue_headers(loaded.exchange)
     result.notes = list(loaded.notes)
     result.canonical_text = loaded.canonical_text
     result.counters = {
@@ -859,7 +922,8 @@ def render_markdown(results, *, meta) -> str:
     unknown_scheme = meta["summary"].get("scheme_unknown", 0)
     if unknown_scheme:
         lines.append(f"- 通道未判定：{unknown_scheme} 项（HSTS 类规则对这些输入**未检查**——"
-                     f"没报不代表没问题；用 `--https-hint yes/no` 可指定）")
+                     f"没报不代表没问题；用 `--https-hint yes/no` 可指定）"
+                     + _clue_sentence(results))
     lines.append(f"- https_hint：{meta['https_hint']}")
     lines.append(f"- 输入：{meta['summary']['inputs']} 项"
                  f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
@@ -1439,7 +1503,12 @@ def render_html(results, *, meta) -> str:
         + ("<br>未找到任何可分析文件（检查路径与后缀）" if summary["inputs"] == 0 else "")
         + (f"<br><strong>通道未判定：{summary.get('scheme_unknown', 0)} 项</strong>"
            f"（HSTS 类规则对这些输入未检查——没报不代表没问题；"
-           f"用 <code>--https-hint yes/no</code> 可指定）"
+           f"用 <code>--https-hint yes/no</code> 可指定"
+           + (f"；其中 {_clueful_unknown(results)} 项响应头含 "
+              f"<code>Strict-Transport-Security</code> 或 <code>Alt-Svc</code>（含 :443），"
+              f"可作为你判断通道的线索，但不是传输层证据"
+              if _clueful_unknown(results) else "")
+           + "）"
            if summary.get("scheme_unknown") else "")
         + "</p>",
     ]
