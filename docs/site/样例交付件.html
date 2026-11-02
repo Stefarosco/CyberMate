@@ -32,7 +32,7 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 </head>
 <body>
 <h1>CyberMate 分析报告</h1>
-<p class="meta">生成时间：未记录 ｜ 工具版本：1.5.0（规则集 2026.11，提交 dbe8a0a+dirty） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）</p>
+<p class="meta">生成时间：未记录 ｜ 工具版本：1.5.0（规则集 2026.11，提交 85d8c22+dirty） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）<br><strong>通道未判定：2 项</strong>（HSTS 类规则对这些输入未检查——没报不代表没问题；用 <code>--https-hint yes/no</code> 可指定）</p>
 <h2>结论</h2>
 <p>2 份报文共 22 条信号：1 条要立刻处理、7 条尽快修、5 条可选加固、7 条加固建议（有空再修）、2 条可忽略。五项相加等于总数（5 + 7 = 12 条 optional）；下面按影响排序列出该动手的部分。</p>
 <blockquote><p><strong>检查范围</strong>：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，共 33 条规则；证据一律来自该抓包原文（每条都可回到文件里定位）。</p><p><strong>不检查</strong>：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、不判断业务逻辑缺陷，也看不到抓包里没出现的响应。</p><p><strong>结论性质</strong>：这是配置层信号 + 整改建议，不是漏洞报告；severity 的 high 表示「影响大、修复成本低，建议立刻处理」，<strong>不等于本站已经被利用</strong>。</p></blockquote>
@@ -57,7 +57,7 @@ e 类隔离的应用（视频编辑、Web 游戏、WASM 高性能计算）才需
 <h2>输入明细</h2>
 <h3>1. <code>py_github_head.raw</code></h3>
 <p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
-<p class="meta">格式：raw ｜ 事务数：1 ｜ 本文件全部信号 8 条（high 0 / medium 0 / low 4 / info 4）</p>
+<p class="meta">格式：raw ｜ 通道：未判定——HSTS 类规则对本输入未检查 ｜ 事务数：1 ｜ 本文件全部信号 8 条（high 0 / medium 0 / low 4 / info 4）</p>
 <h4><code>cookie.expires-too-long</code> <span class="sev-low">low</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>Set-Cookie</code></td></tr><tr><td>证据</td><td><mark>Set-Cookie: _octo=REDACTED; expires=Sun, 31 Oct 2027 13:58:42 GMT; domain=.github.com; path=/; secure; SameSite=Lax</mark></td></tr><tr><td>处置</td><td>optional（有空再修）</td></tr><tr><td>谁改</td><td>后端</td></tr><tr><td>改什么</td><td>把 Max-Age 收到 30 天以内，或改为会话 Cookie（不写 Max-Age/Expires）</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^set-cookie&#x27; | grep -iE &#x27;max-age|expires&#x27;</code></td></tr><tr><td>不改会怎样</td><td>长期有效会放大被窃取后的窗口，但不属必须动。</td></tr><tr><td>依据</td><td>「_octo」的 Expires=Sun, 31 Oct 2027 13:58:42 GMT 距固定基准 2026-01-01 超过 400 天（基准固定，保证隔天重跑结论一致）。</td></tr><tr><td>参考</td><td>RFC 6265bis §4.1.2.2, OWASP WSTG-SESS-02</td></tr></tbody></table>
 <h4><code>cookie.expires-too-long</code> <span class="sev-low">low</span></h4>
@@ -81,7 +81,7 @@ content.com www.youtube-nocookie.com; img-src &#x27;self&#x27; data: blob: githu
 <h3>2. <code>py_dropbox_home.raw</code></h3>
 <p class="meta">输入注记：规范化文本含 latin-1 之外的字符，改用 utf-8 编码</p>
 <p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
-<p class="meta">格式：raw ｜ 事务数：1 ｜ 本文件全部信号 14 条（high 0 / medium 1 / low 9 / info 4）</p>
+<p class="meta">格式：raw ｜ 通道：未判定——HSTS 类规则对本输入未检查 ｜ 事务数：1 ｜ 本文件全部信号 14 条（high 0 / medium 1 / low 9 / info 4）</p>
 <h4><code>header.weak-csp</code> <span class="sev-medium">medium</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>Content-Security-Policy</code></td></tr><tr><td>证据</td><td><details><summary>证据（2272 字符，点击展开）</summary><pre>Content-Security-Policy: base-uri &#x27;self&#x27;; child-src https://www.dropbox.com/static/serviceworker/ blob:; connect-src https://* ws://127.0.0.1:*/ws blob: wss://dsimports.dropbox.com/; default-src &#x27;none&#x27;; font-src &#x27;self&#x27; data: https://*; form-action &#x27;self&#x27; https://www.dropbox.com/ https://dl-web.dropbox.com/ https://photos.dropbox.com/ https://paper.dropbox.com/ https://showcase.dropbox.com/ https://www.hellofax.com/ https://app.hellofax.com/ https://www.hellosign.com/ https://app.hellosign.com/ https://docsend.com/ https://www.docsend.com/ https://help.dropbox.com/ https://navi.dropbox.jp/ https://a.sprig.com/ https://selfguidedlearning.dropboxbusiness.com/ https://instructorledlearning.dropboxbusiness.com/ https://sales.dropboxbusiness.com/ https://accounts.google.com/ https://api.login.yahoo.com/ https://login.yahoo.com/ https://experience.dropbox.com/ https://pal-test.adyen.com https:/
 /2e83413d8036243b-Dropbox-pal-live.adyenpayments.com/ https://onedrive.live.com/picker https://*.sharepoint.com/; frame-ancestors &#x27;self&#x27;; frame-src https://* dbapi-6: dbapi-7: dbapi-8: dropbox-client: itms-apps: itms-appss: blob:; img-src https://* data: blob:; media-src https://* blob:; object-src &#x27;self&#x27; https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/; report-to csp-metaserver-whitelist; report-uri https://www.dropbox.com/csp_log?policy_name=metaserver-whitelist; script-src &#x27;unsafe-eval&#x27; &#x27;inline-speculation-rules&#x27; https://www.dropbox.com/static/api/ https://www.dropbox.com/pithos/ https://cfl.dropboxstatic.com/static/ https://www.dropboxstatic.com/static/ https://edge-live.dropboxstatic.com/static/ https://accounts.google.com/gsi/client https://reveal.clearbit.com/v1/companies/reveal https://www.paypal.com/sdk/js ht

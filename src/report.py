@@ -123,6 +123,9 @@ class InputResult:
     message_warnings: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     error: str | None = None
+    # v1.5（候选 5）：这份输入的通道是 http / https / 未知。
+    # 未知时 HSTS 类规则整条不报——**必须让读者看见"这条没检查"**，不能静默跳过。
+    scheme: str | None = None
     canonical_text: str = ""
     # N1：除 message_warnings 之外的证据缺口（invalid_lines / 控制字符 /
     # chunk 扩展 / trailer），逐条记录，报告必须展示
@@ -193,6 +196,9 @@ def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
         return result
 
     result.source_format = loaded.source_format
+    # 通道：抓包自己判得出来就用它；判不出来但用户**显式**指定了 https_hint，
+    # 就按指定的写（那种情况下 HSTS 确实判过）。两者都没有 → 未知，报告里要写明后果。
+    result.scheme = loaded.scheme or {"yes": "https", "no": "http"}.get(str(https_hint).lower())
     result.transactions = len(loaded.exchange.transactions)
     result.coverage = dict(report.coverage)
     result.skipped = list(report.skipped)
@@ -401,6 +407,8 @@ def summarize(results, results_all=None) -> dict:
     results_all = list(results if results_all is None else results_all)
     ok = [item for item in results_all if item.ok]
     failed = [item for item in results_all if not item.ok]
+    # v1.5（候选 5）：通道判不出来的输入数——HSTS 类规则对这些输入是"没检查"，不是"没问题"
+    scheme_unknown = sum(1 for item in ok if not getattr(item, "scheme", None))
     severity = {name: 0 for name in SEVERITY_DISPLAY}
     category = {name: 0 for name in CATEGORY_DISPLAY}
     formats = {name: 0 for name in FORMATS}
@@ -418,6 +426,7 @@ def summarize(results, results_all=None) -> dict:
         "severity": severity,
         "category": category,
         "formats": formats,
+        "scheme_unknown": scheme_unknown,
     }
 
 
@@ -767,6 +776,10 @@ def render_markdown(results, *, meta) -> str:
     if digests:
         lines.append("- 输入指纹（sha256 前 16 位）：" +
                      "；".join(f"{label}={digest}" for label, digest in digests))
+    unknown_scheme = meta["summary"].get("scheme_unknown", 0)
+    if unknown_scheme:
+        lines.append(f"- 通道未判定：{unknown_scheme} 项（HSTS 类规则对这些输入**未检查**——"
+                     f"没报不代表没问题；用 `--https-hint yes/no` 可指定）")
     lines.append(f"- https_hint：{meta['https_hint']}")
     lines.append(f"- 输入：{meta['summary']['inputs']} 项"
                  f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
@@ -1081,6 +1094,7 @@ def render_markdown(results, *, meta) -> str:
             lines.append("")
             continue
         lines.append(f"- 格式：{item.source_format}")
+        lines.append(f"- 通道：{_scheme_text(item.scheme)}")
         lines.append(f"- 事务数：{item.transactions}")
         # 3BOT：适配器**改写过输入**（版本串归一 / 正文不承载 / queryString 忽略）时必须说出来。
         # 证据行保留原文（`h2 200`），但"我们对它做了什么"不能只留在 notes 变量里。
@@ -1252,6 +1266,15 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 """
 
 
+def _scheme_text(scheme) -> str:
+    """通道的人话写法。判不出来时**写出后果**，不只写"未知"。"""
+    if scheme == "https":
+        return "https"
+    if scheme == "http":
+        return "http（明文）"
+    return "未判定——HSTS 类规则对本输入未检查"
+
+
 def _inline_markdown(text: str) -> str:
     """把 `**粗体**` 转成 `<strong>`，其余一律转义。
 
@@ -1294,6 +1317,10 @@ def render_html(results, *, meta) -> str:
         f"https_hint：{escape_html(meta['https_hint'])} ｜ "
         f"输入：{summary['inputs']} 项（成功 {summary['ok']} / 失败 {summary['failed']}）"
         + ("<br>未找到任何可分析文件（检查路径与后缀）" if summary["inputs"] == 0 else "")
+        + (f"<br><strong>通道未判定：{summary.get('scheme_unknown', 0)} 项</strong>"
+           f"（HSTS 类规则对这些输入未检查——没报不代表没问题；"
+           f"用 <code>--https-hint yes/no</code> 可指定）"
+           if summary.get("scheme_unknown") else "")
         + "</p>",
     ]
 
@@ -1412,6 +1439,7 @@ def render_html(results, *, meta) -> str:
         body.append(
             "<p class=\"meta\">"
             f"格式：{escape_html(item.source_format)} ｜ "
+            f"通道：{escape_html(_scheme_text(item.scheme))} ｜ "
             f"事务数：{item.transactions} ｜ "
             f"本文件全部信号 {len(item.findings)} 条"
             "（high {h} / medium {m} / low {l} / info {i}）</p>".format(
@@ -1760,6 +1788,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "transactions": item.transactions,
         "notes": list(item.notes or []),
         "sha256": input_digest(item.path),
+        "scheme": getattr(item, "scheme", None) or "unknown",
     } for item in results]
     findings = []
     for item in results:
