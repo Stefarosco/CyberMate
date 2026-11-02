@@ -212,8 +212,13 @@ class TestGateSelfRegistration(unittest.TestCase):
                              "git 不可用时不许声称工作树干净")
             self.skipTest("本机 git 不可用：已确认门禁诚实降级为「未知」")
         # 只验形状不够：写死一个 sha 也会绿。必须等于真实的 HEAD。
-        real = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT),
-                              capture_output=True, text=True).stdout.strip()
+        # 取 HEAD 也走 tools/git_bin.py：PATH 上的 git 可能正好是坏的那个，
+        # 那会让"真实 HEAD"取空、断言变成拿空串比空串。
+        from tools.git_bin import git as _git
+        head_run = _git(["rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT))
+        self.assertIsNotNone(head_run, "本机没有任何能跑的 git：这条用例已在上面的降级分支处理，不该走到这里")
+        real = head_run.stdout.strip()
+        self.assertTrue(real, "取到的真实 HEAD 为空，比较无意义")
         self.assertEqual(match.group(1), real, "指纹里的 HEAD 与真实 HEAD 不一致（写死或没取到）")
         self.assertIn("门禁目录", match.group(0), "指纹必须带本次扫描的门禁目录")
         self.assertIn("默认", match.group(3), "正常运行时门禁目录应为默认的 tools/")

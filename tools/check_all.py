@@ -201,15 +201,22 @@ def main():
     print(f"=== CyberMate 结项自检（{ROOT}）===")
     # 状态指纹：每个读输出的人（和每个评审 Agent）第一眼就能确认"这是哪棵树"。
     # 反复被拿旧锚报同一个已修问题，根因就是输出里没有"我验的是哪棵树"。
+    # v1.5：PATH 上的 /mingw64/bin/git 在本机会间歇 Permission denied（权限位看着正常），
+    # 那次让门禁写出「HEAD unknown」并让一条用例 skip —— "OK(skipped=1)" 与 "OK" 变成两个锚。
+    # 这里改成先找一个真正能跑的 git（tools/git_bin.py），找不到才算"判不出"。
     try:
-        head_run = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
-                                  capture_output=True, text=True)
-        dirty_run = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
-                                   capture_output=True, text=True)
+        try:
+            from tools.git_bin import git as _git          # 被当成包导入时
+        except ImportError:
+            from git_bin import git as _git                # 直接 `python tools/check_all.py` 时 sys.path[0] 是 tools/
+        head_run = _git(["rev-parse", "--short", "HEAD"], cwd=str(ROOT))
+        dirty_run = _git(["status", "--porcelain"], cwd=str(ROOT))
+        if head_run is None or dirty_run is None:
+            raise OSError("no working git")
         head = head_run.stdout.strip() or "unknown"
         git_ok = head_run.returncode == 0 and dirty_run.returncode == 0
         dirty = dirty_run.stdout.strip()
-    except OSError:
+    except (OSError, ImportError):
         head, dirty, git_ok = "unknown", "", False
     default_dir = (ROOT / "tools").resolve()
     try:

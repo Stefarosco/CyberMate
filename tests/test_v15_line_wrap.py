@@ -64,6 +64,9 @@ class TestGateStateIsHonest(unittest.TestCase):
         """用一个不含 git 的 PATH 跑门禁，验证它**不会**把未知写成干净。"""
         env = dict(os.environ)
         env["PATH"] = str(PROJECT_ROOT / "tools")  # 只有项目目录：找不到 git
+        # v1.5：git_bin 的候选里有绝对路径，清 PATH 不再等于"没有 git"，
+        # 所以再显式关掉探测——否则这条用例会因为本机装了 git 而假红。
+        env["CYBERMATE_NO_GIT"] = "1"
         proc = subprocess.run(
             [sys.executable, "tools/check_all.py", "--skip-tests", "--skip-slow"],
             cwd=str(PROJECT_ROOT), capture_output=True, text=True, env=env)
