@@ -59,7 +59,9 @@ SCOPE_LINES = (
     f"共 {len(ac.ACTIONS)} 条规则。证据出处按容器不同：raw / curl / legacy（本工具的标记文本）是原文"
     "（可在文件里逐字搜到）；"
     "Burp(XML) 是解码后的报文文本（`base64=\"true\"` 的元素在文件里是 base64 串，搜不到明文）；"
-    "HAR 是按 name/value 重建的头行（name 与 value 两个字段都能在文件里逐字搜到）。",
+    "HAR 是按 name/value 重建的头行（name 与 value 两个字段都能在文件里逐字搜到）；"
+    "HAR 的**状态行**（如 `HTTP/1.1 200 OK`）由 `httpVersion` + `status` + `statusText` "
+    "三个字段重建，文件里搜不到这行原文。",
     "**不检查**：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、"
     "不判断业务逻辑缺陷，也看不到抓包里没出现的响应。"
     "HAR 的 `cookies` / `queryString` 数组不参与判定（只看头行与 URL 原文，见输入注记）。",
