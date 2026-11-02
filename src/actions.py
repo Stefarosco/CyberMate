@@ -511,7 +511,20 @@ def top_actions(findings, *, limit: int = 10):
             }
         else:
             entry["count"] += 1
-    items = sorted(grouped.values(), key=lambda item: sort_key(item["rule_id"]))
+            # 同一规则的多条命中可能档位不同（例：会话 cookie 的 missing-secure 是
+            # must-fix，分析类 cookie 的是 should-fix）。分组时取**最高档**，
+            # 否则"这条规则急不急"取决于先扫到哪一条。
+            better = effective_action(finding) or ACTIONS[finding.rule_id]
+            if VERDICT_WEIGHT[better.verdict] > VERDICT_WEIGHT[entry["verdict"]]:
+                entry.update({"verdict": better.verdict, "who": better.who,
+                              "how": better.how, "verify": better.verify,
+                              "impact": better.impact})
+    # 排序读**这一行自己的**档位，不回头读静态表：静态表说 must-fix 而逐条已降
+    # should-fix 时，会出现"列表先排 should-fix、后排 must-fix"的倒挂（本次实测）。
+    items = sorted(grouped.values(), key=lambda item: (
+        -VERDICT_WEIGHT[item["verdict"]],
+        WHO_ORDER.index(item["who"]) if item["who"] in WHO_ORDER else 9,
+        item["rule_id"]))
     return items[:limit]
 
 
@@ -730,6 +743,17 @@ def effective_action(finding) -> Action | None:
         forced = "should-fix"      # C3-a：require-corp 下缺 CORP 是功能故障，不是加固建议
     if forced and forced != action.verdict:
         action = replace(action, verdict=forced)
+    # A1（v1.5）：非 HTML 响应的缺帧保护 = 加固建议，不是"尽快修"。
+    # 与 missing-corp 同场景对齐：analyzer 已把它降成 info，档位却还是 should-fix，
+    # 客户会去给 JSON 接口加 X-Frame-Options——白干一次。
+    if finding.rule_id == "header.missing-frame-options" and finding.severity == "info":
+        return replace(action, verdict="optional")
+    # A2（v1.5）：分析类 cookie 的 Secure 从 must-fix 降 should-fix。
+    # 理由与 X5 一致：它不是会话凭据；同一条 cookie 的 httponly / samesite 本来就是
+    # should-fix，三条属性规则档位差了一档，客户会问"到底急不急"。
+    if finding.rule_id == "cookie.missing-secure" and any(
+            marker in (finding.evidence or "") for marker in ANALYTICS_COOKIE_MARKERS):
+        return replace(action, verdict="should-fix")
     if finding.rule_id == "cookie.expires-too-long":
         return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):

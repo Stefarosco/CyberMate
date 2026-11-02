@@ -1280,6 +1280,13 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         source_format = normalized
         notes.append(f"强制指定格式：{source_format}")
 
+    # v1.5-A3：HAR 里每条头是 JSON 的 name/value 两个字段，报告把它重建成
+    # `头名: 值` 一行。**重建这件事必须写在注记里**——否则读者会以为
+    # 证据是原样子串，拿去 grep 一个都找不到（实测 har_multi_2entries：1/14）。
+    if source_format in ("har", "h2-har"):
+        notes.append("证据为重建：HAR 的头是 JSON 的 name/value 两个字段，"
+                     "报告拼成「头名: 值」一行（字段可在文件里逐字搜到）")
+
     if source_format == "legacy":
         canonical_text, raw_bytes = _ADAPTERS["legacy"](data, file_path, notes)
         encoding = "latin-1"

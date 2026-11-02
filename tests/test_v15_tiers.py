@@ -1,0 +1,133 @@
+"""v1.5 模块 A：档位一致性与证据承诺。
+
+三条来自 3 BOT 阶段一审查（主管已逐条复验）：
+- A1 非 HTML 响应的缺帧保护，档位必须与 missing-corp 同场景一致（optional）
+- A2 分析类 cookie 的 Secure 不得高于同批 httponly / samesite（档位差不超过一档）
+- A3 HAR 的证据是重建的，必须在输入注记里写明；raw 不得出现这条注记
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+import actions          # noqa: E402
+import analyzer as az    # noqa: E402
+import loader as ld     # noqa: E402
+
+REAL = PROJECT_ROOT / "data" / "real"
+
+
+def findings_for(name):
+    loaded = ld.load_exchange(REAL / name)
+    report = az.analyze(loaded.exchange, https_hint=True)
+    return loaded, report.findings
+
+
+class TestA1FrameOptionsTier(unittest.TestCase):
+
+    def test_non_html_frame_options_is_optional(self):
+        """JSON 响应缺 X-Frame-Options：info 档 → optional（以前是 should-fix）。"""
+        _, findings = findings_for("py_httpbin_gzip.raw")
+        rows = [f for f in findings if f.rule_id == "header.missing-frame-options"]
+        self.assertTrue(rows, "这份输入应有 missing-frame-options")
+        for finding in rows:
+            action = actions.effective_action(finding)
+            self.assertEqual(finding.severity, "info", "非 HTML 应先被判成 info")
+            self.assertEqual(action.verdict, "optional",
+                             "非 HTML 的帧保护是加固建议，不能进「现在就要动手」")
+
+    def test_same_scenario_two_rules_agree(self):
+        """同一条非 HTML 响应上，XFO 与 CORP 必须同档——客户会问'为什么一个急一个不急'。"""
+        _, findings = findings_for("py_httpbin_gzip.raw")
+        pair = {f.rule_id: actions.effective_action(f).verdict
+                for f in findings
+                if f.rule_id in ("header.missing-frame-options", "header.missing-corp")
+                and f.severity == "info"}
+        if len(pair) == 2:
+            self.assertEqual(pair["header.missing-frame-options"],
+                             pair["header.missing-corp"],
+                             "同场景两条规则档位必须一致")
+
+    def test_html_still_should_fix(self):
+        """HTML 页面缺 XFO 仍然要尽快修——这次改动只针对非 HTML。"""
+        _, findings = findings_for("py_github_head.raw")
+        rows = [f for f in findings if f.rule_id == "header.missing-frame-options"]
+        for finding in rows:
+            if finding.severity in ("medium", "high"):
+                self.assertEqual(actions.effective_action(finding).verdict, "should-fix")
+
+
+class TestA2AnalyticsCookieTier(unittest.TestCase):
+
+    def test_analytics_secure_is_should_fix(self):
+        """`_ga` 的 missing-secure：从 must-fix 降 should-fix（与 httponly/samesite 对齐）。"""
+        _, findings = findings_for("curl_cloudflare.curl")
+        rows = [f for f in findings
+                if f.rule_id == "cookie.missing-secure" and "_ga" in (f.evidence or "")]
+        self.assertTrue(rows, "这份输入应有 _ga 的 missing-secure")
+        for finding in rows:
+            self.assertEqual(actions.effective_action(finding).verdict, "should-fix")
+
+    def test_session_cookie_secure_stays_must_fix(self):
+        """真会话凭据的 Secure 仍是 must-fix——降档不能降过头。"""
+        action = actions.ACTIONS["cookie.missing-secure"]
+        self.assertEqual(action.verdict, "must-fix", "静态默认档不能被改掉")
+
+    def test_tier_gap_within_one_step(self):
+        """同一个 cookie 名的**三条属性规则**，档位差不超过一档。
+
+        不含 `expires-too-long`：它问的是"这枚 cookie 该活多久"，与"属性缺没缺"
+        是两个不同问题——X5 已裁定分析类 cookie 的长有效期是正常配置（ignore），
+        把它和属性规则放在一起比会产生假红（本次实测就是它触发的）。
+        """
+        order = ["ignore", "optional", "should-fix", "must-fix"]
+        _, findings = findings_for("curl_cloudflare.curl")
+        by_name = {}
+        for finding in findings:
+            if finding.rule_id not in ("cookie.missing-secure",
+                                       "cookie.missing-httponly",
+                                       "cookie.missing-samesite"):
+                continue
+            evidence = finding.evidence or ""
+            name = evidence.split(":", 1)[-1].strip().split("=", 1)[0].strip()
+            verdict = actions.effective_action(finding)
+            if verdict is None:
+                continue
+            by_name.setdefault(name, {})[finding.rule_id] = order.index(verdict.verdict)
+        for name, tiers in by_name.items():
+            if len(tiers) >= 2:
+                self.assertLessEqual(max(tiers.values()) - min(tiers.values()), 1,
+                                     f"cookie「{name}」的规则档位差超过一档：{tiers}")
+
+
+class TestA3HarEvidenceNote(unittest.TestCase):
+
+    def test_har_input_carries_rebuild_note(self):
+        loaded, _ = findings_for("har_multi_2entries.har")
+        self.assertEqual(loaded.source_format, "har")
+        self.assertTrue(any("证据为重建" in note for note in loaded.notes),
+                        "HAR 输入必须写明证据是重建的，否则读者会拿原样子串去 grep")
+
+    def test_raw_input_has_no_rebuild_note(self):
+        loaded, _ = findings_for("py_github_head.raw")
+        self.assertFalse(any("证据为重建" in note for note in loaded.notes),
+                         "raw 输入是原样子串，不能带这条注记")
+
+    def test_note_reaches_the_report(self):
+        """注记必须出现在报告正文里，不能只活在 loader 的返回值里。"""
+        import json
+        import tempfile
+        import report as rp
+        out = Path(tempfile.mkdtemp()) / "r.json"
+        self.assertEqual(rp.main([str(REAL / "har_multi_2entries.har"), "--format", "json",
+                                  "--no-timestamp", "-o", str(out)]), 0)
+        payload = json.loads(out.read_text(encoding="utf-8"))
+        notes = " ".join(payload["inputs"][0].get("notes") or [])
+        self.assertIn("证据为重建", notes, "报告里必须能看到这条注记")
+
+
+if __name__ == "__main__":                      # pragma: no cover
+    unittest.main()
