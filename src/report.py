@@ -315,12 +315,65 @@ def _now_text(timestamp) -> str:
     return str(moment)
 
 
+def _version_module():
+    """按路径加载同目录的 `version.py`——不依赖 sys.path（`python -m src.report` 时它不在）。
+
+    读不到就返回 None，调用方写 `unknown`：**宁可显式 unknown，也不猜版本号**。
+    """
+    import importlib.util
+    path = Path(__file__).resolve().parent / "version.py"
+    if not path.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("_cybermate_version", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(module)
+    except Exception:                                  # noqa: BLE001
+        return None
+    return module
+
+
 def tool_version() -> str:
-    for module in (az, ld):
-        version = getattr(module, "__version__", None)
-        if version:
-            return str(version)
+    module = _version_module()
+    if module is not None and getattr(module, "__version__", None):
+        return str(module.__version__)
     return "unknown"
+
+
+def ruleset_version() -> str:
+    module = _version_module()
+    if module is not None and getattr(module, "RULESET_VERSION", None):
+        return str(module.RULESET_VERSION)
+    return "unknown"
+
+
+def git_commit(root=None) -> str:
+    """出报告时代码处于哪个提交。不在 git 工作树里就明说，不猜。"""
+    import subprocess
+    here = Path(root or Path(__file__).resolve().parent.parent)
+    try:
+        proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(here),
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return "not-a-git-worktree"
+    commit = (proc.stdout or "").strip()
+    if proc.returncode != 0 or not commit:
+        return "not-a-git-worktree"
+    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(here),
+                           capture_output=True, text=True, timeout=5).stdout.strip()
+    return commit + ("+dirty" if dirty else "")
+
+
+def input_digest(path) -> str:
+    """输入文件指纹：客户可据此核对"报告对应哪份抓包"。"""
+    import hashlib
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return "unreadable"
+    return hashlib.sha256(data).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------------------
@@ -679,7 +732,12 @@ def section_split(results) -> dict:
 def render_markdown(results, *, meta) -> str:
     lines = [f"# {meta['title']}", ""]
     lines.append(f"- 生成时间：{meta['time']}")
-    lines.append(f"- 工具版本：{meta['version']}")
+    lines.append(f"- 工具版本：{meta['version']}（规则集 {meta.get('ruleset_version', 'unknown')}，"
+                 f"提交 {meta.get('commit', 'unknown')}）")
+    digests = [(item.label, input_digest(item.path)) for item in results if item.ok]
+    if digests:
+        lines.append("- 输入指纹（sha256 前 16 位）：" +
+                     "；".join(f"{label}={digest}" for label, digest in digests))
     lines.append(f"- https_hint：{meta['https_hint']}")
     lines.append(f"- 输入：{meta['summary']['inputs']} 项"
                  f"（成功 {meta['summary']['ok']} / 失败 {meta['summary']['failed']}）")
@@ -1190,7 +1248,7 @@ def render_html(results, *, meta) -> str:
         f"<h1>{escape_html(meta['title'])}</h1>",
         "<p class=\"meta\">"
         f"生成时间：{escape_html(meta['time'])} ｜ "
-        f"工具版本：{escape_html(meta['version'])} ｜ "
+        f"工具版本：{escape_html(meta['version'])}（规则集 {escape_html(meta.get('ruleset_version', 'unknown'))}，提交 {escape_html(meta.get('commit', 'unknown'))}） ｜ "
         f"https_hint：{escape_html(meta['https_hint'])} ｜ "
         f"输入：{summary['inputs']} 项（成功 {summary['ok']} / 失败 {summary['failed']}）"
         + ("<br>未找到任何可分析文件（检查路径与后缀）" if summary["inputs"] == 0 else "")
@@ -1451,6 +1509,8 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "title": title or "CyberMate 分析报告",
         "time": _now_text(timestamp),
         "version": tool_version(),
+        "ruleset_version": ruleset_version(),
+        "commit": git_commit(),
         "https_hint": https_hint,
         "min_severity": min_severity,
         "include_coverage": include_coverage,
@@ -1587,6 +1647,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "ok": bool(item.ok),
         "transactions": item.transactions,
         "notes": list(item.notes or []),
+        "sha256": input_digest(item.path),
     } for item in results]
     findings = []
     for item in results:
@@ -1631,7 +1692,8 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
     payload = {
         "third_party": _third_party_payload(meta),
         "meta": {key: meta[key] for key in
-                 ("title", "time", "version", "https_hint", "min_severity")
+                 ("title", "time", "version", "ruleset_version", "commit",
+                  "https_hint", "min_severity")
                  if key in meta},
         "summary": meta["summary"],
         "decision": _redact_deep(decision_payload),
@@ -1771,6 +1833,8 @@ def main(argv=None) -> int:
         "title": args.title or "CyberMate 分析报告",
         "time": _now_text(NO_TIMESTAMP if args.no_timestamp else None),
         "version": tool_version(),
+        "ruleset_version": ruleset_version(),
+        "commit": git_commit(),
         "https_hint": args.https_hint,
         "min_severity": args.min_severity,
         "include_coverage": not args.no_coverage,
