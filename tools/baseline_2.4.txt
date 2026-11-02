@@ -11,7 +11,7 @@
 例外类别 8 类：真触发 8 类，空过 0 类
 
 === python tools/m94_check.py ===
-合计 7 项，PASS 5，FAIL 2
+合计 7 项，PASS 4，FAIL 3
 
 === python tools/x1_check.py ===
 [PASS] X1-a/b/c/d 四项全过

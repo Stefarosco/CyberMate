@@ -137,3 +137,32 @@ class TestA3HarEvidenceNote(unittest.TestCase):
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()
+
+class TestA3NonScriptCspTier(unittest.TestCase):
+    """CSP 只在非脚本类指令命中（info）→ 档位也必须降 optional。
+
+    3 BOT 真实样本：real 13 条（weak-csp 8 + csp-wildcard 5）原本是 info+should-fix，
+    而同一条规则的 Report-Only 版本是 optional——同一份报告两个口径。
+    """
+
+    def test_info_weak_csp_is_optional(self):
+        _, findings = findings_for("curl_curlse.curl")
+        rows = [f for f in findings if f.rule_id == "header.weak-csp" and f.severity == "info"]
+        self.assertTrue(rows, "前置条件：curl_curlse.curl 应有 info 档的 weak-csp（仅 style-src 命中）")
+        for finding in rows:
+            self.assertEqual(actions.effective_action(finding).verdict, "optional",
+                             "只命中非脚本类指令时应归入可选加固，不能进「尽快修」")
+
+    def test_script_weak_csp_stays_should_fix(self):
+        _, findings = findings_for("curl_cloudflare.curl")
+        rows = [f for f in findings if f.rule_id == "header.weak-csp" and f.severity == "medium"]
+        self.assertTrue(rows, "前置条件：curl_cloudflare.curl 应有 medium 档的 weak-csp（script-src 命中）")
+        for finding in rows:
+            self.assertEqual(actions.effective_action(finding).verdict, "should-fix",
+                             "脚本类指令的弱来源不能被一起降档")
+
+    def test_referrer_policy_unsafe_is_not_downgraded(self):
+        """写错比不写更危险——这条已裁决不降档，不能被 A3 顺手带走。"""
+        self.assertNotIn("header.referrer-policy-unsafe", actions.NON_SCRIPT_CSP_RULES)
+        base = actions.ACTIONS["header.referrer-policy-unsafe"]
+        self.assertEqual(base.verdict, "should-fix")

@@ -738,6 +738,13 @@ def _report_only_action(finding) -> Action | None:
     )
 
 
+# v1.5-A3：CSP 只在非脚本类指令上命中的规则（severity 已降 info → 档位也降 optional）
+NON_SCRIPT_CSP_RULES = frozenset({
+    "header.weak-csp",
+    "header.csp-wildcard-allowlist",
+})
+
+
 def effective_action(finding) -> Action | None:
     """某条 finding 实际适用的处置建议（target-aware override 都在这里）。
 
@@ -770,6 +777,14 @@ def effective_action(finding) -> Action | None:
     if finding.rule_id == "cookie.missing-secure" and any(
             marker in (finding.evidence or "") for marker in ANALYTICS_COOKIE_MARKERS):
         return replace(action, verdict="should-fix")
+    # A3（v1.5）：CSP 只在**非脚本类指令**上命中（severity 已降 info）时降 optional。
+    # 3 BOT：这类 13 条（weak-csp 8 + csp-wildcard-allowlist 5）原本进「尽快修」，
+    # 而同一条规则的 Report-Only 版本却是 optional——同一份报告里两个口径。
+    # 理由：style-src/img-src 的 unsaf-inline/通配要真正收敛得引入 nonce 或改构建，
+    # 不是「立刻能修」的活；把急迫度写成 should-fix 会让客户先做错优先级。
+    if (finding.rule_id in NON_SCRIPT_CSP_RULES
+            and finding.severity == "info"):
+        return replace(action, verdict="optional")
     if finding.rule_id == "cookie.expires-too-long":
         return _expires_action(finding)
     if finding.rule_id.startswith("cookie.") and csrf_cookie_name(finding):
