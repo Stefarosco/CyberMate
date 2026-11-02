@@ -105,6 +105,18 @@ class TestConfirmContract(unittest.TestCase):
         self.assertIn("人工确认：1 条", text, "报告正文必须写出人工确认了几条")
         self.assertIn("未列入的一律为工具发现", text)
 
+    def test_keys_are_identical_with_and_without_redact(self):
+        """`--redact` 改的是输出文本，不是键。
+
+        客户手上往往是遮罩版：如果键在遮罩后变了，他复制的 key 就永远匹配不上，
+        而且报错信息只会说"匹配不到"——这是最难查的一类不匹配。实测两者完全相同。
+        """
+        _, plain = run(str(SAMPLE))
+        _, redacted = run(str(SAMPLE), "--redact")
+        self.assertEqual([f["confirm_key"] for f in plain["findings"]],
+                         [f["confirm_key"] for f in redacted["findings"]],
+                         "遮罩前后 confirm_key 必须一致")
+
     def test_body_marks_the_rule_row_in_both_renderers(self):
         """正文表格里要看得见"哪条规则含人工确认的条目"——MD 与 HTML 都必须有。
 
