@@ -51,8 +51,12 @@ def main() -> int:
           meta.get("version"))
     check("规则集版本形如 YYYY.MM", bool(re.match(r"^\d{4}\.\d{2}$", meta.get("ruleset_version", ""))),
           meta.get("ruleset_version"))
-    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
-                          capture_output=True, text=True).stdout.strip()
+    # 同一个 git 解析器：裸 "git" 在本机会命中 /mingw64/bin/git（间歇 Permission denied），
+    # 那样这条探针会在 git-bash 里必红，而红的原因和被测代码毫无关系。
+    sys.path.insert(0, str(ROOT / "src"))
+    from gitinfo import git as _git
+    head_run = _git(["rev-parse", "--short", "HEAD"], cwd=str(ROOT))
+    head = (head_run.stdout or "").strip() if head_run is not None else ""
     check("commit 与 git HEAD 一致", meta.get("commit", "").startswith(head),
           f"报告 {meta.get('commit')} / HEAD {head}")
     digest = data["inputs"][0]["sha256"]

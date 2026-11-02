@@ -40,10 +40,12 @@ try:                                             # 包内运行（python -m src.
     from . import actions as ac
     from . import analyzer as az
     from . import loader as ld
+    from .gitinfo import git as _git
 except ImportError:                              # 脚本直跑（python src/report.py）
     import actions as ac                         # type: ignore[no-redef]
     import analyzer as az                        # type: ignore[no-redef]
     import loader as ld                          # type: ignore[no-redef]
+    from gitinfo import git as _git              # type: ignore[no-redef]
 
 # ---------------------------------------------------------------------------
 # 常量
@@ -491,19 +493,24 @@ def ruleset_version() -> str:
 
 
 def git_commit(root=None) -> str:
-    """出报告时代码处于哪个提交。不在 git 工作树里就明说，不猜。"""
-    import subprocess
+    """出报告时代码处于哪个提交。
+
+    用 `gitinfo` 的解析器，不用裸 `"git"`：本机 PATH 上的 `/mingw64/bin/git`
+    会间歇 Permission denied，那样同一棵树会写成 `not-a-git-worktree`——
+    把"判不出"写成了"不在工作树里"，是两种完全不同的事。
+    判不出时写 `unknown-commit`，与"不是工作树"分开。
+    """
     here = Path(root or Path(__file__).resolve().parent.parent)
-    try:
-        proc = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(here),
-                              capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return "not-a-git-worktree"
-    commit = (proc.stdout or "").strip()
-    if proc.returncode != 0 or not commit:
-        return "not-a-git-worktree"
-    dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(here),
-                           capture_output=True, text=True, timeout=5).stdout.strip()
+    rev = _git(["rev-parse", "--short", "HEAD"], cwd=str(here))
+    if rev is None:
+        return "unknown-commit"          # 本机找不到能跑的 git：判不出
+    commit = (rev.stdout or "").strip()
+    if rev.returncode != 0 or not commit:
+        return "not-a-git-worktree"      # git 能跑，但这里确实不是工作树
+    status = _git(["status", "--porcelain"], cwd=str(here))
+    if status is None:
+        return commit + "+unknown-state"
+    dirty = (status.stdout or "").strip()
     return commit + ("+dirty" if dirty else "")
 
 
