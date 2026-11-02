@@ -320,6 +320,12 @@ def _looks_like_curl(text: str) -> bool:
     return has_star and has_response
 
 
+_H2_FRAME_HINTS = (
+    "HEADERS frame", "DATA frame", "SETTINGS frame", "GOAWAY frame",
+    "recv HEADERS", "recv SETTINGS", "send HEADERS", "[h2]",
+)
+
+
 def _looks_like_raw(text: str) -> bool:
     for line in _split_lines(text):
         if not line.strip():
@@ -342,6 +348,17 @@ def detect_format(data: bytes) -> str:
         return "curl"
     if _looks_like_raw(text):
         return "raw"
+    # v1.5：识别得了的失败，比笼统的「格式不支持」有用。
+    # HTTP/2 的帧日志（nghttp2 -v / Wireshark 导出）经常被当成抓包丢进来，
+    # 这里必须说清「不是格式写错，是本工具不解析二进制帧」，并给出替代抓法。
+    if any(hint in text for hint in _H2_FRAME_HINTS):
+        raise UnknownFormatError(
+            "这看起来是 HTTP/2 帧日志（nghttp2 / Wireshark 导出）："
+            "本工具不解析 HTTP/2 二进制帧、不实现 HPACK 与多路复用，"
+            "因此无法从帧日志还原响应头。"
+            "请改抓同一次请求的 HAR（浏览器 DevTools / Burp 导出）或 curl -v 文本，"
+            "那种输入里的头行才能被检查。"
+        )
     raise UnknownFormatError(f"无法识别输入格式；支持：{describe_formats()}")
 
 

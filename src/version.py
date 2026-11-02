@@ -8,4 +8,4 @@
 __version__ = "1.5.0"
 
 # 规则集版本：任何影响判定结果的改动（增删规则、改 default_level、改判据）都要 bump。
-RULESET_VERSION = "2026.11"
+RULESET_VERSION = "2026.12"  # v1.5：新增 header.h2-connection-specific

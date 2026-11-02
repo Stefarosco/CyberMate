@@ -32,6 +32,7 @@ CONCRETE_HINTS = (
     "x-powered-by", "pragma", "400",
     "x-xss-protection", "permissions-policy",   # 2.6 新增规则
     "cross-origin-opener-policy", "cross-origin-embedder-policy",  # 2.7
+    "connection", "transfer-encoding", "keep-alive",  # v1.5 h2 连接专属头
     "cross-origin-resource-policy", "x-permitted-cross-domain-policies",
 )
 
@@ -48,8 +49,8 @@ class TestCoverage(unittest.TestCase):
                          f"这些建议对应不到任何规则：{ac.extra_rule_ids()}")
 
     def test_exactly_32_actions(self):
-        self.assertEqual(len(ac.ACTIONS), 33)
-        self.assertEqual(len(az.RULE_IDS), 33)
+        self.assertEqual(len(ac.ACTIONS), 34)
+        self.assertEqual(len(az.RULE_IDS), 34)
 
     def test_every_rule_id_resolvable(self):
         for rule_id in az.RULE_IDS:

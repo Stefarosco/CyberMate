@@ -56,7 +56,8 @@ SEVERITY_DISPLAY = ("high", "medium", "low", "info")
 # （四节守恒的断言按小节标题解析，加小节会被算成第五节）。
 SCOPE_LINES = (
     "**检查范围**：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，"
-    f"共 {len(ac.ACTIONS)} 条规则。证据出处按容器不同：raw / curl 是原文（可在文件里逐字搜到）；"
+    f"共 {len(ac.ACTIONS)} 条规则。证据出处按容器不同：raw / curl / legacy（本工具的标记文本）是原文"
+    "（可在文件里逐字搜到）；"
     "Burp(XML) 是解码后的报文文本（`base64=\"true\"` 的元素在文件里是 base64 串，搜不到明文）；"
     "HAR 是按 name/value 重建的头行（name 与 value 两个字段都能在文件里逐字搜到）。",
     "**不检查**：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、"
@@ -73,9 +74,10 @@ SEVERITY_MEANING = {
     # 四档统一口径：这是**处置优先级**，不是可利用性判定——每档都要能读出
     # "我该多急"，而不是"我的站是不是已经被人打了"。
     "high": "影响大、修复成本低，建议立刻处理（不等于本站已被利用）",
-    "medium": "影响要看具体场景，建议先确认适用范围再动手（不等于本站已被利用）",
-    "low": "加固建议：改了更稳，不改通常不影响可用性（不等于本站已出问题）",
-    "info": "提示：供参考，不构成整改要求",
+    "medium": "影响取决于具体上下文；急不急以 verdict 为准（不等于本站已被利用）",
+    "low": "加固建议；若 verdict 是 must-fix，说明后果是确定的，照样要立刻做",
+    "info": "提示；是否需要动手只看 verdict——info 也可能进「现在就要动手」"
+            "（例如 CSP 用通配来源时，收窄白名单很便宜）",
 }
 # 2.4.1-M4a：分析类 cookie 的过期时间长是统计需要，不是会话风险
 ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
@@ -1231,8 +1233,13 @@ def render_markdown(results, *, meta) -> str:
             "`skipped` 是「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。"
         )
         lines.append("")
-        if never:
-            lines.append(f"#### 判据前提在本批输入里未出现的规则（{len(never)} 条）")
+        if not any(item.ok for item in results):
+            # 1 BOT：0 份可用输入时，原实现会把 34 条规则全列成 0/0，
+            # 读起来像「这些规则都没被测过」——真实原因是「一份能用的输入都没有」。
+            lines.append("（0 份输入可用：没有任何规则被评估，先确认抓包能被解析再谈覆盖）")
+            lines.append("")
+        elif never:
+            lines.append(f"#### 既无命中也无 clean 的规则（{len(never)} 条）")
             lines.append("")
             lines.append("这些规则既没有命中、也没有「看过但没中」；说明它们的判据前提在这批抓包里没成立。"
                          "**这不等于「没有问题」，也不等于「工具没看」**——"
@@ -1418,12 +1425,22 @@ def render_html(results, *, meta) -> str:
                 for index, entry in enumerate(blocks["top"], start=1)
             ],
         ))
-        if len(split["actionable"]) > len(blocks["top"]):
-            _, _, rest_total_html = actionable_truncation(split["actionable"], blocks["top"])
+        _, rest_counts_html, rest_total_html = actionable_truncation(split["actionable"], blocks["top"])
+        # 1 BOT：这里的触发条件原来还是 len(actionable) > len(top)（finding 数比规则行数），
+        # 一条规则命中多条时会印出「其余 0 条」。改成按真正的剩余量判断；
+        # 并且 HTML 也要像 Markdown 一样把「其余按规则」列出来——HTML 是交给客户的单文件形态，
+        # 只说一句「见下方各输入小节」等于让客户自己去数（2 BOT 指出两个渲染器内容分叉）。
+        if rest_total_html:
             body.append(
-                f"<p>（本表只列前 {len(blocks['top'])} 条；其余 "
-                f"{rest_total_html} 条按规则见下方各输入小节与 --json）</p>"
+                f"<details><summary>其余 {rest_total_html} 条分属以下 {len(rest_counts_html)} 条规则"
+                f"（本表只列前 {len(blocks['top'])} 条；逐条见 --json）</summary>"
             )
+            body.append(_html_table(
+                ("规则", "动手档命中"),
+                [(f"<code>{escape_html(rule)}</code>", str(count))
+                 for rule, count in sorted(rest_counts_html.items(), key=lambda item: (-item[1], item[0]))],
+            ))
+            body.append("</details>")
     body.append(f"<h2>可以忽略（{len(split['ignore'])} 条）</h2>")
     if split["ignore"]:
         body.append(
@@ -1591,8 +1608,10 @@ def render_html(results, *, meta) -> str:
             "「看过前提，判定这条规则对这份输入没意义」（不是没看）；<code>skipped</code> 是"
             "「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。</p></blockquote>"
         )
-        if never:
-            body.append(f"<h3>判据前提在本批输入里未出现的规则（{len(never)} 条）</h3>")
+        if not any(item.ok for item in results):
+            body.append("<p>（0 份输入可用：没有任何规则被评估，先确认抓包能被解析再谈覆盖）</p>")
+        elif never:
+            body.append(f"<h3>既无命中也无 clean 的规则（{len(never)} 条）</h3>")
             body.append("<p>这些规则既没有命中、也没有「看过但没中」；说明它们的判据前提在这批抓包里没成立。"
                         "<b>这不等于「没有问题」，也不等于「工具没看」</b>——原因要么是不适用"
                         "（例如没有明文 HTTP 响应、没有 CORS 相关头），要么是证据不足（例如通道未知）。"

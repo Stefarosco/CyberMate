@@ -317,7 +317,7 @@ class TestCoverage(unittest.TestCase):
     def test_coverage_covers_all_rules(self):
         coverage = analyze_sample("clean.txt").coverage
         self.assertEqual(set(coverage), set(az.RULE_IDS))
-        self.assertEqual(len(coverage), 33)
+        self.assertEqual(len(coverage), 34)
 
     def test_coverage_states_are_known(self):
         for name in ALL_SAMPLES:
@@ -394,8 +394,8 @@ class TestRuleSelection(unittest.TestCase):
         self.assertEqual(az.resolve_rules(None), frozenset(az.RULE_IDS))
 
     def test_rule_count_is_32(self):
-        self.assertEqual(len(az.RULE_IDS), 33)
-        self.assertEqual(len(set(az.RULE_IDS)), 33)
+        self.assertEqual(len(az.RULE_IDS), 34)
+        self.assertEqual(len(set(az.RULE_IDS)), 34)
 
     def test_empty_whitelist_means_zero_findings(self):
         self.assertEqual(az.resolve_rules([]), frozenset())
@@ -1392,7 +1392,7 @@ class TestRendering(unittest.TestCase):
     def test_json_coverage_is_object(self):
         payload = json.loads(analyze_sample("clean.txt").to_json())
         self.assertIsInstance(payload["coverage"], dict)
-        self.assertEqual(len(payload["coverage"]), 33)
+        self.assertEqual(len(payload["coverage"]), 34)
 
     def test_json_line_count_is_compact(self):
         self.assertLessEqual(len(analyze_sample("clean.txt").to_json().splitlines()), 60)
@@ -1455,7 +1455,7 @@ class TestCli(unittest.TestCase):
             str(SAMPLES_DIR / "cookie_session.txt"), "--json",
             "--min-severity", "high",
         ])[1])
-        self.assertEqual(len(payload["coverage"]), 33)
+        self.assertEqual(len(payload["coverage"]), 34)
 
     def test_cli_rules_whitelist(self):
         payload = json.loads(self.run_cli([

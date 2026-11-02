@@ -287,7 +287,7 @@ ACTIONS = {
         how=("命中的是 `*` / https://* / http://* / https: 这类「任意主机」来源。"
              "唯一收敛方向：换成具体主机名列表，或对脚本改用 nonce/hash"),
         verify=("curl -sI https://<域名>/ | grep -i '^content-security-policy' "
-                "| grep -E '(default-src|script-src|object-src)[^;]*\*'"),
+                r"| grep -E '(default-src|script-src|object-src)[^;]*\*'"),
         impact="`*` 允许任意来源，白名单形同虚设，XSS 的外部载入通道仍然是通的。",
     ),
     "header.csp-report-only-only": Action(
@@ -372,6 +372,19 @@ ACTIONS = {
         verify=("curl -sI https://<域名>/ | grep -i "
                 "'^x-permitted-cross-domain-policies'"),
         impact="旧客户端（Flash/PDF）可跨域读取本域文件，历史上是跨域数据读取的入口。",
+    ),
+    "header.h2-connection-specific": Action(
+        verdict="should-fix", who="运维",
+        how=("先在链路里找出把 HTTP/1.1 头透传进 h2 连接的那一层"
+             "（CDN / 反向代理 / 网关），让它按 RFC 9113 §8.2.2 去掉 "
+             "connection / proxy-connection / keep-alive / transfer-encoding / upgrade；"
+             "`te` 只允许保留 `te: trailers`"),
+        verify=("curl -sI --http2 https://<域名>/ | grep -iE "
+                "'^(connection|proxy-connection|keep-alive|transfer-encoding|upgrade|te):'"),
+        impact=("连接专属头在 HTTP/2 里属于协议违规：轻则被对端忽略，"
+                "重则被中间设备拒绝或降级回 HTTP/1.1。"
+                "它的存在说明链路上有设备没按协议改写——"
+                "这本身不等于存在漏洞，值得先查清是哪一层。"),
     ),
     "header.referrer-policy-unsafe": Action(
         verdict="should-fix", who="后端",

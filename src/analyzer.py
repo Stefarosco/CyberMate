@@ -380,11 +380,22 @@ _RULE_SPECS = (
     _RuleSpec("header.cross-domain-policies-not-none", "info", "response-header",
               "X-Permitted-Cross-Domain-Policies 存在但不是 none",
               ("OWASP Secure Headers Project: X-Permitted-Cross-Domain-Policies",)),
+    # v1.5：HTTP/2 协议层可判项——纯文本头就能判，不需要帧层语义
+    _RuleSpec("header.h2-connection-specific", "low", "response-header",
+              "HTTP/2 响应里出现连接专属头（connection / keep-alive / "
+              "transfer-encoding / upgrade / proxy-connection）",
+              ("RFC 9113 §8.2.2 Connection-Specific Header Fields",)),
 )
 
 RULE_SPECS = {spec.rule_id: spec for spec in _RULE_SPECS}
 RULE_IDS = tuple(spec.rule_id for spec in _RULE_SPECS)
 
+# v1.5（H1）：HTTP/2 明确禁止的连接专属头（RFC 9113 §8.2.2）。
+# `te` 只允许 "trailers"，由规则函数单独放行。
+H2_FORBIDDEN_HEADERS = (
+    "connection", "proxy-connection", "keep-alive",
+    "transfer-encoding", "upgrade", "te",
+)
 
 # ---------------------------------------------------------------------------
 # Cookie 解析（§4.4）
@@ -909,6 +920,8 @@ _RESPONSE_HEADER_RULES = (
     "header.missing-corp",
     "header.referrer-policy-unsafe",
     "header.cross-domain-policies-not-none",
+    # v1.5 新增（HTTP/2 协议层可判项，不需要帧层语义）
+    "header.h2-connection-specific",
 )
 
 
@@ -930,6 +943,7 @@ def _rule_response_headers(ctx):
     _rule_permissions_policy(ctx)  # §2.6-R5
     _rule_cross_origin(ctx)        # §2.7 前三条（受 HTML+2xx 门）
     _rule_cross_domain_policies(ctx)  # §2.7-R4（不限内容类型）
+    _rule_h2_connection_specific(ctx)  # v1.5：HTTP/2 禁用的连接专属头
 
 
 def _rule_hsts(ctx):
@@ -1228,6 +1242,39 @@ def _rule_xss_protection(ctx):
               "删除该头不等于关闭（旧内核仍默认启用），因此不把删除当推荐动作。"
         ),
     )
+
+
+def _rule_h2_connection_specific(ctx):
+    """v1.5：HTTP/2 响应里的连接专属头（RFC 9113 §8.2.2 明确禁止）。
+
+    只判「版本串是 HTTP/2 + 文本头里出现禁用头」这一件事，**不碰帧层**：
+    这是本工具在 HTTP/2 上唯一能拿真证据的判据。
+
+    出现这类头的常见原因是中间设备把 HTTP/1.1 的头原样转发进了 h2 连接（降级代理），
+    所以文案要写成「先查代理」而不是「赶紧删头」——删了可能下次又被加回来。
+    """
+    response = ctx.response
+    version = (getattr(response, "version", "") or "").upper()
+    if not version.startswith("HTTP/2"):
+        return                      # 不是 h2 → 本条不适用（不标 checked）
+    ctx.checked("header.h2-connection-specific")
+    for name in H2_FORBIDDEN_HEADERS:
+        for raw_name, raw_value in response.headers.get_all_raw(name):
+            # RFC 9113 §8.2.2：`te` 只允许取值为 "trailers"，其余一律禁止
+            if name == "te" and raw_value.strip().lower() == "trailers":
+                continue
+            ctx.emit(
+                "header.h2-connection-specific",
+                evidence=ctx.line_of(raw_name, raw_value), where="response",
+                header=raw_name,
+                rationale=(
+                    f"HTTP/2 连接里出现了连接专属头 `{raw_name}`。"
+                    "RFC 9113 §8.2.2 规定 HTTP/2 不允许这类头（连接语义由帧层管理），"
+                    "常见成因是 CDN/反向代理把 HTTP/1.1 的头原样透传过来。"
+                    "先确认是哪个中间设备加的，再让它按协议改写；"
+                    "只在前端删头，下一次转发还会回来。是否影响可用性取决于该设备的行为。"
+                ),
+            )
 
 
 def _rule_csp_gap(ctx):

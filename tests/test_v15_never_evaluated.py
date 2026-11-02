@@ -63,14 +63,14 @@ class TestNeverEvaluated(unittest.TestCase):
         return int(match.group(1)) if match else None
 
     def _md_rule_ids(self):
-        block = self.markdown.split("判据前提在本批输入里未出现的规则", 1)
+        block = self.markdown.split("既无命中也无 clean 的规则", 1)
         if len(block) < 2:
             return set()
         tail = block[1].split("#### skipped 原因", 1)[0]
         return set(re.findall(r"\| `([a-z][a-z0-9.\-]+)` \|", tail))
 
     def _html_rule_ids(self):
-        block = self.html.split("判据前提在本批输入里未出现的规则", 1)
+        block = self.html.split("既无命中也无 clean 的规则", 1)
         if len(block) < 2:
             return set()
         tail = block[1].split("<h3>skipped 原因", 1)[0]
@@ -78,14 +78,14 @@ class TestNeverEvaluated(unittest.TestCase):
 
     def test_markdown_lists_exactly_the_independent_set(self):
         self.assertEqual(self._md_rule_ids(), self.expected,
-                         "MD 里「判据前提未出现」的规则名单与 JSON 独立复算不一致")
+                         "MD 里「既无命中也无 clean」的规则名单与 JSON 独立复算不一致")
 
     def test_html_matches_markdown(self):
         self.assertEqual(self._html_rule_ids(), self._md_rule_ids(),
                          "HTML 与 Markdown 给出的名单必须一致")
 
     def test_heading_count_matches_rows(self):
-        match = re.search(r"判据前提在本批输入里未出现的规则（(\d+) 条）", self.markdown)
+        match = re.search(r"既无命中也无 clean 的规则（(\d+) 条）", self.markdown)
         self.assertIsNotNone(match, f"报告里没有这一节（期望 {len(self.expected)} 条：{sorted(self.expected)}）")
         self.assertEqual(int(match.group(1)), len(self._md_rule_ids()),
                          "标题写的条数与实际列出的行数不一致")
