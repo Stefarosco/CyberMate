@@ -99,3 +99,27 @@ class TestHarCookiesArrayIsSkipped(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestHarQueryStringArrayIsSkipped(unittest.TestCase):
+    """同理：HAR 把参数放进 queryString 数组、URL 里没有 `?` 时，两条查询串规则不能算 clean。"""
+
+    def _payload(self):
+        har = _har(set_cookie_in_headers=True)
+        entry = har["log"]["entries"][0]
+        entry["request"]["url"] = "https://a.test/"          # 故意不带 ?
+        entry["request"]["queryString"] = [{"name": "token", "value": "abc"}]
+        return har
+
+    def test_query_rules_are_skipped(self):
+        payload = analyze(self._payload())
+        coverage = payload["inputs"][0]["coverage"]
+        for rule_id in ("request.sensitive-param-in-url", "request.duplicate-param"):
+            self.assertEqual(coverage.get(rule_id), "skipped",
+                             f"{rule_id} 应记 skipped（参数只在数组里），实际 {coverage.get(rule_id)}")
+
+    def test_url_with_query_is_still_judged(self):
+        har = _har(set_cookie_in_headers=True)
+        har["log"]["entries"][0]["request"]["url"] = "https://a.test/?token=abc"
+        coverage = analyze(har)["inputs"][0]["coverage"]
+        self.assertNotEqual(coverage.get("request.sensitive-param-in-url"), "skipped",
+                            "URL 自带查询串时必须真的去判，不能一律 skip")

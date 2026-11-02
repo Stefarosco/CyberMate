@@ -2066,7 +2066,16 @@ def _rule_request_side(ctx):
         return
 
     target = request.target
-    if target is not None:
+    # v1.5：HAR 常把查询参数写进 request.queryString 数组、URL 里没有 `?`。
+    # 这种情况两条查询串规则「什么都没看到」，不能记 clean，也不能记 not-applicable。
+    har_qs_only = (bool(getattr(ctx.exchange, "har_array_only", {}).get("queryString"))
+                   and (target is None or not target.query_pairs))
+    if har_qs_only:
+        reason = ("HAR 只给了 request.queryString 数组、URL 里没有查询串："
+                  "本工具只看 URL 原文，这两条规则对这些输入未判定")
+        ctx.skip("request.sensitive-param-in-url", reason)
+        ctx.skip("request.duplicate-param", reason)
+    elif target is not None:
         _rule_sensitive_param(ctx, target)
         _rule_duplicate_param(ctx, target)
 

@@ -198,7 +198,19 @@ class TestGateSelfRegistration(unittest.TestCase):
         match = re.search(
             r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动) ｜ 门禁目录 (.+)$",
             self.output, re.M)
-        self.assertIsNotNone(match, f"输出里没有状态指纹：{self.output.splitlines()[:3]}")
+        if match is None:
+            # v1.5：git 不可用时门禁必须写「HEAD unknown ｜ 工作树 未知（git 不可用）」
+            # 并出 [WARN]，这是诚实降级，不是缺指纹。**不许**再退化成「HEAD unknown ｜ 干净」。
+            degraded = re.search(
+                r"^\[STATE\] HEAD unknown ｜ 工作树 未知（git 不可用） ｜ 门禁目录 (.+)$",
+                self.output, re.M)
+            self.assertIsNotNone(
+                degraded, f"输出里既没有状态指纹、也不是诚实的降级形态：{self.output.splitlines()[:3]}")
+            self.assertIn("[WARN] git 不可用", self.output,
+                          "降级时必须出 [WARN]，否则读者不知道这条结果对不上任何提交")
+            self.assertNotIn("工作树 干净", self.output,
+                             "git 不可用时不许声称工作树干净")
+            self.skipTest("本机 git 不可用：已确认门禁诚实降级为「未知」")
         # 只验形状不够：写死一个 sha 也会绿。必须等于真实的 HEAD。
         real = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT),
                               capture_output=True, text=True).stdout.strip()
