@@ -46,18 +46,24 @@ class TestA1FrameOptionsTier(unittest.TestCase):
                 for f in findings
                 if f.rule_id in ("header.missing-frame-options", "header.missing-corp")
                 and f.severity == "info"}
-        if len(pair) == 2:
-            self.assertEqual(pair["header.missing-frame-options"],
-                             pair["header.missing-corp"],
-                             "同场景两条规则档位必须一致")
+        self.assertEqual(len(pair), 2,
+                         f"前置条件不成立：本样本应有 XFO 与 CORP 各一条 info 档，实际 {pair}")
+        self.assertEqual(pair["header.missing-frame-options"],
+                         pair["header.missing-corp"],
+                         "同场景两条规则档位必须一致")
 
     def test_html_still_should_fix(self):
-        """HTML 页面缺 XFO 仍然要尽快修——这次改动只针对非 HTML。"""
-        _, findings = findings_for("py_github_head.raw")
+        """HTML 页面缺 XFO 仍然要尽快修——这次改动只针对非 HTML。
+
+        夹具必须真的产出 medium/high 档的 XFO；用 0 条命中的样本会让这条永远绿。
+        """
+        _, findings = findings_for("py_wikipedia_head.raw")
         rows = [f for f in findings if f.rule_id == "header.missing-frame-options"]
-        for finding in rows:
-            if finding.severity in ("medium", "high"):
-                self.assertEqual(actions.effective_action(finding).verdict, "should-fix")
+        self.assertTrue(rows, "前置条件不成立：py_wikipedia_head.raw 应有 missing-frame-options")
+        strict = [f for f in rows if f.severity in ("medium", "high")]
+        self.assertTrue(strict, f"前置条件不成立：本样本的 XFO 应是 medium/high，实际 {[f.severity for f in rows]}")
+        for finding in strict:
+            self.assertEqual(actions.effective_action(finding).verdict, "should-fix")
 
 
 class TestA2AnalyticsCookieTier(unittest.TestCase):

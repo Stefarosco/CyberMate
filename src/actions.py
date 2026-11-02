@@ -144,8 +144,8 @@ ACTIONS = {
     ),
     "cookie.prefix-violation": Action(
         verdict="must-fix", who="后端",
-        how="名字以 `__Secure-` 开头就必须带 Secure、以 `__Host-` 开头必须带 Secure 且无 Domain，"
-            "或在两端都改名去掉前缀",
+        how="名字以 `__Secure-` 开头就必须带 Secure；以 `__Host-` 开头必须带 Secure、`Path=/`、"
+            "且不带 Domain（三条缺一不可）；或在两端都改名去掉前缀",
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -E '__Secure-|__Host-'",
         impact="浏览器会拒收这枚 Cookie，功能直接失效（不会静默降级）。",
     ),

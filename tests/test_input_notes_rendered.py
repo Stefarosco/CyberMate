@@ -64,8 +64,11 @@ class TestInputNotesAreRendered(unittest.TestCase):
             sample = PROJECT_ROOT / "data" / "real" / "py_github_head.raw"
             self.assertEqual(rp.main([str(sample), "--no-timestamp", "-o", str(out)]), 0)
             text = out.read_text(encoding="utf-8")
+            # 只检查「- 输入注记：…」这种注记行本身；正文里提到"见输入注记"不算注记行
+            # （第一版用 `"输入注记" in line` 做守卫，被新增的一句检查范围文案打成 IndexError）
             bad = [line for line in text.splitlines()
-                   if "输入注记" in line and not line.split("输入注记：", 1)[1].strip()]
+                   if line.strip().startswith("- 输入注记：")
+                   and not line.split("输入注记：", 1)[1].strip()]
             self.assertEqual(bad, [], "不许出现空的注记行")
 
     def test_json_includes_notes(self):

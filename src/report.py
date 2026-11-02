@@ -55,8 +55,9 @@ SEVERITY_DISPLAY = ("high", "medium", "low", "info")
 # v1.5：报告自带的"检查范围 / 不检查什么"。放在结论下面，用引用块，不新增小节
 # （四节守恒的断言按小节标题解析，加小节会被算成第五节）。
 SCOPE_LINES = (
-    "**检查范围**：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，共 33 条规则；"
-    "证据一律来自该抓包原文（每条都可回到文件里定位）。",
+    "**检查范围**：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，"
+    f"共 {len(ac.ACTIONS)} 条规则；raw / curl / Burp 的证据是抓包原文（可在文件里逐字搜到），"
+    "HAR 的证据是按 name/value 重建的头行（两个字段都能在文件里逐字搜到，见输入注记）。",
     "**不检查**：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、"
     "不判断业务逻辑缺陷，也看不到抓包里没出现的响应。",
     "**结论性质**：这是配置层信号 + 整改建议，不是漏洞报告；"
@@ -67,10 +68,12 @@ SEVERITY_MEANING = {
     # v1.5：原写"已可被利用"——那是在替客户下漏洞结论，与"只报信号、不判漏洞"的红线
     # 直接冲突（一份纯配置报告没有资格说"已可被利用"）。改成描述**影响与成本**，
     # 并显式否定"本站已被利用"这一读法。
+    # 四档统一口径：这是**处置优先级**，不是可利用性判定——每档都要能读出
+    # "我该多急"，而不是"我的站是不是已经被人打了"。
     "high": "影响大、修复成本低，建议立刻处理（不等于本站已被利用）",
-    "medium": "配置错误或需人工确认",
-    "low": "加固建议",
-    "info": "提示",
+    "medium": "影响要看具体场景，建议先确认适用范围再动手（不等于本站已被利用）",
+    "low": "加固建议：改了更稳，不改通常不影响可用性（不等于本站已出问题）",
+    "info": "提示：供参考，不构成整改要求",
 }
 # 2.4.1-M4a：分析类 cookie 的过期时间长是统计需要，不是会话风险
 ANALYTICS_COOKIE_MARKERS = ("_ga", "_gid", "_fbp", "_hjid", "_clck")
@@ -542,6 +545,31 @@ def _coverage_stats(results) -> dict:
         for state in item.coverage.values():
             stats[state] = stats.get(state, 0) + 1
     return stats
+
+
+def _never_evaluated(results):
+    """「一次都没被评估过」的规则：既没有 hit 也没有 clean。
+
+    0 命中在这份报告里有两个来源，混在一起读就会把「没测」当成「没问题」：
+    - clean：判据前提成立、检查后未命中 → 确实看过
+    - not-applicable / skipped：前提不成立或证据不足 → 根本没看
+    """
+    seen = {}
+    for item in results:
+        if not item.ok:
+            continue
+        for rule_id, state in item.coverage.items():
+            seen.setdefault(rule_id, {name: 0 for name in COVERAGE_STATES})
+            seen[rule_id][state] = seen[rule_id].get(state, 0) + 1
+    rows = []
+    for rule_id in az.RULE_IDS:
+        counter = seen.get(rule_id)
+        if counter is None:
+            rows.append((rule_id, {name: 0 for name in COVERAGE_STATES}))
+            continue
+        if counter.get("hit", 0) == 0 and counter.get("clean", 0) == 0:
+            rows.append((rule_id, counter))
+    return rows
 
 
 def _skipped_rows(results):
@@ -1194,6 +1222,28 @@ def render_markdown(results, *, meta) -> str:
         for state in COVERAGE_STATES:
             lines.append(f"| {state} | {stats.get(state, 0)} |")
         lines.append("")
+        never = _never_evaluated(results)
+        lines.append(
+            "> **0 命中要分两种读法**：`clean` 是「判据前提成立、检查后未命中」（确实看过）；"
+            "`not-applicable` / `skipped` 是「前提不成立或证据不足」（根本没看）。"
+            "混着读会把「没测」当成「没问题」。"
+        )
+        lines.append("")
+        if never:
+            lines.append(f"#### 从未被评估过的规则（{len(never)} 条）")
+            lines.append("")
+            lines.append("这批输入里这些规则**一次都没有真正下过判断**；"
+                         "它们的 0 命中不构成「该风险不存在」的证据，需要另补样本。")
+            lines.append("")
+            lines.append("| 规则 | not-applicable | skipped |")
+            lines.append("| --- | --- | --- |")
+            for rule_id, counter in never:
+                lines.append(f"| {markdown_code(rule_id)} | {counter.get('not-applicable', 0)} "
+                             f"| {counter.get('skipped', 0)} |")
+            lines.append("")
+        else:
+            lines.append(f"（{len(az.RULE_IDS)} 条规则在这批输入里都至少被评估过一次）")
+            lines.append("")
         skipped = _skipped_rows(results)
         if skipped:
             lines.append("#### skipped 原因（逐条）")
@@ -1530,6 +1580,25 @@ def render_html(results, *, meta) -> str:
             ("状态", "条数"),
             [(escape_html(state), str(stats.get(state, 0))) for state in COVERAGE_STATES],
         ))
+        never = _never_evaluated(results)
+        body.append(
+            "<blockquote><p><strong>0 命中要分两种读法</strong>：<code>clean</code> 是"
+            "「判据前提成立、检查后未命中」（确实看过）；<code>not-applicable</code> / "
+            "<code>skipped</code> 是「前提不成立或证据不足」（根本没看）。"
+            "混着读会把「没测」当成「没问题」。</p></blockquote>"
+        )
+        if never:
+            body.append(f"<h3>从未被评估过的规则（{len(never)} 条）</h3>")
+            body.append("<p>这批输入里这些规则<b>一次都没有真正下过判断</b>；"
+                        "它们的 0 命中不构成「该风险不存在」的证据，需要另补样本。</p>")
+            body.append(_html_table(
+                ("规则", "not-applicable", "skipped"),
+                [(f"<code>{escape_html(rule_id)}</code>",
+                  str(counter.get("not-applicable", 0)), str(counter.get("skipped", 0)))
+                 for rule_id, counter in never],
+            ))
+        else:
+            body.append(f"<p>（{len(az.RULE_IDS)} 条规则在这批输入里都至少被评估过一次）</p>")
         skipped = _skipped_rows(results)
         if skipped:
             body.append("<h3>skipped 原因（逐条）</h3>")
@@ -1801,6 +1870,9 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "notes": list(item.notes or []),
         "sha256": input_digest(item.path),
         "scheme": getattr(item, "scheme", None) or "unknown",
+        # v1.5：把逐规则覆盖状态放进 JSON，客户/下游脚本才能自己判断
+        # 「这条规则的 0 命中是看过没中，还是根本没看」。
+        "coverage": dict(item.coverage) if item.ok else {},
     } for item in results]
     findings = []
     for item in results:
