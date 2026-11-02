@@ -52,6 +52,17 @@ INPUT_SUFFIXES = (".txt", ".har", ".xml", ".curl", ".raw")
 SEVERITY_ORDER = {"high": 3, "medium": 2, "low": 1, "info": 0}
 SEVERITY_DISPLAY = ("high", "medium", "low", "info")
 # 2.4.1-M3-2：摘要下方必须给出 severity 语义，避免读者把 info 当高危
+# v1.5：报告自带的"检查范围 / 不检查什么"。放在结论下面，用引用块，不新增小节
+# （四节守恒的断言按小节标题解析，加小节会被算成第五节）。
+SCOPE_LINES = (
+    "**检查范围**：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，共 33 条规则；"
+    "证据一律来自该抓包原文（每条都可回到文件里定位）。",
+    "**不检查**：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、"
+    "不判断业务逻辑缺陷，也看不到抓包里没出现的响应。",
+    "**结论性质**：这是配置层信号 + 整改建议，不是漏洞报告；"
+    "severity 的 high 表示「影响大、修复成本低，建议立刻处理」，**不等于本站已经被利用**。",
+)
+
 SEVERITY_MEANING = {
     # v1.5：原写"已可被利用"——那是在替客户下漏洞结论，与"只报信号、不判漏洞"的红线
     # 直接冲突（一份纯配置报告没有资格说"已可被利用"）。改成描述**影响与成本**，
@@ -86,7 +97,8 @@ KNOWN_LIMITATIONS = (
     "HTTP/2、HTTP/3 的版本串会被归一（`h2`/`h3`/`h2c`/`HTTP/2` → `HTTP/2.0` 等）才能通过"
     "请求行校验；本工具不实现长连接与帧层语义（HAR 里的 h2 头已经是解码后的明文头）。",
     "Burp 的 <url>/<host>/<mimetype>/<extension>/<comment> 只进 notes，不参与判定。",
-    "正文为 gzip/deflate/br/zstd 压缩时不解压，正文相关判据记 not-applicable。",
+    "正文为 gzip/deflate 时解压后只查敏感字段字面量（证据仍取 Content-Encoding 那一行原文，"
+    "解压内容不进报告）；br/zstd 标准库无实现，仍记 not-applicable 并写明编码名。",
     "证据以规范化文本（canonical_text）为基准，不是原始文件；HAR 等格式的原文里"
     "找不到头行原文属正常。",
     "本工具只列信号，不下漏洞结论，也不发起任何网络请求。",
@@ -823,6 +835,9 @@ def render_markdown(results, *, meta) -> str:
     lines.append("")
     lines.append(blocks["headline"])
     lines.append("")
+    for scope_line in SCOPE_LINES:
+        lines.append(f"> {scope_line}")
+    lines.append("")
     # 动手清单：按**该节 verdict 口径**逐条统计（表内条数必须是动手档的条数，
     # 不能是规则总命中——否则 optional 那几条会被算进"现在就要动手"）
     actionable = [finding for finding in gathered_all
@@ -1237,6 +1252,16 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 """
 
 
+def _inline_markdown(text: str) -> str:
+    """把 `**粗体**` 转成 `<strong>`，其余一律转义。
+
+    只支持这一种行内标记：报告里用到的也只有它。多支持一种标记，就多一条
+    "HTML 与 Markdown 各自解释、结果不一致"的路。
+    """
+    escaped = escape_html(text)
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+
+
 def _html_table(headers, rows) -> str:
     parts = ["<table>", "<thead><tr>"]
     parts.extend(f"<th>{escape_html(item)}</th>" for item in headers)
@@ -1274,6 +1299,9 @@ def render_html(results, *, meta) -> str:
 
     blocks = decision_blocks(results, meta)
     body = ["<h2>结论</h2>", f"<p>{escape_html(blocks['headline'])}</p>"]
+    body.append("<blockquote>" + "".join(
+        f"<p>{_inline_markdown(scope_line)}</p>" for scope_line in SCOPE_LINES
+    ) + "</blockquote>")
     split = section_split(results)
     # 节头必须给**该节总数**（121），表格只列前 10 条——两者不是同一个数，
     # 混用会让"节头 10 条"和 Markdown 的"121 条"对不上（3BOT 的跨源等式就是抓这个）。
