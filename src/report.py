@@ -2318,7 +2318,17 @@ def main(argv=None) -> int:
     else:
         sys.stdout.write(text)
 
-    return exit_code(results, fail_on=args.fail_on)
+    rc = exit_code(results, fail_on=args.fail_on)
+    # 2 BOT 黑盒：全部输入读取失败时退出码是 2，但 stderr 一行都没有 ——
+    # 调用方（CI/脚本）只看到"静默失败"，分不清"没读到"和"没问题"。
+    failed_n = sum(1 for item in results if not item.ok)
+    if rc == 2:
+        if not results:
+            print("错误：没有可判定的输入（0 份报文），这不是「通过」", file=sys.stderr)
+        else:
+            print(f"错误：{len(results)} 份输入全部读取失败（{failed_n} 份），"
+                  "本次报告没有任何结论", file=sys.stderr)
+    return rc
 
 
 if __name__ == "__main__":                       # pragma: no cover - CLI 入口

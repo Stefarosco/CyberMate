@@ -170,6 +170,60 @@ class TestUntrackedNamesAreReadable(unittest.TestCase):
                       f"中文文件名被转义了（实际 {names}）—— 客户读不出是哪个文件")
 
 
+class TestSubmoduleChangesCannotBeHidden(unittest.TestCase):
+    """1 BOT 实攻：`.git/config` 写 `diff.ignoreSubmodules=all` 后，子模块里的改动从 status 消失。
+
+    子模块指针没变、里面文件变了 —— 这也是"树 != HEAD"，不能报干净。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="cm-sub-")
+
+    def _git(self, args, cwd, extra=()):
+        return subprocess.run(GIT + list(extra) + args, cwd=str(cwd),
+                              capture_output=True, text=True)
+
+    def test_ignore_submodules_config_cannot_hide_real_change(self):
+        sub = pathlib.Path(self.tmp) / "subsrc"
+        sub.mkdir()
+        self._git(["init", "-q", "-b", "main", "."], sub)
+        (sub / "f.txt").write_text("a\n", encoding="utf-8")
+        self._git(["add", "f.txt"], sub)
+        self._git(["commit", "-qm", "sub"], sub)
+
+        parent = pathlib.Path(self.tmp) / "nest"
+        parent.mkdir()
+        self._git(["init", "-q", "-b", "main", "."], parent)
+        # URL 用**原生 Windows 路径**：MSYS 的 /c/... 传给原生 git 不认（3 BOT 踩过）
+        add = self._git(["submodule", "add", "-q", str(sub.resolve()), "sub"],
+                        parent, extra=["-c", "protocol.file.allow=always"])
+        if add.returncode != 0:                      # 环境不允许子模块：判不出，不假装通过
+            self.skipTest("本机 git 无法创建子模块：" + (add.stderr or "")[-120:])
+        self._git(["commit", "-qm", "addsub"], parent)
+
+        # 在子模块里制造真实改动
+        (parent / "sub" / "f.txt").write_text("a\nchanged\n", encoding="utf-8")
+        # 攻击：让 status 忽略子模块
+        self._git(["config", "diff.ignoreSubmodules", "all"], parent)
+
+        report = gitinfo.anchor_report(parent)
+        self.assertTrue(report.get("ok"), report)
+        self.assertIn("sub", report.get("dirty", ""),
+                      f"子模块改动被 diff.ignoreSubmodules=all 藏住了（dirty={report.get('dirty')!r}）")
+
+
+class TestTotalFailureSpeaksOnStderr(unittest.TestCase):
+    """2 BOT 黑盒：全部输入读取失败时 exit=2 但 stderr 一行都没有 —— CI 里就是静默失败。"""
+
+    def test_all_inputs_missing_writes_stderr(self):
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", "data/绝对不存在的目录-x9", "--no-timestamp"],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 2, proc.stderr[-200:])
+        self.assertIn("读取失败", proc.stderr,
+                      "全部输入失败时 stderr 是空的：调用方分不清「没读到」和「没问题」")
+
+
 class TestSummaryLineAdmitsFailedInputs(unittest.TestCase):
 
     def test_all_inputs_failed_is_not_reported_as_clean(self):

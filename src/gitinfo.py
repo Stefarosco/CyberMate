@@ -363,6 +363,10 @@ def _anchor_report(root):
     # status 的默认值，而默认值可被任何配置层改掉（4 BOT 的根因）。
     dirty_run = git(["-c", "core.autocrlf=%s" % _eol_pin(root_path),
                      "-c", "status.showUntrackedFiles=normal",
+                     # 1 BOT 实攻：`.git/config` 里 `diff.ignoreSubmodules=all` 会让
+                     # status 对子模块里的真实改动闭嘴 —— 主仓报 ok=True/干净，
+                     # 而子模块里文件确实改过。子模块改动也是"树 != HEAD"，必须显形。
+                     "-c", "diff.ignoreSubmodules=none",
                      "status", "--porcelain", "--untracked-files=all"],
                     cwd=str(root_path))
     if (head_run is None or dirty_run is None
