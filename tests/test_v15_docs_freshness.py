@@ -9,6 +9,7 @@
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -80,6 +81,22 @@ class TestDocsStayFresh(unittest.TestCase):
                       f"README 没写现算的 {total} 条规则（实际 {groups}）")
         self.assertIn(f"响应头安全项（{groups['header']}）", text,
                       f"README 的分类计数与 ACTIONS 不符：应为 {groups}")
+
+    def test_no_git_switch_is_documented_and_works(self):
+        """V2/2 BOT：`unknown-commit` 这条形态谁都造不出来（工具自带绝对路径候选），
+        而 `CYBERMATE_NO_GIT=1` 这个开关一直没人写进文档 —— 文档声称了一个验不了的状态。
+        """
+        manual = (PROJECT_ROOT / "docs" / "使用手册.md").read_text(encoding="utf-8")
+        self.assertIn("CYBERMATE_NO_GIT=1", manual,
+                      "手册没写怎么复现 unknown-commit：这条形态凭据不可自证")
+
+        env = dict(os.environ, CYBERMATE_NO_GIT="1")
+        proc = subprocess.run(
+            [sys.executable, "-m", "src.report", "data/real/py_httpbin_post.raw", "--no-timestamp"],
+            cwd=str(PROJECT_ROOT), capture_output=True, text=True, env=env)
+        self.assertEqual(proc.returncode, 0, proc.stderr[-200:])
+        self.assertIn("unknown-commit", proc.stdout,
+                      "文档让用户这么跑，但跑出来不是 unknown-commit —— 文档与实现分家")
 
 
 if __name__ == "__main__":
