@@ -226,12 +226,32 @@ def main():
     # 门禁目录是可注入输入（CYBERMATE_TOOLS_DIR）：可注入的东西不进指纹，等于指纹只覆盖一半。
     # 5 BOT：git 不可用时原实现打印「工作树 干净」——把"判不出来"说成"干净"，
     # 与本项目的红线（判不出就说判不出）冲突。这里三态：有未提交改动 / 干净 / 未知。
+    untracked_n = len(anchor.get("untracked") or [])
+    ignored_n = len(anchor.get("ignored") or [])
     if not git_ok:
         tree_state = "未知（%s）" % (anchor_reason or "git 不可用")
+    elif dirty:
+        tree_state = "有未提交改动"
+    elif untracked_n:
+        # 4 BOT ①：拆量后 `??` 不进 dirty，于是"有未跟踪文件"的树会打「干净」——
+        # 那正是第三轮 `GIT_CONFIG_COUNT` 攻击要伪造的状态，现在成了正常路径。
+        # 状态词是闭集，所以加一个词，而不是在 "干净" 后面加括号。
+        tree_state = "有未跟踪文件"
     else:
-        tree_state = "有未提交改动" if dirty else "干净"
+        tree_state = "干净"
     print(f"[STATE] HEAD {head} ｜ 工作树 {tree_state}"
           f" ｜ 门禁目录 {gate_dir}")
+    # 1 BOT：锚是**每 worktree** 的（linked worktree 各有自己的 HEAD），
+    # 报告里不带路径，两份报告无法对账。打在单独一行，避免改坏既有 STATE 断言。
+    print(f"[TREE] {ROOT}")
+    if git_ok and untracked_n:
+        print("[UNTRACKED] %d 个未跟踪文件（例：%s）——本进程用最小环境跑 git，"
+              "看不到全局 ignore 规则，是不是构建产物请自行判断"
+              % (untracked_n, (anchor.get("untracked") or [""])[0]))
+    # 「干净」不该被读成"没有多余文件"：被排除规则忽略的未跟踪文件单独一行（4 BOT 穿甲②）。
+    if git_ok and ignored_n:
+        print("[IGNORED] %d 个未跟踪文件被排除规则忽略（细节见下方 WARN）——"
+              "「干净」只表示跟踪文件与 HEAD 一致" % ignored_n)
     if not git_ok:
         print("[WARN] 锚点判不出：%s" % (anchor_reason or "git 不可用"))
         # 1 BOT（v1.5 白盒复核）实测：这里原来只打 WARN 就继续，末行照样打印
@@ -249,8 +269,17 @@ def main():
         print("[WARN] %s" % anchor["note"])
     # 「通过时也出声」：门禁能判锚，但它不防伪造的 git 可执行文件（1 BOT / 4 BOT 都攻过）。
     # 边界用断言句式写，比让人以为"绿灯=锚不可伪造"安全（4 BOT 的建议原文）。
+    # 4 BOT ④：这句原来硬编码「已用 .git 裸文件做第二意见交叉校验」，而 reftable 仓库上
+    # 第二意见根本没跑（note 里正说着"未经交叉校验"）—— 同一份输出两句话互相打脸。
+    # 现在由 anchor["crosscheck"] 决定措辞，不再靠猜。
+    crosscheck = anchor.get("crosscheck")
+    if crosscheck == "files":
+        boundary = "（HEAD 已用 .git 裸文件做第二意见交叉校验）"
+    else:
+        boundary = ("（本树 HEAD **未经**文件级交叉校验：ref 存储不是 files 或读不到 .git/HEAD，"
+                    "此处的 head 全部来自 git 二进制）")
     print("[信任边界] 锚点只证明「跑 git 的那一刻这棵树是这样」，不证明「跑的人没换过 git」"
-          "（HEAD 已用 .git 裸文件做第二意见交叉校验）")
+          + boundary)
     print()
 
     gates = discover_gates()

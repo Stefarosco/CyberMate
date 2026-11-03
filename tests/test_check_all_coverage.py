@@ -196,7 +196,7 @@ class TestGateSelfRegistration(unittest.TestCase):
         评审方拿到一段输出就能确认它验的是哪棵树；否则"我看的是旧锚"这种事会反复发生。
         """
         match = re.search(
-            r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动) ｜ 门禁目录 (.+)$",
+            r"^\[STATE\] HEAD ([0-9a-f]{7,}) ｜ 工作树 (干净|有未提交改动|有未跟踪文件) ｜ 门禁目录 (.+)$",
             self.output, re.M)
         if match is None:
             # v1.5：git 不可用时门禁必须写「HEAD unknown ｜ 工作树 未知（git 不可用）」
