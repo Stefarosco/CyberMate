@@ -25,7 +25,7 @@ import gitinfo  # noqa: E402
 # 不许用裸 "git"：本机 PATH 上的 /mingw64/bin/git 会间歇 Permission denied，
 # 测试就会随环境红/绿（V2 在默认 PATH 下实测 5 条 error）。找得到才跑，找不到就 skip。
 _GIT_BIN = gitinfo.git_bin()
-GIT = [_GIT_BIN or "git", "-c", "user.name=t", "-c", "user.email=t@t"]
+GIT = [_GIT_BIN, "-c", "user.name=t", "-c", "user.email=t@t"]   # 不用 None 兜底：找不到就 skip
 
 
 def _need_git(case):

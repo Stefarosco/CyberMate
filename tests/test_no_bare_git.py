@@ -20,10 +20,10 @@ tests/ 下的任何一处                                        # 只扫了 src
 os.system("git rev-parse --short HEAD")                  # 连 subprocess 都不过
 asyncio.create_subprocess_exec("git", "status")          # 首参是裸程序名
 ```
-**不追的三种是数据流，不是写法**：`GIT = ["git", …]` 变量别名、`f"git {x}"`、
-`CMD = "git …"` 配 `shell=True` —— ast 单点扫描本来就管不了别名与拼接，
-硬追要写污点分析，收益不抵复杂度。这条写在注释里，是让人知道边界在哪，
-不是给人留后门：真要写这三种，review 时看得见。
+**别名已纳入**（v1.5 之后）：`GIT = ["git", …]`、`CMD = "git …"` 这类赋值右侧是裸 git 的写法，
+现在一起报 —— 实测它能绕过所有调用点扫描（`tests/test_v15_anchor_evidence.py` 就是这么漏的，
+默认 PATH 下 5 条 error）。**仍不追的是真数据流**：`f"git {x}"` 拼接、跨函数传递的字符串。
+那要写污点分析，收益不抵复杂度；边界写在这里，review 时看得见。
 """
 
 import ast
@@ -83,6 +83,30 @@ def _bare_git_call(node):
     return None
 
 
+def _bare_git_alias(node):
+    """`GIT = ["git", …]` / `CMD = "git status"` —— 变量级别名，调用点扫描看不见。
+
+    6 号案：`tests/test_v15_anchor_evidence.py` 用 `GIT = ["git", …]` 再 `run(GIT + args)`，
+    本守卫完全没报；在默认 PATH（`/mingw64/bin/git` 会 Permission denied）下直接 5 条 error。
+    别名是**写法的起点**，不是不可追的数据流：判据只看赋值右侧是不是裸 git。
+    """
+    if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+        return None
+    value = getattr(node, "value", None)
+    if value is None:
+        return None
+    if isinstance(value, (ast.List, ast.Tuple)) and value.elts:
+        head = _literal_str(value.elts[0])
+        if head is not None and os.path.basename(head).lower() in GIT_NAMES:
+            return "序列别名（后续拿它拼命令）"
+    text = _literal_str(value)
+    if text is not None and text.strip():
+        first_word = text.strip().split()[0].strip("\"'")
+        if os.path.basename(first_word).lower() in GIT_NAMES:
+            return "字符串别名（后续多半配 shell=True）"
+    return None
+
+
 class TestNoBareGit(unittest.TestCase):
     def test_every_git_call_goes_through_the_resolver(self):
         offenders = []
@@ -98,7 +122,7 @@ class TestNoBareGit(unittest.TestCase):
                     offenders.append("%s: 解析失败（%s）" % (path.relative_to(ROOT), exc))
                     continue
                 for node in ast.walk(tree):
-                    shape = _bare_git_call(node)
+                    shape = _bare_git_call(node) or _bare_git_alias(node)
                     if shape:
                         offenders.append("%s:%d: %s —— %s"
                                          % (path.relative_to(ROOT), node.lineno,
@@ -120,9 +144,11 @@ class TestNoBareGit(unittest.TestCase):
             'os.popen("git status")',
             'asyncio.create_subprocess_exec("git", "status")',
             'asyncio.create_subprocess_shell("git status")',
+            'GIT = ["git", "-c", "user.name=t"]',              # 序列别名
+            'CMD = "git rev-parse --short HEAD"',               # 字符串别名
         ]
         for code in samples:
-            hits = [n for n in ast.walk(ast.parse(code)) if _bare_git_call(n)]
+            hits = [n for n in ast.walk(ast.parse(code)) if _bare_git_call(n) or _bare_git_alias(n)]
             self.assertTrue(hits, "守卫认不出这种写法：%s" % code)
         safe = [
             'subprocess.run([exe, "rev-parse"])',        # 经过解析器
@@ -130,9 +156,11 @@ class TestNoBareGit(unittest.TestCase):
             'subprocess.run("git2 foo")',
             'os.system("gitleaks detect")',
             'asyncio.create_subprocess_exec(exe, "status")',
+            'GIT = [git_bin(), "-c", "user.name=t"]',            # 经过解析器的别名
+            'CMD = "gitleaks detect"',
         ]
         for code in safe:
-            hits = [n for n in ast.walk(ast.parse(code)) if _bare_git_call(n)]
+            hits = [n for n in ast.walk(ast.parse(code)) if _bare_git_call(n) or _bare_git_alias(n)]
             self.assertEqual(hits, [], "误伤：%s" % code)
 
 
