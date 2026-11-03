@@ -109,5 +109,14 @@ class TestCurlUrlMetadata(unittest.TestCase):
         self.assertIn("正文", str(ctx.exception))
 
 
+    def test_meta_without_hash_is_named(self):
+        """2 BOT：照手册抄成 `curl_url:`（漏了 `#`）时，报错要点名这个错，不是笼统"格式不支持"。"""
+        from src import loader
+        data = b"curl_url: https://example.com/" + bytes([10]) + b"HTTP/1.1 200 OK" + bytes([13, 10, 13, 10])
+        with self.assertRaises(loader.UnknownFormatError) as ctx:
+            loader.detect_format(data)
+        self.assertIn("缺少开头的 `#`", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

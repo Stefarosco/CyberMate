@@ -350,6 +350,9 @@ def _strip_leading_meta(data: bytes) -> bytes:
     return b"".join(lines[index:])
 
 
+_META_LINE_NO_HASH = re.compile(rb"(?im)^[ \t]*(?:curl_)?url[ \t]*:[ \t]*https?://\S*[ \t]*\r?$")
+
+
 def detect_format(data: bytes) -> str:
     """按规格 §2.1 的五条判据识别格式，先匹配先赢；都不匹配抛 UnknownFormatError。"""
     raw = data
@@ -385,6 +388,13 @@ def detect_format(data: bytes) -> str:
     hint = ""
     if raw != data:
         hint = "（已剥离开头的 `# curl_url:` 元数据行，剩下的内容仍不是五种格式之一）"
+    # 2 BOT：写成 `curl_url: https://…`（漏了 `#`）时只得到笼统的"格式不支持"——
+    # 这种错最容易发生在照着手册抄的时候，所以要点名。
+    for line in raw.decode("latin-1").splitlines():
+        if _META_LINE_NO_HASH.match(line.encode("latin-1")):
+            hint += ("（这一行像元数据但缺少开头的 `#`：正确写法是 "
+                     "`# curl_url: <完整 URL>`）")
+            break
     raise UnknownFormatError(f"无法识别输入格式；支持：{describe_formats()}{hint}")
 
 

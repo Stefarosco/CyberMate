@@ -287,6 +287,24 @@ class TestIgnoredSourceWordingIsHonest(unittest.TestCase):
 
 
 
+class TestRenameEntriesAreOneThing(unittest.TestCase):
+    """4 BOT：`-z` 下重命名条目占两段（`R  new\\0old\\0`），当成两条会多出一个"无状态码路径"。"""
+
+    def setUp(self):
+        _need_git(self)
+        self.tmp = tempfile.mkdtemp(prefix="cm-ren-")
+
+    def test_staged_rename_counts_once(self):
+        repo = make_repo(self.tmp)
+        run(["mv", "a.txt", "b.txt"], repo)          # 暂存的重命名
+        report = gitinfo.anchor_report(repo)
+        self.assertTrue(report.get("ok"), report)
+        dirty = report.get("dirty") or ""
+        self.assertIn("R  b.txt <- a.txt", dirty, f"重命名没被读成一条（dirty={dirty!r}）")
+        self.assertEqual(len([ln for ln in dirty.splitlines() if ln.strip()]), 1,
+                         f"重命名被切成了多条（dirty={dirty!r}）")
+
+
 class TestNestedGitignoreIsLocated(unittest.TestCase):
     """4 BOT：规则写在 `src/.gitignore`（根目录没有 .gitignore）时，note 仍写「来源不在本仓库」。"""
 

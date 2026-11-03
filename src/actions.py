@@ -688,7 +688,8 @@ _EXPIRES_ANALYTICS = Action(
     verdict="ignore", who="产品或运营",
     how="统计/分析类 cookie 保留长期有效期即可，无需调整",
     verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE '_ga|_gid|_fbp'",
-    impact="长期有效属这类 cookie 的常态，不影响安全。",
+    impact="统计/分析/广告类 Cookie 长期有效是常态（例如 _ga、_gcid、NID），不影响安全；"
+            "若这是业务 Cookie（如登录态、购物车），请按上方「会话 Cookie」那条处理。",
 )
 
 _EXPIRES_SESSION = Action(

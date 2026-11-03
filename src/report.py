@@ -635,7 +635,8 @@ def decision_blocks(results, meta) -> dict:
         ]
         headline = headline.replace(
             "条可忽略",
-            f"条可忽略（其中 {len(analytics_ignored)} 条为分析类 Cookie 的正常配置）",
+            f"条可忽略（其中 {len(analytics_ignored)} 条为长期有效期 Cookie 的正常配置——"
+            "分析/统计类通常会这么设，但不全是分析类，逐条见 rationale）",
             1,
         )
     return {

@@ -141,6 +141,33 @@ def _exclude_sources(root):
     return sources
 
 
+def _split_status_z(stdout):
+    """把 `git status --porcelain -z` 切成 (tracked, untracked)。
+
+    **重命名/复制条目占两段**：`R  new\0old\0`。当成两条会把原路径读成"没有状态码的脏条目"
+    （4 BOT 实测），所以按状态码的第一位吃掉第二段。路径仍然原样，不加引号。
+    """
+    entries = (stdout or "").split("\0")
+    tracked, untracked = [], []
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        index += 1
+        if not entry.strip():
+            continue
+        code = entry[:2]
+        if code and code[0] in ("R", "C"):
+            old_path = entries[index] if index < len(entries) else ""
+            index += 1
+            tracked.append("%s %s <- %s" % (code, entry[3:], old_path) if old_path else entry)
+            continue
+        if entry.startswith("?? "):
+            untracked.append(entry[3:])
+        else:
+            tracked.append(entry)
+    return tracked, untracked
+
+
 def _locate_ignore_rules(root, ignored, limit=3):
     """逐个 ignored 条目问 `git check-ignore -v`，返回「规则文件:行号（模式）」清单。
 
@@ -497,9 +524,7 @@ def _anchor_report(root):
     # 这在语义上也更准：未跟踪文件不属于这个提交，它不改变"树 == HEAD"这件事。
     # `-z` 输出的条目是 "XY path"（路径**不加引号、不转义**）：含空格/中文的文件名也能原样读出。
     # 4 BOT：-porcelain 默认会给这类路径加双引号，untracked 字段里连引号一起带出去。
-    dirty_entries = [entry for entry in dirty_run.stdout.split("\0") if entry.strip()]
-    tracked = [entry for entry in dirty_entries if not entry.startswith("?? ")]
-    untracked = [entry[3:] for entry in dirty_entries if entry.startswith("?? ")]
+    tracked, untracked = _split_status_z(dirty_run.stdout)
     # 4 BOT ⑤：note 原来把「未跟踪」也拼进来（5 段 `；`、150+ 字符），
     # 「若不是你自己设的，说明它们被改过」会黏在未跟踪那句后面，读起来像在指控它。
     # 现在 note 只讲「被排除规则藏了什么」，未跟踪由 check_all 单独打一行。
