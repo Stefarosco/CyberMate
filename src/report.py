@@ -40,11 +40,13 @@ try:                                             # 包内运行（python -m src.
     from . import actions as ac
     from . import analyzer as az
     from . import loader as ld
+    from .gitinfo import anchor_report as _anchor_report
     from .gitinfo import git as _git
 except ImportError:                              # 脚本直跑（python src/report.py）
     import actions as ac                         # type: ignore[no-redef]
     import analyzer as az                        # type: ignore[no-redef]
     import loader as ld                          # type: ignore[no-redef]
+    from gitinfo import anchor_report as _anchor_report  # type: ignore[no-redef]
     from gitinfo import git as _git              # type: ignore[no-redef]
 
 # ---------------------------------------------------------------------------
@@ -108,8 +110,8 @@ KNOWN_LIMITATIONS = (
     "curl -v 不承载正文：适配器按「无正文」处理，并把 [data not shown] 记进 notes。",
     "raw 的请求/响应分界按声明长度消费后再找状态行；正文里恰有一行以 HTTP/ 开头"
     "且声明长度不可用时，可能误判分界。",
-    "HAR 不补 Content-Length：源报文没有定界信息时正文只存在于原始字节里，"
-    "因此依赖定界的规则（如请求带正文）不会触发。",
+    "HAR 不补 Content-Length：适配器不伪造头，源报文没有定界信息时正文不落进原始字节里；"
+    "但条目声明了 postData 时 `request.get-with-body` 仍会触发（判据取自 postData，不是 CL）。",
     "HTTP/2、HTTP/3 的版本串会被归一（`h2`/`h3`/`h2c`/`HTTP/2` → `HTTP/2.0` 等）才能通过"
     "请求行校验；本工具不实现长连接与帧层语义（HAR 里的 h2 头已经是解码后的明文头）。",
     "Burp 的 <url>/<host>/<mimetype>/<extension>/<comment> 只进 notes，不参与判定。",
@@ -507,11 +509,14 @@ def git_commit(root=None) -> str:
     commit = (rev.stdout or "").strip()
     if rev.returncode != 0 or not commit:
         return "not-a-git-worktree"      # git 能跑，但这里确实不是工作树
-    status = _git(["status", "--porcelain"], cwd=str(here))
-    if status is None:
-        return commit + "+unknown-state"
-    dirty = (status.stdout or "").strip()
-    return commit + ("+dirty" if dirty else "")
+    # 脏判据与门禁**同源**：都走 `gitinfo.anchor_report`。
+    # 原来这里自己跑了一次 `git status`（没钉 core.autocrlf），于是新检出的干净树会写成
+    # `+dirty`，而同一时刻 `check_all.py` 打的是「工作树 干净」——两个自家工具结论相反；
+    # 而且这个差别依赖 stat 缓存（手动跑一次 status 之后再跑就变干净）。
+    anchor = _anchor_report(here)
+    if not anchor.get("ok"):
+        return commit + "+unknown-state"     # 判不出就说判不出，不许冒充干净
+    return commit + ("+dirty" if (anchor.get("dirty") or "").strip() else "")
 
 
 def input_digest(path) -> str:
@@ -619,7 +624,8 @@ def decision_blocks(results, meta) -> dict:
             break
     headline = ac.summary_line(
         findings, inputs=meta["summary"]["ok"],
-        optional_hardening=sum(1 for f in findings if ac.is_optional_hardening(f)))
+        optional_hardening=sum(1 for f in findings if ac.is_optional_hardening(f)),
+        failed=meta["summary"].get("failed", 0))
     if suppressed:
         # 总数必须与 analyze() 的 findings 数一致（137），分析类 cookie 只注明、不扣减
         analytics_ignored = [

@@ -109,11 +109,23 @@ def _exclude_sources(root):
     4 BOT 穿甲②：`.git/info/exclude` 写一行、或 `.git/config` 里指一个
     `core.excludesFile`，未跟踪文件就从 `status` 里消失。这是 git 语义不是配置开关，
     最小环境和 `-c` 都拦不住，只能**点名**。
+
+    **路径必须问 git 自己**（`rev-parse --git-path info/exclude`），不能拼
+    `<gitdir>/info/exclude`：linked worktree 的 gitdir 是 `.git/worktrees/<n>`，
+    而 exclude 文件在 **common** `.git/info/exclude`。4 BOT 实测：自己拼路径时
+    21 个工作树**全部**点错地方，还把「我没找到」写成「来源不在本仓库」。
     """
     sources = []
-    git_dir = _git_dir(root)
-    if git_dir is not None:
-        info = git_dir / "info" / "exclude"
+    proc = git(["rev-parse", "--git-path", "info/exclude"], cwd=str(root))
+    info = None
+    if proc is not None and proc.returncode == 0 and (proc.stdout or "").strip():
+        info = Path(proc.stdout.strip())
+        if not info.is_absolute():
+            info = Path(root) / info
+    if info is None:                      # 兜底：问不到就按普通仓库拼（单仓库仍是常见情形）
+        git_dir = _git_dir(root)
+        info = (git_dir / "info" / "exclude") if git_dir is not None else None
+    if info is not None:
         try:
             if info.is_file():
                 effective = [line for line in
@@ -127,6 +139,29 @@ def _exclude_sources(root):
     for origin, value in _git_config_all(root, "core.excludesFile"):
         sources.append("core.excludesFile=%s（来源 %s）" % (value, origin))
     return sources
+
+
+def _sparse_file_present(root):
+    """`info/sparse-checkout` 这个文件在不在、非不非空（**不代表 sparse 真的开着**）。
+
+    单独问一句是为了把两种情形分开（5 BOT）：① 有人在伪造 sparse（文件写了、开关没开）；
+    ② 根本没开 sparse，只是拿 skip-worktree 藏改动。两者的 reason 原来逐字相同，
+    读者分不出「有人想绕过门禁」和「有人藏了改动」。
+    """
+    proc = git(["rev-parse", "--git-path", "info/sparse-checkout"], cwd=str(root))
+    path = None
+    if proc is not None and proc.returncode == 0 and (proc.stdout or "").strip():
+        path = Path(proc.stdout.strip())
+        if not path.is_absolute():
+            path = Path(root) / path
+    if path is None:
+        git_dir = _git_dir(root)
+        path = (git_dir / "info" / "sparse-checkout") if git_dir is not None else None
+    try:
+        return bool(path is not None and path.is_file()
+                    and path.read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        return False
 
 
 def _sparse_enabled(root):
@@ -314,11 +349,16 @@ def _anchor_report(root):
         return {"head": "unknown", "dirty": "", "ok": False, "reason": reason}
 
     head_run = git(["rev-parse", "--short", "HEAD"], cwd=str(root_path))
-    # 4 BOT ③：新检出的树索引 stat 缓存是冷的，**第一次 status 会把所有跟踪文件报成 " M"**
-    # （实测：新 worktree 首跑 dirty 有 100+ 行，`update-index --refresh` 之后为空），
-    # 于是干净树被判脏、而且同一棵树连跑两次结论不同。锚点的全部价值就是"同一棵树同一个答案"。
-    # 先刷新 stat 缓存；失败也无害（只是回到旧行为，不会把脏报干净）。
-    git(["update-index", "--refresh"], cwd=str(root_path))
+    # 这里原来有一行 `git update-index --refresh`（为了压"新检出树首轮假脏"）。
+    # 删掉的理由有两条，都是实测：
+    #   ① 它不是病因。真病因是最小环境裁掉了全局 `core.autocrlf`（本机 true），
+    #      于是「索引 LF / 工作区 CRLF」被判成改动 —— 修它的是下面的 `_eol_pin`。
+    #      实测：autocrlf=false → ` M b.txt`（1 行）；autocrlf=true → 0 行；
+    #      refresh 之后再按 false 跑 → 仍是 1 行（refresh 根本救不了这个场景）。
+    #   ② 它本身就是写手。`--no-optional-locks` 挡不住显式的 update-index，
+    #      留着就是"一边防写回、一边自己写"，还会在 21 棵树共享的仓库里抢 index.lock。
+    # 现在取证全程只读：`git()` 统一前置 `--no-optional-locks`。
+
     # 显式钉住「未跟踪即脏」这一半：`ls-files -v` 看不见未跟踪文件，那半完全靠
     # status 的默认值，而默认值可被任何配置层改掉（4 BOT 的根因）。
     dirty_run = git(["-c", "core.autocrlf=%s" % _eol_pin(root_path),
@@ -374,6 +414,12 @@ def _anchor_report(root):
             note = ("合法 sparse-checkout：%d 条 skip-worktree，工作树状态只覆盖已检出路径"
                     % len(skip))
         else:
+            if _sparse_file_present(root_path):
+                # 文件写了、开关没开 —— 这是**伪造**的 sparse，不是"合法工作流"
+                return {"head": head, "dirty": "", "ok": False,
+                        "reason": ("非法 sparse-checkout（文件在、开关没开）：`info/sparse-checkout` 非空，"
+                                   "但 `core.sparseCheckout` 不为 true；索引里有 %d 个 skip-worktree 条目"
+                                   "（例：%s）—— 这是隐藏改动" % (len(skip), skip[0]))}
             return {"head": head, "dirty": "", "ok": False,
                     "reason": ("索引里有 %d 个 skip-worktree 条目，但没开 sparse-checkout —— "
                                "这是隐藏改动（例：%s）" % (len(skip), skip[0]))}
@@ -436,5 +482,16 @@ def git(args, cwd=None, timeout=30):
     exe = git_bin()
     if exe is None:
         return None
-    return subprocess.run([exe] + list(args), cwd=cwd, capture_output=True,
+    argv = [exe]
+    # 中文文件名不许被转义成八进制（`"\344\275..."`）：2 BOT 黑盒实测，
+    # [UNTRACKED] 里客户读不出是哪个文件。core.quotePath=false 是只影响输出的开关。
+    argv.extend(["-c", "core.quotePath=false"])
+    # 取证不能改被取证对象：`git status` 会顺手刷新 stat 缓存并**写回索引**，
+    # 于是「跑一次门禁」就动了那棵树（4 BOT：门禁只取样一次，取样本身是写操作）。
+    # `--no-optional-locks` 让这些可选刷新不落盘。
+    # 例外不再需要：全模块只发只读命令（status / ls-files / rev-parse / config /
+    # sparse-checkout list / cat-file / show-toplevel），没有任何写索引的调用。
+    argv.append("--no-optional-locks")
+    argv.extend(args)
+    return subprocess.run(argv, cwd=cwd, capture_output=True,
                           text=True, timeout=timeout, env=_clean_env())

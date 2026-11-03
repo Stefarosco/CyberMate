@@ -465,7 +465,7 @@ def group_findings(findings):
     return groups
 
 
-def summary_line(findings, *, inputs: int, optional_hardening: int = 0) -> str:
+def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: int = 0) -> str:
     """M1 第一块：一句话结论（人话，带数字，不出现规则 id）。
 
     **唯一出处**：Markdown 与 HTML 都读这里。曾经 render_markdown 自己又算了一遍，
@@ -474,6 +474,11 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0) -> str:
     """
     total = len(findings)
     if total == 0:
+        # 2 BOT 黑盒：输入全部读失败时，这里原来写「0 份报文没有发现信号」——
+        # 与同一页上方「成功 0 / 失败 1」自相矛盾，等于把"没读到"说成"没问题"。
+        if failed:
+            return (f"{inputs} 份可判定的报文没有发现信号；另有 {failed} 份读取失败，"
+                    "失败的部分没有任何结论（不是'没问题'）。")
         return f"{inputs} 份报文没有发现信号。"
     groups = group_findings(findings)
     # 四个数一律从分组计数取——禁止写字面量：桶每拆一次，汇总句就得跟着错一次

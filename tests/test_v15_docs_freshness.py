@@ -65,6 +65,22 @@ class TestDocsStayFresh(unittest.TestCase):
                       "报告的检查范围必须说明 HAR 的起始行是重建的（文件里搜不到），"
                       "否则「都能逐字搜到」就是过度承诺")
 
+    def test_readme_rule_count_matches_actions(self):
+        """README 第一屏就写规则条数，它与 ACTIONS 脱钩过一次（33 vs 34，8/21 vs 8/22）。
+
+        对外文档错一个分母，客户按 33 条核对就会以为工具漏跑了一条。
+        """
+        import actions
+        groups = {}
+        for rid in actions.ACTIONS:
+            groups[rid.split(".")[0]] = groups.get(rid.split(".")[0], 0) + 1
+        total = len(actions.ACTIONS)
+        text = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"**{total} 条规则**", text,
+                      f"README 没写现算的 {total} 条规则（实际 {groups}）")
+        self.assertIn(f"响应头安全项（{groups['header']}）", text,
+                      f"README 的分类计数与 ACTIONS 不符：应为 {groups}")
+
 
 if __name__ == "__main__":
     unittest.main()
