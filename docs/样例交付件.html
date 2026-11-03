@@ -32,7 +32,7 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 </head>
 <body>
 <h1>CyberMate 分析报告</h1>
-<p class="meta">生成时间：未记录 ｜ 工具版本：1.5.0（规则集 2026.12，提交 a4e0f58） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）<br><strong>通道未判定：2 项</strong>（HSTS 类规则对这些输入未检查——没报不代表没问题；用 <code>--https-hint yes/no</code> 可指定；其中 2 项响应头含 <code>Strict-Transport-Security</code> 或 <code>Alt-Svc</code>（含 :443），可作为你判断通道的线索，但不是传输层证据）</p>
+<p class="meta">生成时间：未记录 ｜ 工具版本：1.5.0（规则集 2026.12，提交 ef68118+dirty） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）<br><strong>通道未判定：2 项</strong>（HSTS 类规则对这些输入未检查——没报不代表没问题；用 <code>--https-hint yes/no</code> 可指定；其中 2 项响应头含 <code>Strict-Transport-Security</code> 或 <code>Alt-Svc</code>（含 :443），可作为你判断通道的线索，但不是传输层证据）</p>
 <h2>结论</h2>
 <p>2 份报文共 22 条信号：1 条要立刻处理、5 条尽快修、5 条可选加固、9 条加固建议（有空再修）、2 条可忽略。五项相加等于总数（5 + 9 = 14 条 optional）；下面按影响排序列出该动手的部分。</p>
 <blockquote><p><strong>检查范围</strong>：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，共 34 条规则。证据出处按容器不同：raw / curl / legacy（本工具的标记文本）是原文（可在文件里逐字搜到）；Burp(XML) 是解码后的报文文本（`base64=&quot;true&quot;` 的元素在文件里是 base64 串，搜不到明文）；HAR 是按 name/value 重建的头行（头字段的 name 与 value 都能在文件里逐字搜到）；HAR 的<strong>起始行/状态行</strong>（如 `HTTP/1.1 200 OK`）由 `httpVersion` + `status` + `statusText` 三个字段重建，文件里搜不到这行原文——这也是重建。</p><p><strong>不检查</strong>：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、不判断业务逻辑缺陷，也看不到抓包里没出现的响应。HAR 的 `cookies` / `queryString` 数组不参与判定（只看头行与 URL 原文，见输入注记）。</p><p><strong>结论性质</strong>：这是配置层信号 + 整改建议，不是漏洞报告；severity 的 high 表示「影响大、修复成本低，建议立刻处理」，<strong>不等于本站已经被利用</strong>。</p></blockquote>
@@ -135,7 +135,7 @@ Content-Security-Policy-Report-Only</td></tr><tr><td><code>header.missing-permis
 <ol>
 <li>curl -v 不承载正文：适配器按「无正文」处理，并把 [data not shown] 记进 notes。</li>
 <li>raw 的请求/响应分界按声明长度消费后再找状态行；正文里恰有一行以 HTTP/ 开头且声明长度不可用时，可能误判分界。</li>
-<li>HAR 不补 Content-Length：源报文没有定界信息时正文只存在于原始字节里，因此依赖定界的规则（如请求带正文）不会触发。</li>
+<li>HAR 不补 Content-Length：适配器不伪造头，源报文没有定界信息时正文不落进原始字节里；但条目声明了 postData 时 `request.get-with-body` 仍会触发（判据取自 postData，不是 CL）。</li>
 <li>HTTP/2、HTTP/3 的版本串会被归一（`h2`/`h3`/`h2c`/`HTTP/2` → `HTTP/2.0` 等）才能通过请求行校验；本工具不实现长连接与帧层语义（HAR 里的 h2 头已经是解码后的明文头）。</li>
 <li>Burp 的 &lt;url&gt;/&lt;host&gt;/&lt;mimetype&gt;/&lt;extension&gt;/&lt;comment&gt; 只进 notes，不参与判定。</li>
 <li>正文为 gzip/deflate 时解压后只查敏感字段字面量（证据仍取 Content-Encoding 那一行原文，解压内容不进报告）；br/zstd 标准库无实现，仍记 not-applicable 并写明编码名。</li>
