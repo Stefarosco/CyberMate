@@ -335,8 +335,31 @@ def _looks_like_raw(text: str) -> bool:
     return False
 
 
+# `# curl_url: <URL>` 这类元数据行可以出现在报文任意位置（含**首行**）。
+# 2 BOT 黑盒：放在首行时整份输入被判「无法识别格式」——标记明明是我们让用户写的，
+# 却因为它在第一行把格式识别搞崩了。识别前先把**开头连续的**元数据行剥掉。
+_META_LINE = re.compile(rb"(?i)^[ \t]*#[ \t]*(?:curl_)?url[ \t]*:[ \t]*https?://\S*[ \t]*\r?$")
+
+
+def _strip_leading_meta(data: bytes) -> bytes:
+    """剥掉开头连续的 `# curl_url:` 元数据行（逐行做，免得被换行符转义坑到）。"""
+    lines = data.splitlines(keepends=True)
+    index = 0
+    while index < len(lines) and _META_LINE.match(lines[index]):
+        index += 1
+    return b"".join(lines[index:])
+
+
 def detect_format(data: bytes) -> str:
     """按规格 §2.1 的五条判据识别格式，先匹配先赢；都不匹配抛 UnknownFormatError。"""
+    raw = data
+    data = _strip_leading_meta(data)
+    if not data.strip():
+        raise UnknownFormatError(
+            "这份输入里只有 `# curl_url:` 元数据行、没有报文正文。"
+            "元数据是**附加**在抓包上的，请把抓包内容一起放进来"
+            "（或把这一行放到报文末尾/请求行之后，两种位置都支持）。"
+        )
     if _looks_like_har(data):
         return "har"
     text = data.decode("latin-1")
@@ -359,7 +382,10 @@ def detect_format(data: bytes) -> str:
             "请改抓同一次请求的 HAR（浏览器 DevTools / Burp 导出）或 curl -v 文本，"
             "那种输入里的头行才能被检查。"
         )
-    raise UnknownFormatError(f"无法识别输入格式；支持：{describe_formats()}")
+    hint = ""
+    if raw != data:
+        hint = "（已剥离开头的 `# curl_url:` 元数据行，剩下的内容仍不是五种格式之一）"
+    raise UnknownFormatError(f"无法识别输入格式；支持：{describe_formats()}{hint}")
 
 
 # ---------------------------------------------------------------------------
@@ -1319,6 +1345,10 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
     """
     file_path = path if isinstance(path, Path) else Path(path)
     data = file_path.read_bytes()
+    # 开头的 `# curl_url:` 元数据行要被剥掉再交给适配器：detect_format 认了它，
+    # 但 raw 适配器仍会把它当"首行请求行"校验并报「首行不是合法请求行」
+    # （2 BOT 黑盒：标记放首行 → 整份输入失败）。元数据本身留在 data 里供通道判定使用。
+    stripped = _strip_leading_meta(data)
 
     notes: list = []
     if fmt is None:
@@ -1340,10 +1370,10 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
                      "报告拼成「头名: 值」一行（字段可在文件里逐字搜到）")
 
     if source_format == "legacy":
-        canonical_text, raw_bytes = _ADAPTERS["legacy"](data, file_path, notes)
+        canonical_text, raw_bytes = _ADAPTERS["legacy"](stripped, file_path, notes)
         encoding = "latin-1"
     else:
-        adapted = _ADAPTERS[source_format](data, file_path, notes)
+        adapted = _ADAPTERS[source_format](stripped, file_path, notes)
         # v1.5：HAR 适配器除了正文，还要交回"解析时看到的结构化事实"（数组被忽略、
         # postData 是否声明正文）。别的适配器只返回文本，两种形状在这里归一。
         if isinstance(adapted, tuple):

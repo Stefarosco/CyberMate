@@ -994,13 +994,12 @@ def render_markdown(results, *, meta) -> str:
         total_n = len(gathered_all)
         inputs_n = meta["summary"]["ok"]
         assert (must_n + should_all + optional_fine + optional_total + ignore_n) == total_n,             "结论句五段必须相加等于总数"
-        blocks["headline"] = (
-            f"{inputs_n} 份报文共 {total_n} 条信号："
-            f"{must_n} 条要立刻处理、{should_all} 条尽快修、"
-            f"{optional_total} 条可选加固、{optional_fine} 条加固建议（有空再修）、{ignore_n} 条可忽略。"
-            f"五项相加等于总数（{optional_total} + {optional_fine} = {optional_n} 条 optional）；"
-            f"下面按影响排序列出该动手的部分。"
-        )
+        # 这里**不再重算** headline：原来这段会把 decision 里那句覆盖掉，于是
+        # `summary_line` 后来加的「另有 N 份读取失败」在 MD/HTML 里永远看不见
+        # （2 BOT 黑盒：1 好 + 1 坏 → 结论句只写成功那份）。
+        # 数字仍然逐个算，作用只剩"五段是否守恒"的断言。
+        assert f"{inputs_n} 份报文共 {total_n} 条信号" in blocks["headline"], (
+            "结论句的成功份数/总数与分组计数不一致：两处口径已经分叉")
     lines.append("## 结论")
     lines.append("")
     lines.append(blocks["headline"])
@@ -2326,8 +2325,8 @@ def main(argv=None) -> int:
         if not results:
             print("错误：没有可判定的输入（0 份报文），这不是「通过」", file=sys.stderr)
         else:
-            print(f"错误：{len(results)} 份输入全部读取失败（{failed_n} 份），"
-                  "本次报告没有任何结论", file=sys.stderr)
+            print(f"错误：{len(results)} 份输入全部读取失败，本次报告没有任何结论",
+                  file=sys.stderr)
     return rc
 
 

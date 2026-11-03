@@ -480,6 +480,11 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
             return (f"{inputs} 份可判定的报文没有发现信号；另有 {failed} 份读取失败，"
                     "失败的部分没有任何结论（不是'没问题'）。")
         return f"{inputs} 份报文没有发现信号。"
+    tail = ""
+    if failed:
+        # 2 BOT：1 好 + 1 坏时 exit=1，但结论句只写「1 份报文共 13 条信号」，
+        # 读者看不出"还有一份没读成"。失败份数必须进结论句。
+        tail = (f"（另有 {failed} 份读取失败，未计入上面的数字——那是没读到，不是没问题）")
     groups = group_findings(findings)
     # 四个数一律从分组计数取——禁止写字面量：桶每拆一次，汇总句就得跟着错一次
     must = len(groups.get("must-fix", ()))
@@ -495,11 +500,11 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
                  f"{ignore} 条可忽略"]
         return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
                 + f"。五项相加等于总数（{hardening} + {fine} = {optional} 条 optional）；"
-                  "下面按影响排序列出该动手的部分。")
+                  "下面按影响排序列出该动手的部分。" + tail)
     parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
              f"{optional} 条有空再修或可选加固", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
-            + "。四项相加等于总数；下面按影响排序列出该动手的部分。")
+            + "。四项相加等于总数；下面按影响排序列出该动手的部分。" + tail)
 
 
 def top_actions(findings, *, limit: int = 10):

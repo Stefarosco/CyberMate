@@ -141,6 +141,33 @@ def _exclude_sources(root):
     return sources
 
 
+def _locate_ignore_rules(root, ignored, limit=3):
+    """逐个 ignored 条目问 `git check-ignore -v`，返回「规则文件:行号（模式）」清单。
+
+    4 BOT：按目录猜"仓库有没有 .gitignore"会漏掉嵌套的 `src/.gitignore`，
+    又把「我没找到」写成「来源不在本仓库」。这里把判断交给 git 自己。
+    """
+    located = []
+    for path in ignored[:limit]:
+        proc = git(["check-ignore", "-v", "--", path], cwd=str(root))
+        if proc is None or proc.returncode != 0:
+            continue
+        line = (proc.stdout or "").strip()
+        if not line:
+            continue
+        # 形如： .gitignore:3:*.pyc<TAB>src/x.pyc   或  <abs>/.git/info/exclude:1:*.log<TAB>a.log
+        rule, _, target = line.partition("\t")
+        bits = rule.rsplit(":", 2)
+        if len(bits) == 3:
+            src, lineno, pattern = bits
+            inside = src.startswith(str(root)) or not src.startswith(("/", "\\"))
+            where = src if inside else "仓库外:" + src
+            located.append("%s:%s（%s）→ %s" % (where, lineno, pattern, target or path))
+        else:
+            located.append(rule)
+    return located
+
+
 def _sparse_file_present(root):
     """`info/sparse-checkout` 这个文件在不在、非不非空（**不代表 sparse 真的开着**）。
 
@@ -369,7 +396,7 @@ def _anchor_report(root):
                      # 只有命令行的 `--ignore-submodules=none` 同时压过这三层，
                      # 所以两层都上：-c 管 diff 家族，命令行开关管 status 自己。
                      "-c", "diff.ignoreSubmodules=none",
-                     "status", "--porcelain", "--untracked-files=all",
+                     "status", "--porcelain", "-z", "--untracked-files=all",
                      "--ignore-submodules=none"],
                     cwd=str(root_path))
     if (head_run is None or dirty_run is None
@@ -438,29 +465,28 @@ def _anchor_report(root):
     # 只需让被藏起来的东西**显形**：`--ignored=matching` 会把它们逐条列成 `!!`。
     ignored = []
     ignored_run = git(["-c", "status.showUntrackedFiles=normal", "status",
-                       "--porcelain", "--ignored=matching"], cwd=str(root_path))
+                       "--porcelain", "-z", "--ignored=matching"], cwd=str(root_path))
     if ignored_run is not None and ignored_run.returncode == 0:
-        ignored = [line[3:] for line in ignored_run.stdout.splitlines()
-                   if line.startswith("!! ")]
+        ignored = [entry[3:] for entry in ignored_run.stdout.split("\0")
+                   if entry.startswith("!! ")]
     sources = _exclude_sources(root_path)
-    legit_repo_ignore = False
+    # 别按目录猜"是不是仓库自带的 .gitignore"（4 BOT 两次打回）：
+    # 根目录没有 .gitignore、规则写在 src/.gitignore 时，猜法会走错分支。
+    # 直接问 git：`check-ignore -v` 会给出「规则文件:行号:模式」，根目录/嵌套/
+    # excludesFile/includeIf 全覆盖。
+    located = _locate_ignore_rules(root_path, ignored)
+    legit_repo_ignore = bool(located) and all(not item.startswith("仓库外") for item in located)
     if ignored or sources:
         parts = []
         if ignored:
             parts.append("有 %d 个被排除规则忽略的未跟踪文件（例：%s）" % (len(ignored), ignored[0]))
         if sources:
             parts.append("排除规则来源：%s" % "、".join(sources))
-        else:
-            # 4 BOT：全新 clone 里唯一来源常常是**仓库自带的 .gitignore**，而这里原来
-            # 一口咬定「来源不在本仓库」—— 把最常见、最合法的情形说成可疑。
-            # 分两种说：仓库内有 .gitignore（合法），否则才是"来源在仓库外且被最小环境裁掉"。
-            has_repo_ignore = (root_path / ".gitignore").is_file()
-            if has_repo_ignore:
-                legit_repo_ignore = True
-                parts.append("其中可能有仓库自带 `.gitignore` 造成的（合法规则，本进程不点名它）")
-            else:
-                parts.append("来源不在本仓库（全局/系统级配置已被最小环境裁掉，这不等于没有来源）")
-        if not legit_repo_ignore:
+        if located:
+            parts.append("规则定位：%s" % "；".join(located))
+        elif not sources:
+            parts.append("未定位到规则来源（可能来自全局/系统级配置，已被最小环境裁掉，这不等于没有来源）")
+        if ignored and not legit_repo_ignore:
             parts.append("若不是你自己设的，说明它们被改过")
         hidden_note = "；".join(parts)
         note = (note + "；" + hidden_note) if note else hidden_note
@@ -469,9 +495,11 @@ def _anchor_report(root):
     # 而能解释后者的全局 ignore 规则（`core.excludesFile`，很常见的 `~/.gitignore_global`）
     # 恰好被最小环境裁掉了。所以拆两个量：**跟踪改动才进 dirty 判红**，未跟踪只进 note。
     # 这在语义上也更准：未跟踪文件不属于这个提交，它不改变"树 == HEAD"这件事。
-    dirty_lines = [line for line in dirty_run.stdout.splitlines() if line.strip()]
-    tracked = [line for line in dirty_lines if not line.startswith("?? ")]
-    untracked = [line[3:] for line in dirty_lines if line.startswith("?? ")]
+    # `-z` 输出的条目是 "XY path"（路径**不加引号、不转义**）：含空格/中文的文件名也能原样读出。
+    # 4 BOT：-porcelain 默认会给这类路径加双引号，untracked 字段里连引号一起带出去。
+    dirty_entries = [entry for entry in dirty_run.stdout.split("\0") if entry.strip()]
+    tracked = [entry for entry in dirty_entries if not entry.startswith("?? ")]
+    untracked = [entry[3:] for entry in dirty_entries if entry.startswith("?? ")]
     # 4 BOT ⑤：note 原来把「未跟踪」也拼进来（5 段 `；`、150+ 字符），
     # 「若不是你自己设的，说明它们被改过」会黏在未跟踪那句后面，读起来像在指控它。
     # 现在 note 只讲「被排除规则藏了什么」，未跟踪由 check_all 单独打一行。

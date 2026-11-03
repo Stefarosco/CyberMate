@@ -22,7 +22,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-GIT = ["git", "-c", "user.name=probe", "-c", "user.email=probe@example.com"]
+# 不许用裸 "git"：本机 PATH 上的 /mingw64/bin/git 会间歇 Permission denied，
+# 探针就会随环境红/绿（1 BOT 实测：裸 git → PermissionError [WinError 5]）。
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import gitinfo  # noqa: E402
+
+_GIT_BIN = gitinfo.git_bin()
+if _GIT_BIN is None:
+    print("本机找不到能跑的 git：这份探针判不出（不是通过）", file=sys.stderr)
+    raise SystemExit(3)
+GIT = [_GIT_BIN, "-c", "user.name=probe", "-c", "user.email=probe@example.com"]
 
 
 def run(args, cwd):

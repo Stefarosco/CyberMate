@@ -286,6 +286,57 @@ class TestIgnoredSourceWordingIsHonest(unittest.TestCase):
                          "把仓库自带 .gitignore 说成「来源不在本仓库」，等于把合法规则说成可疑")
 
 
+
+class TestNestedGitignoreIsLocated(unittest.TestCase):
+    """4 BOT：规则写在 `src/.gitignore`（根目录没有 .gitignore）时，note 仍写「来源不在本仓库」。"""
+
+    def setUp(self):
+        _need_git(self)
+        self.tmp = tempfile.mkdtemp(prefix="cm-nest-")
+
+    def test_nested_rule_is_named(self):
+        repo = make_repo(self.tmp)
+        (repo / "src").mkdir()
+        (repo / "src" / ".gitignore").write_text("*.pyc\n", encoding="utf-8")
+        run(["add", "src/.gitignore"], repo)
+        run(["commit", "-qm", "nested-ignore"], repo)
+        (repo / "src" / "x.pyc").write_text("bin\n", encoding="utf-8")
+
+        report = gitinfo.anchor_report(repo)
+        note = report.get("note") or ""
+        self.assertIn("src/.gitignore", note,
+                      f"没点出嵌套规则文件（note={note!r}）")
+        self.assertNotIn("来源不在本仓库", note)
+
+
+class TestPathsWithSpacesStayReadable(unittest.TestCase):
+    """4 BOT：`--porcelain` 会给含空格/中文的路径加双引号，原样带进 untracked 字段。"""
+
+    def setUp(self):
+        _need_git(self)
+        self.tmp = tempfile.mkdtemp(prefix="cm-sp-")
+
+    def test_space_in_name_is_not_quoted(self):
+        repo = make_repo(self.tmp)
+        name = "报告 测试.txt"
+        (repo / name).write_text("y\n", encoding="utf-8")
+        report = gitinfo.anchor_report(repo)
+        self.assertIn(name, report.get("untracked") or [],
+                      f"路径被加了引号或转义（实际 {report.get('untracked')}）")
+
+
+class TestPartialFailureIsAnnounced(unittest.TestCase):
+    """2 BOT：1 好 + 1 坏时 exit=1，但结论句只写成功那份，读者看不出还有一份没读成。"""
+
+    def test_headline_mentions_failed_count(self):
+        import actions as ac
+        class F:                                   # 最小 finding 替身
+            rule_id, severity, message, evidence = "header.x", "low", "m", "e"
+        line = ac.summary_line([F()], inputs=1, failed=1)
+        self.assertIn("另有 1 份读取失败", line)
+        self.assertNotIn("另有", ac.summary_line([F()], inputs=1, failed=0))
+
+
 class TestTotalFailureSpeaksOnStderr(unittest.TestCase):
     """2 BOT 黑盒：全部输入读取失败时 exit=2 但 stderr 一行都没有 —— CI 里就是静默失败。"""
 
@@ -296,6 +347,8 @@ class TestTotalFailureSpeaksOnStderr(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stderr[-200:])
         self.assertIn("读取失败", proc.stderr,
                       "全部输入失败时 stderr 是空的：调用方分不清「没读到」和「没问题」")
+        self.assertNotIn("读取失败（", proc.stderr,
+                         "stderr 里数字重复了两次（2 BOT 报过）")
 
 
 class TestSummaryLineAdmitsFailedInputs(unittest.TestCase):
