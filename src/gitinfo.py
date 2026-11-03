@@ -363,11 +363,14 @@ def _anchor_report(root):
     # status 的默认值，而默认值可被任何配置层改掉（4 BOT 的根因）。
     dirty_run = git(["-c", "core.autocrlf=%s" % _eol_pin(root_path),
                      "-c", "status.showUntrackedFiles=normal",
-                     # 1 BOT 实攻：`.git/config` 里 `diff.ignoreSubmodules=all` 会让
-                     # status 对子模块里的真实改动闭嘴 —— 主仓报 ok=True/干净，
-                     # 而子模块里文件确实改过。子模块改动也是"树 != HEAD"，必须显形。
+                     # 1 BOT 实攻：三种配置都能让 status 对子模块里的真实改动闭嘴 ——
+                     # `diff.ignoreSubmodules=all`、`submodule.<name>.ignore=all`、
+                     # 以及提交进仓的 `.gitmodules` 里 `ignore = all`（3 BOT 补齐后两条）。
+                     # 只有命令行的 `--ignore-submodules=none` 同时压过这三层，
+                     # 所以两层都上：-c 管 diff 家族，命令行开关管 status 自己。
                      "-c", "diff.ignoreSubmodules=none",
-                     "status", "--porcelain", "--untracked-files=all"],
+                     "status", "--porcelain", "--untracked-files=all",
+                     "--ignore-submodules=none"],
                     cwd=str(root_path))
     if (head_run is None or dirty_run is None
             or head_run.returncode != 0 or dirty_run.returncode != 0):
@@ -440,6 +443,7 @@ def _anchor_report(root):
         ignored = [line[3:] for line in ignored_run.stdout.splitlines()
                    if line.startswith("!! ")]
     sources = _exclude_sources(root_path)
+    legit_repo_ignore = False
     if ignored or sources:
         parts = []
         if ignored:
@@ -447,10 +451,17 @@ def _anchor_report(root):
         if sources:
             parts.append("排除规则来源：%s" % "、".join(sources))
         else:
-            # 最小环境裁掉了全局/系统级配置，所以"有被忽略文件但点不出来源"是正常边界，
-            # 不是"没有来源"。如实写出来，别让它读成"排除规则不存在"。
-            parts.append("来源不在本仓库（全局/系统级配置已被最小环境裁掉，这不等于没有来源）")
-        parts.append("若不是你自己设的，说明它们被改过")
+            # 4 BOT：全新 clone 里唯一来源常常是**仓库自带的 .gitignore**，而这里原来
+            # 一口咬定「来源不在本仓库」—— 把最常见、最合法的情形说成可疑。
+            # 分两种说：仓库内有 .gitignore（合法），否则才是"来源在仓库外且被最小环境裁掉"。
+            has_repo_ignore = (root_path / ".gitignore").is_file()
+            if has_repo_ignore:
+                legit_repo_ignore = True
+                parts.append("其中可能有仓库自带 `.gitignore` 造成的（合法规则，本进程不点名它）")
+            else:
+                parts.append("来源不在本仓库（全局/系统级配置已被最小环境裁掉，这不等于没有来源）")
+        if not legit_repo_ignore:
+            parts.append("若不是你自己设的，说明它们被改过")
         hidden_note = "；".join(parts)
         note = (note + "；" + hidden_note) if note else hidden_note
 

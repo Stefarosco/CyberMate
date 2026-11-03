@@ -22,7 +22,15 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 import gitinfo  # noqa: E402
 
-GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+# 不许用裸 "git"：本机 PATH 上的 /mingw64/bin/git 会间歇 Permission denied，
+# 测试就会随环境红/绿（V2 在默认 PATH 下实测 5 条 error）。找得到才跑，找不到就 skip。
+_GIT_BIN = gitinfo.git_bin()
+GIT = [_GIT_BIN or "git", "-c", "user.name=t", "-c", "user.email=t@t"]
+
+
+def _need_git(case):
+    if _GIT_BIN is None:
+        case.skipTest("本机找不到能跑的 git：这些用例判不出，不假装通过")
 
 
 def run(args, cwd):
@@ -54,6 +62,7 @@ def digest(p):
 
 class TestAnchorReportDoesNotWrite(unittest.TestCase):
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-anchor-")
 
     def test_anchor_report_leaves_index_untouched_with_control_group(self):
@@ -84,6 +93,7 @@ class TestAnchorReportDoesNotWrite(unittest.TestCase):
 
 class TestExcludeSourceIsTheCommonOne(unittest.TestCase):
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-excl-")
 
     def test_linked_worktree_finds_common_info_exclude(self):
@@ -102,6 +112,7 @@ class TestExcludeSourceIsTheCommonOne(unittest.TestCase):
 
 class TestFakeSparseIsDistinguishable(unittest.TestCase):
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-sparse-")
 
     def _hide(self, tree, with_sparse_file):
@@ -134,6 +145,7 @@ class TestReportCommitLineAgreesWithGate(unittest.TestCase):
     """版本行的 `+dirty` 与门禁的 `[STATE]` 必须同源（2 BOT 黑盒：两个自家工具结论相反）。"""
 
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-crlf-")
 
     def test_crlf_checkout_is_not_reported_dirty(self):
@@ -158,6 +170,7 @@ class TestUntrackedNamesAreReadable(unittest.TestCase):
     """2 BOT 黑盒：`[UNTRACKED]` 里的中文文件名被转义成八进制，客户读不出是哪个文件。"""
 
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-quote-")
 
     def test_chinese_untracked_name_survives(self):
@@ -177,11 +190,50 @@ class TestSubmoduleChangesCannotBeHidden(unittest.TestCase):
     """
 
     def setUp(self):
+        _need_git(self)
         self.tmp = tempfile.mkdtemp(prefix="cm-sub-")
 
     def _git(self, args, cwd, extra=()):
         return subprocess.run(GIT + list(extra) + args, cwd=str(cwd),
                               capture_output=True, text=True)
+
+    def test_all_three_hiding_mechanisms_are_overridden(self):
+        """三层开关：.git/config 的 diff.ignoreSubmodules / submodule.<name>.ignore / .gitmodules 的 ignore。
+
+        3 BOT 补齐后两条 —— 只钉 diff.ignoreSubmodules 时，另外两种照样能把改动藏掉。
+        """
+        for mechanism in ("diff", "per_sub", "gitmodules"):
+            with self.subTest(mechanism=mechanism):
+                parent, sub = self._nest(mechanism)
+                (parent / "sub" / "f.txt").write_text("a\nchanged\n", encoding="utf-8")
+                if mechanism == "diff":
+                    self._git(["config", "diff.ignoreSubmodules", "all"], parent)
+                elif mechanism == "per_sub":
+                    self._git(["config", "submodule.sub.ignore", "all"], parent)
+                else:
+                    text = (parent / ".gitmodules").read_text(encoding="utf-8")
+                    (parent / ".gitmodules").write_text(text + "\tignore = all\n", encoding="utf-8")
+                report = gitinfo.anchor_report(parent)
+                self.assertTrue(report.get("ok"), report)
+                self.assertIn("sub", report.get("dirty", ""),
+                              f"{mechanism} 把子模块改动藏住了（dirty={report.get('dirty')!r}）")
+
+    def _nest(self, tag):
+        sub = pathlib.Path(self.tmp) / f"subsrc-{tag}"
+        sub.mkdir()
+        self._git(["init", "-q", "-b", "main", "."], sub)
+        (sub / "f.txt").write_text("a\n", encoding="utf-8")
+        self._git(["add", "f.txt"], sub)
+        self._git(["commit", "-qm", "sub"], sub)
+        parent = pathlib.Path(self.tmp) / f"nest-{tag}"
+        parent.mkdir()
+        self._git(["init", "-q", "-b", "main", "."], parent)
+        add = self._git(["submodule", "add", "-q", str(sub.resolve()), "sub"],
+                        parent, extra=["-c", "protocol.file.allow=always"])
+        if add.returncode != 0:
+            self.skipTest("本机 git 无法创建子模块：" + (add.stderr or "")[-120:])
+        self._git(["commit", "-qm", "addsub"], parent)
+        return parent, sub
 
     def test_ignore_submodules_config_cannot_hide_real_change(self):
         sub = pathlib.Path(self.tmp) / "subsrc"
@@ -210,6 +262,28 @@ class TestSubmoduleChangesCannotBeHidden(unittest.TestCase):
         self.assertTrue(report.get("ok"), report)
         self.assertIn("sub", report.get("dirty", ""),
                       f"子模块改动被 diff.ignoreSubmodules=all 藏住了（dirty={report.get('dirty')!r}）")
+
+
+class TestIgnoredSourceWordingIsHonest(unittest.TestCase):
+    """4 BOT：全新 clone 里唯一来源是仓库自带 `.gitignore`，却被打成「来源不在本仓库」。"""
+
+    def setUp(self):
+        _need_git(self)
+        self.tmp = tempfile.mkdtemp(prefix="cm-ign-")
+
+    def test_repo_gitignore_is_not_called_suspicious(self):
+        repo = make_repo(self.tmp)
+        (repo / ".gitignore").write_text("*.log\n", encoding="utf-8")
+        run(["add", ".gitignore"], repo)
+        run(["commit", "-qm", "ignore"], repo)
+        (repo / "build.log").write_text("noise\n", encoding="utf-8")
+
+        report = gitinfo.anchor_report(repo)
+        self.assertTrue(report.get("ok"), report)
+        note = report.get("note") or ""
+        self.assertIn("gitignore", note, f"没说清来源是仓库内的 .gitignore（note={note!r}）")
+        self.assertNotIn("来源不在本仓库", note,
+                         "把仓库自带 .gitignore 说成「来源不在本仓库」，等于把合法规则说成可疑")
 
 
 class TestTotalFailureSpeaksOnStderr(unittest.TestCase):
