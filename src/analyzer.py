@@ -1487,9 +1487,13 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
             off_pair = (name, value)
             break
     if off_pair is not None:
+        # 1.6.0：title 必须分形态。头就在包里却写「响应缺少…」，是报告里最容易被单独
+        # 截取的一句假话（目录、JSON 的 title 字段、客户转发截图取的都是它）。
         ctx.emit(
             rule_id, evidence=ctx.line_of(off_pair[0], off_pair[1]),
             where="response", header=off_pair[0], severity=severity,
+            title=f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
+                  "（等价于关闭）",
             rationale=(why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
                       "但语义上等于关闭这项保护（与不设这个头等价）。"
                       "只按头名与值匹配，未做完整语义解析。"),
@@ -1499,6 +1503,8 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
     ctx.emit(
         rule_id, evidence=response.start_line, where="response",
         header=header_name, severity=severity,
+        title=(f"{header_name} 存在但值为空（等效于未声明）" if pairs
+               else f"HTML 响应未声明 {header_name}"),
         rationale=why + empty_note + "证据取本响应起始行。" + note
         + "只按头名与值匹配，未做完整语义解析。",
     )
