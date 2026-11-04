@@ -176,13 +176,15 @@ class TestTopActions(unittest.TestCase):
 
     def test_entry_has_all_action_fields(self):
         for entry in ac.top_actions(self.findings()):
-            for field in ("verdict", "who", "how", "verify", "impact",
+            for field in ("verdict_representative", "who", "how", "verify", "impact",
                           "count", "rule_id", "evidence"):
                 self.assertIn(field, entry)
+            # 1.6.0：聚合行的档位一律叫 verdict_representative（组内代表值，不可相加）
+            self.assertNotIn("verdict", entry, "聚合行不许再有可加错的 verdict 字段")
 
     def test_sorted_by_impact(self):
         entries = ac.top_actions(self.findings())
-        ranks = [ac.VERDICT_WEIGHT[entry["verdict"]] for entry in entries]
+        ranks = [ac.VERDICT_WEIGHT[entry["verdict_representative"]] for entry in entries]
         self.assertEqual(ranks, sorted(ranks, reverse=True))
 
     def test_empty_findings_gives_empty_list(self):
@@ -274,7 +276,7 @@ class TestNoStaticVerdictMasquerade(unittest.TestCase):
                        if f.rule_id == "header.missing-corp"}
         self.assertEqual(per_finding, {"should-fix"},
                          "前置：逐条档位应已被 COEP 提升")
-        self.assertEqual(corp[0]["verdict"], "should-fix",
+        self.assertEqual(corp[0]["verdict_representative"], "should-fix",
                          "top_actions 行内档位必须取逐条，不许读静态表")
 
     def test_action_fields_never_empty(self):

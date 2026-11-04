@@ -1323,7 +1323,7 @@ class TestActionsMetadata(ReportCase):
     def test_top_actions_only_must_or_should(self):
         payload = json_report(self, self._sample())
         for item in payload.get("top_actions") or []:
-            self.assertIn(item.get("verdict"), ("must-fix", "should-fix"),
+            self.assertIn(item.get("verdict_representative"), ("must-fix", "should-fix"),
                           f"M1：top_actions 只许 must/should，实际 {item}")
 
 
@@ -1351,10 +1351,13 @@ class TestAggregates(ReportCase):
     def test_aggregate_rows_carry_target_and_verdict(self):
         payload = json_report(self, self._folder())
         for item in payload.get("aggregates") or []:
-            for field in ("rule_id", "target", "count", "severity", "verdict"):
+            for field in ("rule_id", "target", "count", "severity",
+                          "verdict_representative", "verdicts"):
                 self.assertIn(field, item, f"M8：聚合行缺 {field}")
-            self.assertIn(item["verdict"], ACTION_VERDICTS,
-                          f"M8：聚合行 verdict 非法：{item['verdict']!r}")
+            self.assertIn(item["verdict_representative"], ACTION_VERDICTS,
+                          f"M8：聚合行代表值非法：{item['verdict_representative']!r}")
+            self.assertNotIn("verdict", item,
+                             "1.6.0：聚合行的档位叫 verdict_representative（不可相加）")
 
     def test_no_aggregate_flag_disables_section(self):
         folder = self._folder()
@@ -3347,9 +3350,9 @@ class TestMixedVerdictAggregates(ThirdPartyCase):
         for row in mixed:
             expected = expected_mixed_verdict(row["verdicts"], "count")
             with self.subTest(rule=row["rule_id"]):
-                self.assertEqual(row.get("verdict"), expected,
-                                 f"3.1：混档行 verdict 应取条数最多的档位 {expected}，"
-                                 f"实际 {row.get('verdict')}（verdicts={row['verdicts']}）")
+                self.assertEqual(row.get("verdict_representative"), expected,
+                                 f"3.1：混档行代表值应取条数最多的档位 {expected}，"
+                                 f"实际 {row.get('verdict_representative')}（verdicts={row['verdicts']}）")
 
     def test_mutation_collapsed_verdicts_are_caught(self):
         """反向锚：把 12 条（10 must + 2 should）塌成单值 → 必须红。"""

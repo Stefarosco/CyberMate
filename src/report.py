@@ -624,11 +624,17 @@ def decision_blocks(results, meta) -> dict:
                 and getattr(finding, "verified_by", "tool") == "human")
             if entry["human_n"]:
                 entry["human_suffix"] = f"（人工确认 {entry['human_n']}）"
-            entry["verdict"] = max(rule_counts.items(),
-                                   key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
+            # 组内**代表值**（条数最多的那一档），不是分桶依据。
+            # 名字必须一眼看出它不能相加：早先叫 "verdict"，下游 sum(a["verdict"]) 会
+            # 得到"组数"而不是"条数"，而总数仍然自洽（55 组 = 55），任何"总数对不对"
+            # 的检查都抓不到 —— 静默错分桶。分桶请用 verdicts。
+            entry["verdict_representative"] = max(
+                rule_counts.items(),
+                key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
             top.append(entry)
         else:
-            top.append(dict(entry, verdicts={}, count=entry.get("count", 0)))
+            top.append(dict(entry, verdicts={}, count=entry.get("count", 0),
+                            verdict_representative=entry.get("verdict_representative")))
         if len(top) >= 10:
             break
     headline = ac.summary_line(
@@ -876,7 +882,8 @@ def _verdict_text(row) -> str:
     """3.0-B.5：混档必须列全（含条数），单档保持简洁一个词。"""
     counts = row.get("verdicts") or {}
     if len(counts) <= 1:
-        return ac.VERDICT_DISPLAY.get(row.get("verdict", ""), row.get("verdict", "—"))
+        representative = row.get("verdict_representative") or next(iter(counts), "")
+        return ac.VERDICT_DISPLAY.get(representative, representative or "—")
     ordered = sorted(counts.items(), key=lambda kv: (-kv[1], ac.VERDICT_RANK.get(kv[0], 9))
                      if hasattr(ac, "VERDICT_RANK") else (-kv[1], kv[0]))
     return " / ".join(f"{v} {n} 条" for v, n in ordered)
@@ -1636,7 +1643,7 @@ def render_html(results, *, meta) -> str:
                     (f"<code>{escape_html(row['rule_id'])}</code>",
                      escape_html(row["target"]), str(row["count"]), str(row["files"]),
                      escape_html(row["severity"]),
-                     escape_html(ac.VERDICT_DISPLAY[row["verdict"]]),
+                     escape_html(ac.VERDICT_DISPLAY[row["verdict_representative"]]),
                      escape_html(row["who"]), escape_html(row["how"]))
                     for row in rows
                 ],

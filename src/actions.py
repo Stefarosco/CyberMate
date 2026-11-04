@@ -546,7 +546,7 @@ def top_actions(findings, *, limit: int = 10):
             action = effective_action(finding) or ACTIONS[finding.rule_id]
             grouped[finding.rule_id] = {
                 "rule_id": finding.rule_id,
-                "verdict": action.verdict,
+                "verdict_representative": action.verdict,
                 "who": action.who,
                 "how": action.how,
                 "verify": action.verify,
@@ -560,14 +560,14 @@ def top_actions(findings, *, limit: int = 10):
             # must-fix，分析类 cookie 的是 should-fix）。分组时取**最高档**，
             # 否则"这条规则急不急"取决于先扫到哪一条。
             better = effective_action(finding) or ACTIONS[finding.rule_id]
-            if VERDICT_WEIGHT[better.verdict] > VERDICT_WEIGHT[entry["verdict"]]:
-                entry.update({"verdict": better.verdict, "who": better.who,
+            if VERDICT_WEIGHT[better.verdict] > VERDICT_WEIGHT[entry["verdict_representative"]]:
+                entry.update({"verdict_representative": better.verdict, "who": better.who,
                               "how": better.how, "verify": better.verify,
                               "impact": better.impact})
     # 排序读**这一行自己的**档位，不回头读静态表：静态表说 must-fix 而逐条已降
     # should-fix 时，会出现"列表先排 should-fix、后排 must-fix"的倒挂（本次实测）。
     items = sorted(grouped.values(), key=lambda item: (
-        -VERDICT_WEIGHT[item["verdict"]],
+        -VERDICT_WEIGHT[item["verdict_representative"]],
         WHO_ORDER.index(item["who"]) if item["who"] in WHO_ORDER else 9,
         item["rule_id"]))
     return items[:limit]
@@ -622,8 +622,14 @@ def aggregate_target(finding) -> str:
 def aggregate(findings, *, files_by_rule=None):
     """按 ``(rule_id, 目标)`` 聚合，返回按影响排序的行列表。
 
-    每行：``rule_id`` / ``target`` / ``count`` / ``files`` / ``severity`` / ``verdict``
-    / ``who`` / ``how``。**只做聚合展示，不消费 findings**——调用方仍要渲染明细。
+    每行：``rule_id`` / ``target`` / ``count`` / ``files`` / ``severity``
+    / ``verdict_representative`` / ``verdicts`` / ``who`` / ``how``。
+    **只做聚合展示，不消费 findings**——调用方仍要渲染明细。
+
+    ``verdict_representative`` 是**组内代表值**（条数最多的那一档），**不能相加**：
+    把这行的值当计数加起来只会得到"组数"。要分桶请用 ``verdicts``（真正的档位构成）。
+    字段名必须让人一眼看出它不可加——早先叫 ``verdict``，下游
+    ``sum(a["verdict"] for a in aggregates)`` 会静默算出错误分桶，而总数仍然自洽。
     """
     files_by_rule = files_by_rule or {}
     buckets = {}
@@ -638,7 +644,7 @@ def aggregate(findings, *, files_by_rule=None):
                 "target": target,
                 "count": 1,
                 "severity": finding.severity,
-                "verdict": action.verdict if action else "optional",
+                "verdict_representative": action.verdict if action else "optional",
                 # 3.0-B.5：聚合行必须带档位构成（混档不许塌成单值）
                 "verdicts": {(action.verdict if action else "optional"): 1},
                 "who": action.who if action else "—",
@@ -659,8 +665,9 @@ def aggregate(findings, *, files_by_rule=None):
         # 3.0-B.5：主档位必须与构成一致——取条数最多的那个，同级按 must>should>optional>ignore。
         # 先到先得会把"1 条 optional + 3 条 should-fix"标成 optional（渲染与语义都错）。
         if row.get("verdicts"):
-            row["verdict"] = max(row["verdicts"].items(),
-                                 key=lambda kv: (kv[1], -rank.get(kv[0], 9)))[0]
+            row["verdict_representative"] = max(
+                row["verdicts"].items(),
+                key=lambda kv: (kv[1], -rank.get(kv[0], 9)))[0]
     rows.sort(key=lambda item: (sort_key(item["rule_id"]),
                                 -SEVERITY_RANK[item["severity"]],
                                 -item["count"], item["target"]))
