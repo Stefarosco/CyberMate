@@ -3362,6 +3362,7 @@ class TestMixedVerdictAggregates(ThirdPartyCase):
     def test_mutation_collapsed_verdicts_are_caught(self):
         """反向锚：把 12 条（10 must + 2 should）塌成单值 → 必须红。"""
         collapsed = {"rule_id": "cookie.missing-secure", "verdict": "must-fix",
+                     "verdict_representative": "must-fix",
                      "count": 12, "verdicts": {"must-fix": 12}}
         # 只看"count 与 verdicts 之和"这一层查不出来 —— 正是 3BOT 说的盲区
         self.assertEqual([p for p in verdict_row_violations(collapsed) if "之和" in p], [],
@@ -3372,7 +3373,8 @@ class TestMixedVerdictAggregates(ThirdPartyCase):
                             "塌档后的 verdicts 必须与真实分档不同（这是判据能抓到它的前提）")
 
     def test_mutation_mixed_row_without_both_labels_is_caught(self):
-        row = {"rule_id": "x.y", "verdict": "should-fix", "count": 5,
+        row = {"rule_id": "x.y", "verdict": "should-fix",
+               "verdict_representative": "should-fix", "count": 5,
                "verdicts": {"should-fix": 3, "optional": 2}}
         line = "| `x.y` | 尽快修 | 5 |"
         problems = verdict_row_violations(row, line)
