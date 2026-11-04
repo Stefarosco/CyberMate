@@ -303,7 +303,7 @@ _RULE_SPECS = (
               ("RFC 6265bis §4.1.2",)),
     # --- §3.2 响应头安全项（11 条） -----------------------------------------
     _RuleSpec("header.missing-hsts", "low", "response-header",
-              "HTTPS 响应缺少 Strict-Transport-Security",
+              "HTTPS 响应未声明 Strict-Transport-Security",
               ("RFC 6797 §6.1", "OWASP Secure Headers")),
     _RuleSpec("header.hsts-short-max-age", "info", "response-header",
               "HSTS max-age 短于 180 天",
@@ -981,6 +981,7 @@ def _rule_hsts(ctx):
             ctx.emit(
                 "header.missing-hsts", evidence=response.start_line,
                 where="response", header="Strict-Transport-Security",
+                title="HTTPS 响应未声明 Strict-Transport-Security",
                 rationale=(
                     "已知是 HTTPS 响应，该头整行不存在（Strict-Transport-Security）："
                     "无法告诉浏览器后续强制走 HTTPS。证据取本响应起始行。"
@@ -997,6 +998,20 @@ def _rule_hsts(ctx):
     value, _, line = found
     match = _HSTS_MAX_AGE_RE.search(value)
     if not match:
+        # P0-3：头存在但**无法解析出 max-age**（空值 / `max-age=abc` / 只写
+        # includeSubDomains）时，浏览器按 RFC 6797 §6.1 把它当"不存在"处理——
+        # 也就是 HSTS 保护没生效。原来这里只 skip 兄弟规则就 return，
+        # missing-hsts 停在 checked → 覆盖率读成 clean（"检查过、没问题"）。
+        ctx.emit(
+            "header.missing-hsts", evidence=line, where="response",
+            header="Strict-Transport-Security", severity="low",
+            title="HSTS 已声明但无效（无可解析的 max-age）",
+            rationale=(
+                "Strict-Transport-Security 存在，但里面没有可解析的 max-age："
+                "RFC 6797 §6.1 要求 UA 忽略不合规的策略头，等同没有下发 HSTS。"
+                "要生效必须写成 `max-age=<秒数>`（例如 `max-age=31536000`）。"
+            ),
+        )
         ctx.skip("header.hsts-short-max-age", "HSTS 缺少可解析的 max-age")
         return
     ctx.checked("header.hsts-short-max-age")
@@ -1006,6 +1021,7 @@ def _rule_hsts(ctx):
         ctx.emit(
             "header.missing-hsts", evidence=line, where="response",
             header="Strict-Transport-Security", severity="low",
+            title="HSTS 被显式关闭（max-age=0）",
             rationale=(
                 "Strict-Transport-Security 的 max-age=0：这等于**删除**已下发的策略，"
                 "与不设该头等价（显式关闭不是配置正确）。"

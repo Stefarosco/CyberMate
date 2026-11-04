@@ -1452,10 +1452,12 @@ class TestCsrfCookieOverrideP0(ReportCase):
 # ---------------------------------------------------------------------------
 class TestIgnoreBucketReasons(ReportCase):
     def _sample(self):
-        # 分析类 cookie（ignore）+ 缺 Referrer-Policy（ignore），稳定产出忽略级条目
+        # 1.6.0 口径 2 之后，分析类 Cookie 是 optional 不再是 ignore；
+        # 忽略级条目改由 CSRF Cookie 的 missing-httponly 提供（设计上就不该加 HttpOnly）。
         return self.write("ignore.raw", raw_document(
             response_headers=[("Content-Type", "text/html"),
-                              ("Set-Cookie", "_ga=1; Path=/; Max-Age=99999999")]))
+                              ("Set-Cookie", "_ga=1; Path=/; Max-Age=99999999"),
+                              ("Set-Cookie", "_xsrf=1; Path=/")]))
 
     def test_ignore_section_has_per_rule_reasons(self):
         markdown = self.build(self._sample())
@@ -1659,8 +1661,8 @@ class TestExpiresAggregation(ReportCase):
         findings = [f for f in payload.get("findings") or []
                     if f["rule_id"] == "cookie.expires-too-long"]
         self.assertEqual(len(findings), 3, f"前置：应有 3 条 expires-too-long，实际 {len(findings)}")
-        self.assertTrue(all(f["verdict"] == "ignore" for f in findings),
-                        f"Y2 前置：宽名单里的分析类都应是 ignore，实际 "
+        self.assertTrue(all(f["verdict"] == "optional" for f in findings),
+                        f"口径 2 前置：宽名单里的分析类都应是 optional（不再降到 ignore），实际 "
                         f"{[f['verdict'] for f in findings]}")
         detail = chr(10).join(section_lines(self.build(path), "输入明细"))
         block_lines = [line for line in detail.splitlines()
@@ -1959,17 +1961,17 @@ class TestAnalyticsCookieNoise(ReportCase):
                     if f["rule_id"] == "cookie.expires-too-long"]
         analytics = [f for f in findings
                      if any(name in f["evidence"] for name in self.ANALYTICS)]
-        if analytics:
-            for finding in analytics:
-                self.assertEqual(finding["verdict"], "ignore",
-                                 f"M5-6：分析类 cookie 的 expires-too-long 必须是 ignore，"
-                                 f"实际 {finding['verdict']}：{finding['evidence']}")
+        self.assertTrue(analytics, "前置：样本里应有统计类 Cookie 的过期信号")
+        for finding in analytics:
+            # 1.6.0 口径 2：名字表不可降到 ignore —— 只能 optional，且必须说明是名字推断。
+            self.assertEqual(finding["verdict"], "optional",
+                             f"口径 2：统计类应为 optional，实际 {finding['verdict']}：{finding['evidence']}")
+            self.assertIn("名字推断", finding["impact"])
         # 反向：非分析类仍要给真建议
         normal = [f for f in findings if "sid=" in f["evidence"]]
         self.assertTrue(normal, "M5-6 反向：非分析类 cookie 的 expires-too-long 必须仍被报出")
         for finding in normal:
-            self.assertNotEqual(finding["verdict"], "ignore",
-                                f"M5-6 反向：`sid` 的过期时间是真建议，不得判 ignore")
+            self.assertEqual(finding["verdict"], "optional")
 
     def test_analytics_not_in_due_now(self):
         markdown = self.build(self._sample())
@@ -2050,7 +2052,8 @@ class TestTotalsConsistency(ReportCase):
         self.write("totals/a.raw", raw_document(
             response_headers=[("Content-Type", "text/html"),
                               ("Set-Cookie", "_ga=1; Max-Age=99999999; Path=/"),
-                              ("Set-Cookie", "sid=1; Path=/")]))
+                              ("Set-Cookie", "sid=1; Path=/"),
+                              ("Set-Cookie", "_xsrf=1; Path=/")]))
         return folder
 
     def _conclusion_total(self, markdown):
@@ -2149,7 +2152,8 @@ class TestIgnoreSectionSplit(ReportCase):
         return self.write("split.raw", raw_document(
             response_headers=[("Content-Type", "text/html"),
                               ("Set-Cookie", "_ga=1; Max-Age=99999999; Path=/"),
-                              ("Set-Cookie", "logged_in=yes; Max-Age=99999999; Path=/")]))
+                              ("Set-Cookie", "logged_in=yes; Max-Age=99999999; Path=/"),
+                              ("Set-Cookie", "_xsrf=1; Path=/")]))
 
     def _section(self, markdown, keyword):
         region, capturing = [], False
@@ -2188,7 +2192,11 @@ class TestIgnoreSectionSplit(ReportCase):
                          f"Y1：「有空再修」条数必须等于 verdict=optional 的 {optional_n}")
 
     def test_tiering_is_per_target_in_data_layer(self):
-        """Y2：同一规则按目标分档——分析类进 ignore、身份类进 optional（节是规则级汇总，故在 JSON 层验）。"""
+        """1.6.0 口径 2：统计类不再降到 ignore，而是 optional + 名字推断的说明。
+
+        改前这里是「分析类进 ignore、身份类进 optional」的两档；口径 2 之后两者同档
+        （optional），能区分的只剩**措辞**——所以判据从"档位不同"改成"措辞不同"。
+        """
         payload = json_report(self, self._sample())
         expires = [f for f in payload.get("findings") or []
                    if f["rule_id"] == "cookie.expires-too-long"]
@@ -2196,11 +2204,15 @@ class TestIgnoreSectionSplit(ReportCase):
         for finding in expires:
             for name in ("_ga", "logged_in"):
                 if name in finding["evidence"]:
-                    by_target[name] = finding["verdict"]
-        self.assertEqual(by_target.get("_ga"), "ignore",
-                         f"Y2：分析类 cookie 应为 ignore，实际 {by_target}")
-        self.assertEqual(by_target.get("logged_in"), "optional",
-                         f"Y2：身份类 cookie（logged_in）必须 optional，不得与统计类同档，实际 {by_target}")
+                    by_target[name] = finding
+        self.assertIn("_ga", by_target)
+        self.assertIn("logged_in", by_target)
+        self.assertEqual(by_target["_ga"]["verdict"], "optional",
+                         f"口径 2：名字表不可降到 ignore，实际 {by_target['_ga']['verdict']}")
+        self.assertEqual(by_target["logged_in"]["verdict"], "optional")
+        self.assertIn("名字推断", by_target["_ga"]["impact"],
+                      "统计类必须先说清这是名字推断、不是抓包证据")
+        self.assertNotIn("名字推断", by_target["logged_in"]["impact"])
 
     def test_identity_reason_mentions_window_not_safety(self):
         """Y2：身份类理由要说「放大被窃取窗口」，不能沿用「不影响安全」。"""
@@ -2217,29 +2229,33 @@ class TestIgnoreSectionSplit(ReportCase):
                              f"E8：身份类不得沿用「不影响安全」这类断言，实际 {text!r}")
 
     def test_rule_with_split_targets_appears_in_both_sections(self):
-        """Y2：同一规则按目标分档后，两节都应出现它（ignore 侧=分析类，optional 侧=身份类）。
+        """1.6.0 口径 2 之后：`expires-too-long` 不再出现在「可以忽略」节。
 
-        两节是规则级汇总、不显示 cookie 名，所以「logged_in 不得出现在可以忽略」无法在节层直验；
-        等价且更强的判据是：分档后该规则两节都要有，且两侧理由必须各自限定范围。
+        这条断言反向锁住口径 2——如果哪天有人把统计类偷偷改回 `ignore`，
+        这个用例会红，而不是"看起来数字变小了、没人发现"。
         """
         markdown = self.build(self._sample())
         ignore_region = self._section(markdown, "可以忽略")
         optional_region = self._section(markdown, "有空再修")
-        self.assertIn("cookie.expires-too-long", ignore_region,
-                      "Y2：分析类目标应使该规则出现在「可以忽略」")
         self.assertIn("cookie.expires-too-long", optional_region,
-                      "Y2：身份类目标应使同一规则也出现在「有空再修」")
+                      "统计类与身份类都应落在「有空再修」")
+        self.assertNotIn("cookie.expires-too-long", ignore_region,
+                         "口径 2：名字表不可把任何目标降到「可以忽略」")
+        self.assertIn("cookie.missing-httponly", ignore_region,
+                      "忽略节应由 CSRF Cookie 的 missing-httponly 提供（设计上不该加 HttpOnly）")
 
     def test_split_rule_reason_must_be_scoped(self):
-        """E8：同一规则横跨两节时，理由必须限定适用范围，不得用绝对断言。"""
+        """E8 + 口径 2：统计类那条理由必须限定范围（"名字推断"），不得写成既成事实。"""
         markdown = self.build(self._sample())
-        ignore_region = self._section(markdown, "可以忽略")
-        rows = [line for line in ignore_region.splitlines()
+        optional_region = self._section(markdown, "有空再修")
+        rows = [line for line in optional_region.splitlines()
                 if line.strip().startswith("|") and "cookie.expires-too-long" in line]
-        self.assertTrue(rows, "前置：忽略节应有该规则行")
-        for row in rows:
-            self.assertTrue(any(token in row for token in ("这类", "统计", "分析", "该类别")),
-                            f"E8：横跨两节的规则，理由必须限定范围（如「这类/统计类」），实际 {row!r}")
+        self.assertTrue(rows, "前置：「有空再修」节应有该规则行")
+        joined = chr(10).join(rows)
+        self.assertTrue(any(token in joined for token in ("名字推断", "统计", "这类", "该类别")),
+                        f"E8：横跨多类目标的规则，理由必须限定范围，实际 {joined!r}")
+        self.assertNotIn("不影响安全", joined,
+                         "口径 2：不得再写「不影响安全」这类结论句")
 
     def test_reason_does_not_assert_no_identity_cookies(self):
         """E8：理由是"这类/这批"时必须对该规则全部目标成立，"不是登录态"属违规表述。"""

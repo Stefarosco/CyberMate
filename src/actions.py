@@ -108,13 +108,17 @@ ACTIONS = {
         impact="脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。",
     ),
     "cookie.missing-secure": Action(
-        verdict="must-fix", who="后端",
+        # 1.6.0 两维规则：must-fix 需 ①暴露面由证据确证（抓到明文链路）+ ②受影响对象已确证
+        # （这枚 Cookie 确为凭据）。本工具对缺 Secure 的 Cookie 通常只有 ①的一半
+        # （不知道站点是否还有明文入口）、②只能靠名字推断 → 最高 should-fix。
+        verdict="should-fix", who="后端",
         how=("第一步：先把站点切到 HTTPS 并下发 HSTS——否则这条改不了："
              "Strict Secure Cookies 下，非安全源上带 Secure 的 Cookie 会被浏览器拒绝，"
              "照做会直接丢登录态；第二步：切到 HTTPS 之后再加 Secure 属性，"
              "例如 Set-Cookie: sid=...; Secure; HttpOnly; SameSite=Lax"),
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i secure",
-        impact="Cookie 会在明文链路上被发送，同网段任何人都能直接读走登录态。",
+        impact="若站点仍存在明文入口：这枚 Cookie 会随明文请求发出，同网段可旁听；"
+               "若它承载登录态，后果等同泄露会话。本工具不验证这两件事是否成立。",
     ),
     "cookie.missing-samesite": Action(
         verdict="should-fix", who="后端",
@@ -235,11 +239,15 @@ ACTIONS = {
     ),
     # ---------------- request（4 条） ----------------
     "request.sensitive-param-in-url": Action(
-        verdict="must-fix", who="前端",
+        # 1.6.0 两维规则：must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证。
+        # 本条 ①成立（参数逐字在 URL 里）、②不成立（本工具不验证这个值是不是活的凭据），
+        # 所以最高只到 should-fix。
+        verdict="should-fix", who="前端",
         how="把会话类参数从查询串移到请求头或 POST 表单"
             "（Cookie / `Authorization: Bearer <token>`），URL 只保留业务参数",
         verify="grep -oE '(sid|token|session|access_token)=[^&]*' <抓包文件>",
-        impact="token 会进浏览器历史、Referer 头和代理日志，等于长期公开散发凭据。",
+        impact="若该值是活凭据：它会进浏览器历史、Referer 头和代理日志，等于长期公开散发。"
+               "本工具只判断「参数名与值形态像凭据」，不验证其是否有效。",
     ),
     "request.get-with-body": Action(
         # v1.5：severity 是 info（提示），verdict 却是 must-fix —— 又是一对"提示却要立刻动手"。
@@ -492,6 +500,14 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
     optional = len(groups.get("optional", ()))
     ignore = len(groups.get("ignore", ()))
     hardening = max(0, min(optional_hardening, optional))
+    # 1.6.0：must=0 且 total>0 时，结论句原来只印「0 条要立刻处理」——
+    # 那个 0 的成因（两维证据缺一）没写，读者会读成"没事"。
+    zero_note = ""
+    if must == 0:
+        zero_note = ("「0 条要立刻处理」只说明抓包里没有同时满足两项的证据——"
+                     "① 暴露面由证据确证、② 受影响对象已确证；"
+                     "缺口在哪一条都写在每条 rationale 里。"
+                     f"这不代表站点安全：下面 {should} 条仍建议按优先级处理。")
     if hardening:
         # 五段必须是一次完整切分：optional 拆成「可选加固」（名单内）+「有空再修」
         fine = optional - hardening
@@ -500,11 +516,11 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
                  f"{ignore} 条可忽略"]
         return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
                 + f"。五项相加等于总数（{hardening} + {fine} = {optional} 条 optional）；"
-                  "下面按影响排序列出该动手的部分。" + tail)
+                  "下面按影响排序列出该动手的部分。" + zero_note + tail)
     parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
              f"{optional} 条有空再修或可选加固", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
-            + "。四项相加等于总数；下面按影响排序列出该动手的部分。" + tail)
+            + "。四项相加等于总数；下面按影响排序列出该动手的部分。" + zero_note + tail)
 
 
 def top_actions(findings, *, limit: int = 10):
@@ -684,12 +700,35 @@ _ANALYTICS_COOKIE_NAMES = ("_ga", "_gid", "_fbp", "cfz_", "kndctr_", "_zap",
                            "nid", "aec", "wmf-uniq", "gvc")
 _SESSION_COOKIE_NAMES = ("logged_in", "_octo", "session", "sid", "host-ss", "secure-")
 
+
+def _analytics_name_hit(name: str) -> bool:
+    """统计/分析类 Cookie 名判定（P0-2）。
+
+    **不能一刀切用子串**：`nid` 出现在 `jsessionid` / `sessionid` 的尾部，
+    而那两个是会话 Cookie——子串匹配会把 Java/Spring 最常见的会话 Cookie
+    判成"分析类、长期有效不影响安全"（verdict=ignore），是最坏的一种错。
+
+    两条判据：
+    * 以 `_` 结尾的标记（`cfz_`、`kndctr_`）是**前缀型**，用 `startswith`；
+    * 其余是**精确型**（`_ga`、`nid`、`gvc`…），必须 `==`。
+    """
+    for marker in _ANALYTICS_COOKIE_NAMES:
+        if marker.endswith("_"):
+            if name.startswith(marker):
+                return True
+        elif name == marker:
+            return True
+    return False
+
 _EXPIRES_ANALYTICS = Action(
-    verdict="ignore", who="产品或运营",
+    # 口径 2（管理员批准）：名字表只能把档降到 optional，**不可降到 ignore**。
+    # 原来的 ignore 会让客户读成"这条不用管"，而依据只是 Cookie 名字（E0，非抓包证据）。
+    verdict="optional", who="产品或运营",
     how="统计/分析类 cookie 保留长期有效期即可，无需调整",
     verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE '_ga|_gid|_fbp'",
-    impact="统计/分析/广告类 Cookie 长期有效是常态（例如 _ga、_gcid、NID），不影响安全；"
-            "若这是业务 Cookie（如登录态、购物车），请按上方「会话 Cookie」那条处理。",
+    impact="名字像统计/分析类 Cookie（名字推断，本工具未从抓包证实其用途）。"
+           "若确为统计类，长期有效期是常态、无需调整；若这枚 Cookie 承载登录态，"
+           "长期有效会放大被窃取后的窗口，建议按会话 Cookie 处理。",
 )
 
 _EXPIRES_SESSION = Action(
@@ -716,12 +755,17 @@ def _cookie_name_of(finding) -> str:
 
 
 def _expires_action(finding) -> Action:
-    """2.4.8：过期时间按目标分档（统计类 ignore / 会话类 optional / 未命中 neutral）。"""
+    """2.4.8：过期时间按目标分档（统计类 optional（名字推断，非判据）/ 会话类 optional / 未命中 neutral）。
+
+    P0-2：**会话表优先**。两张表都命中时（`jsessionid` 命中会话子串 `session`，
+    同时名字尾部又像分析类标记 `nid`），按会话处理——宁可让客户多看一眼，
+    也不许把会话 Cookie 长期有效写成"不影响安全、无需调整"。
+    """
     name = _cookie_name_of(finding)
-    if any(marker in name for marker in _ANALYTICS_COOKIE_NAMES):
-        return _EXPIRES_ANALYTICS
     if any(marker in name for marker in _SESSION_COOKIE_NAMES):
         return _EXPIRES_SESSION
+    if _analytics_name_hit(name):
+        return _EXPIRES_ANALYTICS
     return _EXPIRES_UNKNOWN
 
 

@@ -2058,6 +2058,9 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
                 "confirm_key": confirm_key(item, finding),
                 "severity": finding.severity,
                 "category": finding.category,
+                # 标题按 finding 走，不按 spec：`missing-hsts` 有"未声明/无效/被关闭"
+                # 三种形态，用一句静态标题覆盖三态就会在 JSON 里说谎。
+                "title": _r(finding.title),
                 "where": finding.where,
                 "transaction": finding.transaction,
                 "header": _r(finding.header),
