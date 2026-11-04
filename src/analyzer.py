@@ -1452,6 +1452,18 @@ _SAFE_CROSS_ORIGIN = ("same-origin", "same-origin-allow-popups", "require-corp",
                       "credentialless", "same-site", "cross-origin")
 
 
+# 1.6.0 §7.13：标题里的"形态断言"必须与本规则的前提同源。
+# 三条跨域头共用同一个 emit helper，但门槛不同：COOP / COEP 只判 HTML 文档，
+# CORP 只判「非 HTML 的 2xx 资源」。形态词集中放这里，由调用点显式传入 ——
+# helper 不承担"猜自己是谁"的责任，测试也从这张表取"门"，两边不会各写一份。
+# 值 = (门, 形态词)：门给守卫判据用（html / non-html），形态词给 title 用。
+CROSS_ORIGIN_TITLE_TYPE = {
+    "header.missing-coop": ("html", "HTML 响应未声明"),
+    "header.missing-coep": ("html", "HTML 响应未声明"),
+    "header.missing-corp": ("non-html", "非 HTML 资源未声明"),
+}
+
+
 def _first_value_segment(value: str) -> str:
     """U1：按 ``;`` 切出第一段（参数段不进判定），照抄 _rule_xss_protection 的写法。"""
     return (value or "").split(";", 1)[0].strip().lower()
@@ -1492,7 +1504,13 @@ def _why_without_absence_prefix(why):
     return why
 
 
-def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity):
+def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity,
+                               type_word):
+    """`type_word` = 本规则前提允许的形态词（`HTML 响应` / `非 HTML 资源`），由调用点传入。
+
+    1.6.0 §7.13：CORP 的门是 `is_2xx and not is_html`，写死「HTML 响应」与自家前提互斥；
+    形态词必须跟着门槛走，所以由调用点声明，helper 不再自己拼。
+    """
     pairs = response.headers.get_all_raw(header_name)
     off_pair = None
     for name, value in pairs or ():
@@ -1519,7 +1537,7 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
         rule_id, evidence=response.start_line, where="response",
         header=header_name, severity=severity,
         title=(f"{header_name} 存在但值为空（等效于未声明）" if pairs
-               else f"HTML 响应未声明 {header_name}"),
+               else f"{type_word} {header_name}"),
         rationale=((why if not pairs else
                     f"{header_name} 存在但值为空：" + _why_without_absence_prefix(why))
                    + empty_note + "证据取本响应起始行。" + note
@@ -1557,7 +1575,8 @@ def _rule_cross_origin(ctx):
                 reason = why + ("本响应已经配置了 COEP：缺 COOP 会让跨源隔离白配"
                                 "（两个头必须成对才生效），因此这一条按 medium 处理。")
             _emit_cross_origin_missing(ctx, response, header_name, rule_id, reason,
-                                       note, severity)
+                                       note, severity,
+                                       CROSS_ORIGIN_TITLE_TYPE[rule_id][1])
 
     # CORP：非 HTML 的 2xx 资源才判；HTML → not-applicable
     if is_2xx and not is_html:
@@ -1574,7 +1593,8 @@ def _rule_cross_origin(ctx):
                          "会被浏览器直接拒绝加载（页面会缺图、缺脚本）——这不是"
                          "「少一层加固」，而是会立刻暴露的功能故障。")
             _emit_cross_origin_missing(ctx, response, header_name, rule_id, why,
-                                       extra, "info")
+                                       extra, "info",
+                                       CROSS_ORIGIN_TITLE_TYPE[rule_id][1])
 
 
 _XCDP_BLACKLIST = ("all", "by-content-type", "by-ftp-filename")

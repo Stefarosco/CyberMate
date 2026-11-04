@@ -2109,8 +2109,16 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
             "hit": "判据成立且命中，见 findings[]",
             "clean": "判据前提成立、检查后未命中（确实看过、确实没中）",
             "not-applicable": "看过前提，判定该规则对本输入没意义（不是没看，也不是没问题）",
-            "skipped": "证据不足，想看看不了（原因见 inputs[].notes 与报告 skipped 节）",
+            "skipped": "证据不足，想看看不了（逐条原因见 skip_reasons[]）",
         }} if include_cov else {}),
+        # 4 BOT 第七件：`skipped` 的理由原来只进 Markdown/HTML 的「skipped 原因」节，
+        # JSON 的 coverage 只有一个裸字符串 "skipped" —— 下游（CI、看板、客户脚本）
+        # 问「为什么这条没查」答不出。**答案在渲染层、不在数据层**，属出口缺失，不是判定错误。
+        # 数据源与 md/html 同一处 `_skipped_rows()`，保证三份产物同源、不各造一份。
+        **({"skip_reasons": [
+            {"input": label, "rule_id": rule_id, "reason": _r(reason)}
+            for label, rule_id, reason in _skipped_rows(results)
+        ]} if include_cov else {}),
         "decision": _redact_deep(decision_payload),
         "top_actions": _redact_deep(decision_payload["top_actions"]),
         # 4 BOT：`verdict_default` 与 `findings[].verdict` 平级躺着，任何 `grep verdict`
