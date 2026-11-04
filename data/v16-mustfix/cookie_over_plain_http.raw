@@ -1,0 +1,11 @@
+# curl_url: http://a.test/login
+GET /login HTTP/1.1
+Host: a.test
+Cookie: sid=abc123
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: sid=abc123; Path=/
+Content-Length: 4
+
+ok

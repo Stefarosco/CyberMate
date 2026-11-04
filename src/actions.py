@@ -108,9 +108,12 @@ ACTIONS = {
         impact="脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。",
     ),
     "cookie.missing-secure": Action(
-        # 1.6.0 两维规则：must-fix 需 ①暴露面由证据确证（抓到明文链路）+ ②受影响对象已确证
-        # （这枚 Cookie 确为凭据）。本工具对缺 Secure 的 Cookie 通常只有 ①的一半
-        # （不知道站点是否还有明文入口）、②只能靠名字推断 → 最高 should-fix。
+        # 1.6.0：这条规则**不逐条判两维**，而是把整条规则的最高档位定死在 should-fix。
+        # 理由：must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证；而本工具对缺 Secure
+        # 的 Cookie 拿不到 ② 的独立证据（是不是登录态只能靠名字推断，E0），① 也常常只有
+        # 一半（不知道站点是否还有明文入口）。没有逐条分支不是因为懒，是因为**没有可算的
+        # 第二维**：写成 `if 名字像会话: must-fix` 就是把 E0 当证据，正是要清理的东西。
+        # 哪天有了第二维证据（例如抓到该 Cookie 参与登录响应），再改成逐条判。
         verdict="should-fix", who="后端",
         how=("第一步：先把站点切到 HTTPS 并下发 HSTS——否则这条改不了："
              "Strict Secure Cookies 下，非安全源上带 Secure 的 Cookie 会被浏览器拒绝，"
@@ -239,9 +242,11 @@ ACTIONS = {
     ),
     # ---------------- request（4 条） ----------------
     "request.sensitive-param-in-url": Action(
-        # 1.6.0 两维规则：must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证。
-        # 本条 ①成立（参数逐字在 URL 里）、②不成立（本工具不验证这个值是不是活的凭据），
-        # 所以最高只到 should-fix。
+        # 1.6.0：同样**不逐条判两维**，整条规则最高定在 should-fix。
+        # must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证：本条 ① 成立（参数逐字在
+        # URL 里），② 拿不到——本工具只能判断"参数名与值形态像凭据"，不验证它是不是
+        # 一条活凭据（要证明这一点得真的拿它发请求，那是红线以外的事）。
+        # 所以这里没有 `if 值看起来像真 token: must-fix` 的分支：那会把启发式当证据。
         verdict="should-fix", who="前端",
         how="把会话类参数从查询串移到请求头或 POST 表单"
             "（Cookie / `Authorization: Bearer <token>`），URL 只保留业务参数",
