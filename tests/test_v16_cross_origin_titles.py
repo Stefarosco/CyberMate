@@ -91,5 +91,34 @@ class TestCoopTitleMatchesForm(unittest.TestCase):
         self.assertIn("unsafe-none", titles[0])
 
 
+class TestRationaleFirstSentenceMatchesForm(unittest.TestCase):
+    """title 改对了还不够：正文首句也是"第一句"。
+
+    `_CROSS_ORIGIN_HEADERS` 的 why 文案是给「头不存在」写的，开头就是「COOP 缺失：」；
+    头存在但写 unsafe-none 时，正文五行之后才说「该头写的是 …」——
+    读的人只看第一句，就得到和事实相反的信息。
+    """
+
+    def test_unsafe_none_rationale_does_not_start_with_missing(self):
+        findings = _findings([("Cross-Origin-Opener-Policy", "unsafe-none")])
+        coop = [f for f in findings if f["rule_id"] == "header.missing-coop"][0]
+        first = coop["rationale"].split("。")[0]
+        self.assertNotIn("缺失", first, f"首句仍在说缺失：{first!r}")
+        self.assertIn("存在但未生效", first)
+
+    def test_empty_value_rationale_says_empty_not_missing(self):
+        findings = _findings([("Cross-Origin-Opener-Policy", "")])
+        coop = [f for f in findings if f["rule_id"] == "header.missing-coop"][0]
+        first = coop["rationale"].split("。")[0]
+        self.assertNotIn("缺失", first, f"首句仍在说缺失：{first!r}")
+        self.assertIn("值", first)
+
+    def test_absent_header_keeps_missing_wording(self):
+        findings = _findings([("X-Thing", "1")])
+        coop = [f for f in findings if f["rule_id"] == "header.missing-coop"][0]
+        self.assertIn("缺失", coop["rationale"].split("。")[0],
+                      "头真的不在时，说「缺失」是对的，别把这条也改没了")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1479,6 +1479,19 @@ def _coep_requires_corp(pairs) -> bool:
     return False
 
 
+def _why_without_absence_prefix(why):
+    """去掉 `why` 开头那句「COOP 缺失：」——头在包里时它是假话。
+
+    这套 why 文案是给「头不存在」写的首句；头存在但无效（unsafe-none / 空值）时，
+    正文后面会说明「该头写的是 X」，但**首句仍然在说缺失**，就是今晚抓了一整轮的
+    「首句假话、更正留在后面」。
+    """
+    for prefix in ("COOP 缺失：", "COEP 缺失：", "CORP 缺失："):
+        if why.startswith(prefix):
+            return why[len(prefix):]
+    return why
+
+
 def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity):
     pairs = response.headers.get_all_raw(header_name)
     off_pair = None
@@ -1494,7 +1507,9 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
             where="response", header=off_pair[0], severity=severity,
             title=f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
                   "（等价于关闭）",
-            rationale=(why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
+            rationale=(f"{header_name} 存在但未生效："
+                      + _why_without_absence_prefix(why)
+                      + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
                       "但语义上等于关闭这项保护（与不设这个头等价）。"
                       "只按头名与值匹配，未做完整语义解析。"),
         )
@@ -1505,8 +1520,10 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
         header=header_name, severity=severity,
         title=(f"{header_name} 存在但值为空（等效于未声明）" if pairs
                else f"HTML 响应未声明 {header_name}"),
-        rationale=why + empty_note + "证据取本响应起始行。" + note
-        + "只按头名与值匹配，未做完整语义解析。",
+        rationale=((why if not pairs else
+                    f"{header_name} 存在但值为空：" + _why_without_absence_prefix(why))
+                   + empty_note + "证据取本响应起始行。" + note
+                   + "只按头名与值匹配，未做完整语义解析。"),
     )
 
 
