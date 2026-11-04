@@ -21,7 +21,12 @@ import unittest
 
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURES = PROJECT_ROOT / "data" / "v16-mustfix"
-EXPECTED_RULES = {"header.cors-reflect-origin", "request.cookie-over-http"}
+EXPECTED_RULES = {
+    "header.cors-reflect-origin",
+    "request.cookie-over-http",
+    "cookie.samesite-none-without-secure",
+    "cookie.prefix-violation",
+}
 
 
 def _report():
@@ -38,7 +43,8 @@ class TestMustFixIsReachable(unittest.TestCase):
     def test_fixtures_exist(self):
         self.assertTrue(FIXTURES.is_dir(), "缺少 data/v16-mustfix 受控样本目录")
         files = sorted(p.name for p in FIXTURES.glob("*.raw"))
-        self.assertEqual(len(files), 2, f"样本数量变了：{files}")
+        self.assertEqual(len(files), len(EXPECTED_RULES),
+                         f"样本数与静态 must-fix 规则数必须一致：{files}")
 
     def test_must_fix_is_produced(self):
         payload = _report()
@@ -60,6 +66,17 @@ class TestMustFixIsReachable(unittest.TestCase):
                 self.assertTrue(hits,
                                 f"{finding['rule_id']} 的 must-fix 证据在输入里搜不到："
                                 f"{finding['evidence']!r}")
+
+    def test_every_static_must_fix_rule_is_covered(self):
+        """4 条静态 must-fix 规则必须**每条**都有样本——少一条就是那个档位没被检验过。"""
+        from src import actions as ac
+        static_must = {rid for rid, action in ac.ACTIONS.items()
+                       if action.verdict == "must-fix"}
+        payload = _report()
+        produced = {f["rule_id"] for f in payload["findings"]
+                    if f["verdict"] == "must-fix"}
+        self.assertEqual(static_must - produced, set(),
+                         f"这些静态 must-fix 规则没有被任何样本触发：{sorted(static_must - produced)}")
 
     def test_must_fix_is_not_the_majority(self):
         """must-fix 只能给"证据够"的那几条，不许整批抬上去。"""

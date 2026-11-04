@@ -1518,7 +1518,7 @@ class TestOrderExplanation(ReportCase):
 
     def test_top_actions_ordered_by_verdict_weight(self):
         payload = json_report(self, self._sample())
-        order = [item.get("verdict") for item in payload.get("top_actions") or []]
+        order = [item.get("verdict_representative") for item in payload.get("top_actions") or []]
         weight = {"must-fix": 0, "should-fix": 1}
         ranks = [weight.get(item, 2) for item in order]
         self.assertEqual(ranks, sorted(ranks),
@@ -3255,8 +3255,13 @@ def verdict_row_violations(row, line=None):
         problems.append(f"{rule}：verdicts 之和 {sum(verdicts.values())} ≠ count {row.get('count')}")
     if len(verdicts) == 1:
         only = next(iter(verdicts))
-        if row.get("verdict") != only:
-            problems.append(f"{rule}：单档行 verdict={row.get('verdict')} 与唯一档位 {only} 不一致")
+        # 1.6.0：聚合行的档位改名 verdict_representative（不可相加）。
+        # 这里用**下标**不用 .get()：漏改时抛 KeyError，而不是拿 None 去比较——
+        # `None != "should-fix"` 恒真，会让每一行合规数据都被判违规，而调用点按
+        # 消息文本过滤，于是这个缺陷在 186 条黑盒用例全绿的情况下静默存活。
+        if row["verdict_representative"] != only:
+            problems.append(f"{rule}：单档行代表值 {row['verdict_representative']} "
+                            f"与唯一档位 {only} 不一致")
         return problems
     if line is not None:
         for verdict, number in verdicts.items():
