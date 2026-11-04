@@ -51,24 +51,24 @@ class TestAnalyticsTable(unittest.TestCase):
     会让客户读成"这条可以不管"，而依据只是 Cookie 名字（E0，非抓包证据）。
     """
 
-    def test_exact_names_still_ignored(self):
-        # 注：口径 2（名字表不可降到 ignore）尚未落地——落地时这里要改成 optional，
-        # 并同时合并三份分析名单（actions.py:657 / actions.py:683 / report.py:94）。
+    def test_exact_names_are_optional(self):
+        # 口径 2（管理员批准）：名字表只能降到 optional，不可降到 ignore。
         for name in ("_ga", "_gid", "_fbp", "_zap", "nid", "aec", "wmf-uniq", "gvc"):
             with self.subTest(name=name):
-                self.assertEqual(verdict_of(name), "ignore",
-                                 f"{name} 是真分析名，不该被这条修复误伤")
+                self.assertEqual(verdict_of(name), "optional",
+                                 f"{name} 应落到 optional（名字表不可降到 ignore）")
 
-    def test_prefix_names_still_ignored(self):
+    def test_prefix_names_are_optional(self):
         for name in ("cfz_adobe", "cfz_google-analytics_v4",
                      "kndctr_8ad56f28618a50850a495fb6_adobeorg_identity"):
             with self.subTest(name=name):
-                self.assertEqual(verdict_of(name), "ignore",
+                self.assertEqual(verdict_of(name), "optional",
                                  f"{name} 是前缀型标记，一刀切全等会把它误伤")
 
-    def test_impact_points_business_cookie_to_session_rule(self):
-        # 口径 2 落地后这里要改成：必须出现"名字推断"、不得出现"不影响安全"。
-        self.assertIn("会话 Cookie", actions._EXPIRES_ANALYTICS.impact)
+    def test_impact_declares_name_inference(self):
+        impact = actions._EXPIRES_ANALYTICS.impact
+        self.assertIn("名字推断", impact)
+        self.assertNotIn("不影响安全", impact)
 
     def test_substring_lookalikes_are_not_analytics(self):
         """`unid` / `snid` 这类名字含 `nid` 但不是分析 Cookie —— 走"未命中"那档。"""
