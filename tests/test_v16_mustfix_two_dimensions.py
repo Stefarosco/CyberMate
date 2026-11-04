@@ -140,5 +140,18 @@ class TestSingleVerdictSource(unittest.TestCase):
         self.assertEqual(hits, [], f"又出现了第二处档位改写：{hits}")
 
 
+class TestInvariantIsDocumentedAsZeroCoverage(unittest.TestCase):
+    """「must-fix 只在 E1/E2」这条现在是**空过**：三批语料一条 must-fix 都没有。
+
+    空过不是验证过。文档里必须写明这一点，否则下一个人会把它当已验证的不变量。
+    """
+
+    def test_doc_admits_zero_coverage(self):
+        doc = (PROJECT_ROOT / "docs" / "1.6-口径总闸.md").read_text(encoding="utf-8")
+        self.assertIn("零覆盖", doc, "口径总闸里必须写明这条不变量当前零覆盖")
+        self.assertIn("空过不是验证过", doc)
+        self.assertIn("E1", doc)
+
+
 if __name__ == "__main__":
     unittest.main()
