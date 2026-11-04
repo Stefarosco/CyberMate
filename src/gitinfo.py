@@ -426,9 +426,20 @@ def _anchor_report(root):
                      "status", "--porcelain", "-z", "--untracked-files=all",
                      "--ignore-submodules=none"],
                     cwd=str(root_path))
-    if (head_run is None or dirty_run is None
-            or head_run.returncode != 0 or dirty_run.returncode != 0):
+    if head_run is None or dirty_run is None:
         return {"head": "unknown", "dirty": "", "ok": False, "reason": "git 命令执行失败"}
+    if head_run.returncode != 0:
+        err = (head_run.stderr or "").lower()
+        if ("needed a single revision" in err or "unknown revision" in err
+                or "ambiguous argument" in err):
+            # 空仓：仓库在、git 也在，只是还没有第一个提交。与"执行失败"是两件事。
+            return {"head": "unknown", "dirty": "", "ok": False,
+                    "reason": "仓库还没有任何提交（HEAD 不存在）：先 commit 一次，或对交付包说明这一点"}
+        return {"head": "unknown", "dirty": "", "ok": False,
+                "reason": "git 命令执行失败：%s" % (head_run.stderr or "").strip()[:160]}
+    if dirty_run.returncode != 0:
+        return {"head": "unknown", "dirty": "", "ok": False,
+                "reason": "git status 执行失败：%s" % (dirty_run.stderr or "").strip()[:160]}
     head = head_run.stdout.strip() or "unknown"
 
     exists = git(["cat-file", "-e", "%s^{commit}" % head], cwd=str(root_path))

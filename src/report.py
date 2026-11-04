@@ -508,6 +508,15 @@ def git_commit(root=None) -> str:
         return "unknown-commit"          # 本机找不到能跑的 git：判不出
     commit = (rev.stdout or "").strip()
     if rev.returncode != 0 or not commit:
+        # V2：空仓（`git init` 后零提交）原来也落进 `not-a-git-worktree` —— 那是把
+        # "还没提交"说成"这里没有仓库"，客户会去重发一个带 .git 的包（而问题只是没提交）。
+        # 两支的 stderr 可区分，不许猜：
+        #   空仓   → fatal: Needed a single revision / unknown revision / ambiguous argument
+        #   非仓库 → fatal: not a git repository
+        err = (rev.stderr or "").lower()
+        if "needed a single revision" in err or "unknown revision" in err \
+                or "ambiguous argument" in err:
+            return "no-commit-yet"
         return "not-a-git-worktree"      # git 能跑，但这里确实不是工作树
     # 脏判据与门禁**同源**：都走 `gitinfo.anchor_report`。
     # 原来这里自己跑了一次 `git status`（没钉 core.autocrlf），于是新检出的干净树会写成

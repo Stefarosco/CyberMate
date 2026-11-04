@@ -48,7 +48,7 @@ class TestProvenance(unittest.TestCase):
     def test_commit_is_recorded(self):
         commit = self.payload["meta"]["commit"]
         self.assertTrue(commit, "commit 不能为空")
-        self.assertRegex(commit, r"^([0-9a-f]{7,}(\+dirty)?|not-a-git-worktree)$",
+        self.assertRegex(commit, r"^([0-9a-f]{7,}(\+dirty)?|not-a-git-worktree|no-commit-yet|unknown-commit)$",
                          f"commit 形态不对：{commit}")
 
     def test_input_digest_is_sha256_prefix(self):
