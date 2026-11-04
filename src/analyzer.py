@@ -303,7 +303,7 @@ _RULE_SPECS = (
               ("RFC 6265bis §4.1.2",)),
     # --- §3.2 响应头安全项（11 条） -----------------------------------------
     _RuleSpec("header.missing-hsts", "low", "response-header",
-              "HTTPS 响应未声明 Strict-Transport-Security",
+              "HSTS 未声明或已失效",
               ("RFC 6797 §6.1", "OWASP Secure Headers")),
     _RuleSpec("header.hsts-short-max-age", "info", "response-header",
               "HSTS max-age 短于 180 天",
@@ -369,10 +369,10 @@ _RULE_SPECS = (
               ("MDN: Permissions-Policy",)),
     # --- §2.7 新增（4 条，跨域策略） -----------------------------------------
     _RuleSpec("header.missing-coop", "low", "response-header",
-              "HTML 响应未声明 Cross-Origin-Opener-Policy",
+              "COOP 缺失或被显式关闭",
               ("MDN: Cross-Origin-Opener-Policy",)),
     _RuleSpec("header.missing-coep", "info", "response-header",
-              "HTML 响应未声明 Cross-Origin-Embedder-Policy",
+              "COEP 缺失或被显式关闭",
               ("MDN: Cross-Origin-Embedder-Policy",)),
     _RuleSpec("header.missing-corp", "info", "response-header",
               "非 HTML 资源未声明 Cross-Origin-Resource-Policy",
@@ -981,7 +981,7 @@ def _rule_hsts(ctx):
             ctx.emit(
                 "header.missing-hsts", evidence=response.start_line,
                 where="response", header="Strict-Transport-Security",
-                title="HTTPS 响应未声明 Strict-Transport-Security",
+                title="HSTS 未声明（响应里没有这个头）",
                 rationale=(
                     "已知是 HTTPS 响应，该头整行不存在（Strict-Transport-Security）："
                     "无法告诉浏览器后续强制走 HTTPS。证据取本响应起始行。"
