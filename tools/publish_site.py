@@ -10,8 +10,9 @@
 
 用法：
 
-    python tools/publish_site.py                     # 只检查：站点数字与样例 PDF 是否一致
-    python tools/publish_site.py --out /path/to/repo # 复制进去（不替换任何内容）
+    python tools/publish_site.py                     # 只检查：站点副本是否与 docs/ 逐字节相同、数字是否一致
+    python tools/publish_site.py --sync              # 先把 docs/ 的对外件同步进 docs/site/，再检查
+    python tools/publish_site.py --out /path/to/repo # 复制三个文件进去（不替换任何内容）
 
 发布件里**不存在**需要替换的占位符：联系方式指向 GitHub 主页，不写个人邮箱。
 """
@@ -25,11 +26,57 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SITE = PROJECT_ROOT / "docs" / "site"
-FILES = ("index.html", "样例交付件.pdf")
+DOCS = PROJECT_ROOT / "docs"
+SITE = DOCS / "site"
+# 站点对外提供三个文件，`--out` 必须把**三个**都推过去。
+# 原来只有两个，`样例交付件.html` 永远停在第一次手工放进去的版本——
+# 脚本 rc=0、日志正常，只是少拷一个文件，客户看到的是旧口径的交付件。
+FILES = ("index.html", "样例交付件.html", "样例交付件.pdf")
+# 哪两个是「源在 docs/、站内是副本」：发布前必须逐字节相同（sha256），
+# 不能靠"我拷过了"。文件存在 ≠ 文件是新的。
+SYNCED = ("样例交付件.html", "样例交付件.pdf")
 # 发布件里**不允许**出现的东西：个人邮箱、未遮罩的凭据值
 EMAIL = re.compile(r"[\w.\-+]+@[\w\-]+\.[\w.\-]+")
 SECRET = re.compile(r"(?:Set-Cookie|Cookie|Authorization)\s*:\s*[\w.\-\[\]]+=([^;\s<`|]{6,})", re.I)
+
+
+def _digest(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _sync_problems() -> list[str]:
+    """站点副本与 docs/ 下的源必须逐字节相同。
+
+    复制型发布最阴的失败形态：脚本跑成功、退出码 0、日志正常，只是少拷/没拷，
+    于是站点上那份永远停在旧版本（真实发生过：站点 HTML 写着"1 条要立刻处理"，
+    而实际是 0 条）。判据只能是 sha256 相等，不能看 mtime、更不能看 rc。
+    """
+    problems = []
+    for name in SYNCED:
+        source = DOCS / name
+        copy = SITE / name
+        if not source.exists():
+            problems.append(f"缺少源文件 docs/{name}")
+            continue
+        if not copy.exists():
+            problems.append(f"站点缺少 {name}（先跑 --sync）")
+            continue
+        if _digest(source) != _digest(copy):
+            problems.append(f"站点副本 {name} 与 docs/{name} 不一致（先跑 --sync 再发布）")
+    return problems
+
+
+def sync() -> int:
+    """把 docs/ 下的对外件同步进 docs/site/（发布前的固定动作）。"""
+    for name in SYNCED:
+        source = DOCS / name
+        if not source.exists():
+            print(f"错误：缺少源文件 docs/{name}", file=sys.stderr)
+            return 2
+        shutil.copy2(source, SITE / name)
+        print(f"已同步 docs/{name} → docs/site/{name}")
+    return 0
 
 
 def check() -> list[str]:
@@ -48,6 +95,8 @@ def check() -> list[str]:
             continue
         problems.append(f"index.html 里出现未遮罩的凭据值：{value[:8]}…")
 
+    problems.extend(_sync_problems())
+
     if "本样例" in text:
         match = re.search(r"本样例 (\d+) 页", text)
         pdf = SITE / "样例交付件.pdf"
@@ -64,14 +113,21 @@ def check() -> list[str]:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="publish_site", description="发布站点（可复现，不手改内容）")
     parser.add_argument("--out", help="目标目录（通常是站点仓库的工作副本）")
+    parser.add_argument("--sync", action="store_true",
+                        help="先把 docs/ 下的对外件同步进 docs/site/，再检查")
     args = parser.parse_args(argv)
+
+    if args.sync:
+        rc = sync()
+        if rc:
+            return rc
 
     problems = check()
     if problems:
         for line in problems:
             print(f"错误：{line}", file=sys.stderr)
         return 2
-    print("检查通过：无真实邮箱、无未遮罩凭据、页数与 PDF 一致")
+    print("检查通过：无真实邮箱、无未遮罩凭据、页数与 PDF 一致、站点副本与源逐字节相同")
 
     if not args.out:
         return 0

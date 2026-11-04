@@ -109,5 +109,8 @@ class TestPublishArtifactHasNoPrivateContact(unittest.TestCase):
         self.assertTrue(script.exists(), "缺少 tools/publish_site.py")
         text = script.read_text(encoding="utf-8")
         self.assertIn("def check", text)
-        self.assertLess(text.index("problems = check()"), text.index("shutil.copy2"),
+        # 1.6.0：copy2 现在出现在 sync()（同步源→站点）与 --out 复制两处，
+        # 所以判据改成"main() 里先 check 再动文件"——按调用点比，不按全文件首现比。
+        main_body = text[text.index("def main("):]
+        self.assertLess(main_body.index("problems = check()"), main_body.index("shutil.copy2"),
                         "必须先 check 再 copy，否则会把有问题的文件复制出去")
