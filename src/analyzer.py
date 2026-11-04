@@ -716,8 +716,47 @@ def _rule_cookies(ctx):
         _judge_cookie(ctx, cookie)
 
 
+def _is_deletion_cookie(cookie: Cookie, as_of) -> bool:
+    """这条 Set-Cookie 是不是**删除指令**（`Max-Age=0` 或 `Expires` 已过期且值为空）。
+
+    1.6.0 F11：删除型 Cookie 没有可保护的对象——它让浏览器把已有的同名 Cookie 删掉。
+    对一条删除指令报「缺 HttpOnly / 缺 Secure / 缺 SameSite」是纯误报：
+    这条 Cookie 不会被存下来，也就没有可被脚本读取或明文发送的东西。
+
+    时间基准必须用 `ctx.as_of`（固定基准），不读当前时刻——否则同一份抓包隔天重跑
+    结论可能不一样。
+    """
+    # 值的部分**不参与**判定：RFC 6265 §5.3 第 11 步写得很清楚——
+    # Max-Age ≤ 0 或 Expires 已过 → 立即过期，与 value 是什么无关
+    # （`sid=x; Max-Age=0` 同样是删除指令，浏览器照删不误）。
+    max_age = cookie.get("max-age")
+    if max_age is not None:
+        try:
+            if int(str(max_age).strip()) <= 0:
+                return True
+        except (TypeError, ValueError):
+            pass                         # 非整数不猜，继续看 Expires
+    expires = cookie.get("expires")
+    if expires:
+        try:
+            moment = parsedate_to_datetime(expires.strip())
+        except (TypeError, ValueError, IndexError):
+            return False
+        if moment is None:
+            return False
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment <= as_of
+    return False
+
+
 def _judge_cookie(ctx, cookie: Cookie):
     """对一条 Set-Cookie 跑完全部 8 条判据（先统一标 checked，出信号再覆盖）。"""
+    # F11：删除指令没有可保护的对象 → 四条判定**一条都不标 checked**（覆盖率会记
+    # not-applicable）。不许记 clean：clean 读作"这枚 cookie 合规"，而它根本不会被存。
+    if _is_deletion_cookie(cookie, ctx.as_of):
+        return
+
     tier = session_name_tier(cookie.name)
     severity = session_name_severity(tier)
     who = {
@@ -2040,6 +2079,9 @@ def _rule_cache_on_sensitive(ctx):
     explicit_cookies = [
         cookie for cookie in explicit_cookies
         if not cookie.malformed and is_explicit_session_name(cookie.name)
+        # F11：删除指令不是"下发了会话 Cookie"，它让浏览器把同名 Cookie 删掉。
+        # 把它算进来就会对一条不会被存下来的 Cookie 报"可能被缓存留存"。
+        and not _is_deletion_cookie(cookie, ctx.as_of)
     ]
     body_line = _sensitive_body_line(response)
 
