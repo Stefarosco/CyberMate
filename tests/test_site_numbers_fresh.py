@@ -81,6 +81,24 @@ class TestSiteNumbersAreFresh(unittest.TestCase):
         self.assertLess(actual, claimed + 100,
                         f"页面写 {claimed}+，实际已有 {actual} —— 该改成 {actual // 100 * 100}+")
 
+    def test_test_count_line_does_not_repeat_a_second_number(self):
+        """同一句里不许再出现第二个「测试数」。
+
+        原来写的是「2000+ 条自动化测试（…不是对你的抓包做了 1900 项检查）」——
+        tag 涨到 2000+ 之后括号里的 1900 没跟着改，同一行两个数互相打脸。
+        修法不是"把 1900 改成 2000"（下次还得再改一次），而是**括号里不放数字**：
+        那句话的用途是打消误解，不是提供精确数字。
+
+        判据只锁这一句：tag 之后不许再出现三位以上的数字。
+        """
+        match = re.search(r"(\d+)\+\s*</span>\s*条自动化测试([^\n]*)", site_text())
+        self.assertIsNotNone(match, "站点页找不到「N+ 条自动化测试」这句话")
+        tail = match.group(2)
+        leftovers = re.findall(r"\d{3,}", tail)
+        self.assertEqual(leftovers, [],
+                         f"这句话的括号里又出现数字 {leftovers}——它会和 tag 那个数打架，"
+                         f"且没有任何守卫会跟着更新它")
+
 
 if __name__ == "__main__":                      # pragma: no cover
     unittest.main()
