@@ -76,5 +76,36 @@ class TestCheckDetectsDrift(unittest.TestCase):
         self.assertEqual(self.module.check(), [])
 
 
+class TestRepoCopiesAreNotStale(unittest.TestCase):
+    """仓库里那两份站点副本必须与 docs/ 的生成物逐字节相同。
+
+    `docs/site/样例交付件.html` 以前**没有任何生产者**：`publish_site.py` 只把
+    `docs/site/*` 往外发（`SITE → --out`），重出样例只更新 `docs/` 那份，
+    站内那份靠人手拷。它陈旧不是偶然，是必然。现在由 `--sync` 产出、
+    由 `check()` 的 sha256 比对盯住，这条用例再从仓库层直接断一次。
+    """
+
+    @unittest.skipUnless((PROJECT_ROOT / "docs" / "site").is_dir(), "缺少 docs/site")
+    def test_site_html_matches_generated(self):
+        import hashlib
+        src = PROJECT_ROOT / "docs" / "样例交付件.html"
+        copy = PROJECT_ROOT / "docs" / "site" / "样例交付件.html"
+        self.assertTrue(src.exists(), "缺少 docs/样例交付件.html（重出样例才有）")
+        self.assertTrue(copy.exists(), "缺少 docs/site/样例交付件.html（跑 --sync 生成）")
+        self.assertEqual(hashlib.sha256(src.read_bytes()).hexdigest(),
+                         hashlib.sha256(copy.read_bytes()).hexdigest(),
+                         "站点副本与生成物不一致：跑 python tools/publish_site.py --sync")
+
+    @unittest.skipUnless((PROJECT_ROOT / "docs" / "site").is_dir(), "缺少 docs/site")
+    def test_site_pdf_matches_generated(self):
+        import hashlib
+        src = PROJECT_ROOT / "docs" / "样例交付件.pdf"
+        copy = PROJECT_ROOT / "docs" / "site" / "样例交付件.pdf"
+        self.assertTrue(src.exists() and copy.exists())
+        self.assertEqual(hashlib.sha256(src.read_bytes()).hexdigest(),
+                         hashlib.sha256(copy.read_bytes()).hexdigest(),
+                         "站点 PDF 副本与生成物不一致：跑 python tools/publish_site.py --sync")
+
+
 if __name__ == "__main__":
     unittest.main()
