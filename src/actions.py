@@ -829,12 +829,9 @@ def effective_action(finding) -> Action | None:
     # 客户会去给 JSON 接口加 X-Frame-Options——白干一次。
     if finding.rule_id == "header.missing-frame-options" and finding.severity == "info":
         return replace(action, verdict="optional")
-    # A2（v1.5）：分析类 cookie 的 Secure 从 must-fix 降 should-fix。
-    # 理由与 X5 一致：它不是会话凭据；同一条 cookie 的 httponly / samesite 本来就是
-    # should-fix，三条属性规则档位差了一档，客户会问"到底急不急"。
-    if finding.rule_id == "cookie.missing-secure" and any(
-            marker in (finding.evidence or "") for marker in ANALYTICS_COOKIE_MARKERS):
-        return replace(action, verdict="should-fix")
+    # A2（v1.5）已删除（1.6.0）：基档已按两维规则降到 should-fix，
+    # 这条分支变成"把 should-fix 再改成 should-fix"的空转，却仍替换一次文案 ——
+    # 一条规则两个档位来源，下次改基档立刻分叉。名字信息只进 rationale。
     # A3（v1.5）：CSP 只在**非脚本类指令**上命中（severity 已降 info）时降 optional。
     # 3 BOT：这类 13 条（weak-csp 8 + csp-wildcard-allowlist 5）原本进「尽快修」，
     # 而同一条规则的 Report-Only 版本却是 optional——同一份报告里两个口径。

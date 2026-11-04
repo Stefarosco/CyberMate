@@ -90,5 +90,55 @@ class TestZeroMustFixIsExplained(unittest.TestCase):
         self.assertIn("②", line)
 
 
+class TestSingleVerdictSource(unittest.TestCase):
+    """一条规则只许有一个档位来源。
+
+    V2 抓到 A2 分支（`missing-secure` + 分析类名字 → replace(verdict="should-fix")）：
+    基档降到 should-fix 之后它变成空转，却仍然替换一次文案——这是"一条规则两个档位来源"的
+    第四例。删掉它之后必须有用例拦住"下一个按名字降档又写在别处"。
+    """
+
+    class _F:
+        def __init__(self, rule_id, evidence, severity="low"):
+            self.rule_id = rule_id
+            self.evidence = evidence
+            self.severity = severity
+            self.header = "Set-Cookie"
+            self.where = "response"
+            self.transaction = ""
+
+    def test_missing_secure_verdict_is_name_independent(self):
+        from src import actions
+        base = actions.ACTIONS["cookie.missing-secure"].verdict
+        for evidence in ("Set-Cookie: _ga=1; Max-Age=99999999",
+                         "Set-Cookie: sid=1",
+                         "Set-Cookie: locale=zh-CN",
+                         "Set-Cookie: _hjid=1"):
+            with self.subTest(evidence=evidence):
+                action = actions.effective_action(
+                    self._F("cookie.missing-secure", evidence))
+                self.assertEqual(action.verdict, base,
+                                 f"{evidence} 的档位被名字改写了：{action.verdict} != {base}")
+
+    def test_no_second_replace_branch_for_missing_secure(self):
+        """源码级反向锚：`effective_action` 里不许再出现针对该规则的 verdict 改写。
+
+        判据要跨行：真实的写法是
+            if finding.rule_id == "cookie.missing-secure":
+                return replace(action, verdict="should-fix")
+        —— 只查"同一行同时出现"会漏（第一版就是这样，变异重加分支仍然绿）。
+        所以先把注释行去掉，再允许中间隔一行。
+        """
+        import inspect
+        import re
+        from src import actions
+        source = inspect.getsource(actions.effective_action)
+        code = "\n".join(line for line in source.splitlines()
+                         if not line.strip().startswith("#"))
+        hits = re.findall(r'cookie\.missing-secure[^\n]*\n\s*(?:[^\n]*\n)?\s*[^\n]*verdict=',
+                          code)
+        self.assertEqual(hits, [], f"又出现了第二处档位改写：{hits}")
+
+
 if __name__ == "__main__":
     unittest.main()
