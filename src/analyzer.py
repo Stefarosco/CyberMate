@@ -732,10 +732,15 @@ def _is_deletion_cookie(cookie: Cookie, as_of) -> bool:
     max_age = cookie.get("max-age")
     if max_age is not None:
         try:
-            if int(str(max_age).strip()) <= 0:
-                return True
+            seconds = int(str(max_age).strip())
         except (TypeError, ValueError):
-            pass                         # 非整数不猜，继续看 Expires
+            # RFC 6265 §5.2.2：Max-Age 不是整数 → 该属性被忽略，落到 Expires。
+            seconds = None
+        if seconds is not None:
+            # RFC 6265 §5.3：**Max-Age 优先**——两个属性同时出现时只看 Max-Age，
+            # 完全不看 Expires。所以 `Max-Age=3600; Expires=1970` 这枚 cookie
+            # 还活 1 小时，**不是**删除指令（按"或"关系判会把它误当删除、四条都不报）。
+            return seconds <= 0
     expires = cookie.get("expires")
     if expires:
         try:
