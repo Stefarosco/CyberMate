@@ -42,17 +42,19 @@ SECRET = re.compile(r"(?:Set-Cookie|Cookie|Authorization)\s*:\s*[\w.\-\[\]]+=([^
 # 对外产物的出处行：工具版本 / 规则集 / 提交 sha（可带 +dirty）。
 PROVENANCE = re.compile(
     r"工具版本：(\d+\.\d+\.\d+)（规则集 (\d{4}\.\d{2})，提交 ([0-9a-f]{7,40})(\+dirty)?）")
-# 「同一批」按产物自己声明的「输入：N 项」分组——不按"都在 docs/ 下"。
-# 为什么：`docs/样例报告.md` 是 25 份全量语料，`docs/样例交付件.html` 是 2 份样例，
-# 两者不是同一次生成，出处行不同是**正常**的；硬比会把"不同范围"读成"不一致"，
-# 守卫就会长期假红，最后被人关掉——关掉的守卫等于没写。
+# 「同一批」= (产物性质, 产物自己声明的「输入：N 项」)。两个坑都写在这里，免得下一轮被读成"守卫太严"：
+#   1) 不按"都在 docs/ 下"分组：`样例报告.md` 是 25 份全量、`样例交付件.html` 是 2 份样例，
+#      不同范围出处行不同是**正常**的；硬比会长期假红，假红到最后一定被人关掉。
+#   2) **同批 ≠ 同命令**：`样例报告-含第三方.md` 也是「输入：25 项」，但生成命令带
+#      `--third-party data/external/agree_example.json`。只按输入数分组时，两份 25 项产物
+#      只要有一份重出，守卫就报"不一致"——而那个不一致是**对的**（命令不同）。
+#      所以分组键必须带产物性质。性质手写不猜：从内容反推"是否带第三方"是脆的。
 BATCH = re.compile(r"输入：(\d+) 项")
-# 要查出处行的对外产物：不按发布清单算，按"会不会到客户手上"算。
 PROVENANCE_FILES = (
-    DOCS / "样例报告.md",
-    DOCS / "样例报告-含第三方.md",
-    DOCS / "样例交付件.html",
-    SITE / "样例交付件.html",
+    (DOCS / "样例报告.md", "全量"),
+    (DOCS / "样例报告-含第三方.md", "全量+第三方"),   # 带 --third-party：与上面**不同组**
+    (DOCS / "样例交付件.html", "样例"),
+    (SITE / "样例交付件.html", "样例"),               # 站点副本必须与源同组，否则"副本被单独重出"会漏
 )
 
 
@@ -65,14 +67,14 @@ def _tool_versions() -> tuple[str, str]:
 
 
 def _provenance_problems() -> list[str]:
-    """对外产物出处行的三条判据（一致性 / 不许 +dirty / 版本等于 src/version.py）。"""
+    """对外产物出处行三条判据：一致性（同性质 + 同输入数）/ 不许 +dirty / 版本等于 src/version.py。"""
     problems: list[str] = []
     want_ver, want_rs = _tool_versions()
     if not want_ver:
         return ["读不到 src/version.py 的 __version__：出处判据无法判定"]
 
-    rows = []          # (path, batch, line, ver, rs, sha, dirty)
-    for path in PROVENANCE_FILES:
+    rows = []          # (path, kind, batch, line, ver, rs, sha, dirty)
+    for path, kind in PROVENANCE_FILES:
         if not path.exists():
             problems.append(f"缺少对外产物：{path.relative_to(PROJECT_ROOT).as_posix()}")
             continue
@@ -82,32 +84,32 @@ def _provenance_problems() -> list[str]:
             problems.append(f"{path.name} 找不到出处行（工具版本/规则集/提交）——对外件必须有出处")
             continue
         batch = BATCH.search(text)
-        rows.append((path, batch.group(1) if batch else "?", m.group(0),
-                     m.group(1), m.group(2), m.group(3), bool(m.group(4))))
+        rows.append((path, kind, batch.group(1) if batch else "?",
+                     m.group(0), m.group(1), m.group(2), m.group(3), bool(m.group(4))))
 
-    # ① 不许带 +dirty：它把"为出样例改了仓库文件"与"有人正在改 src/"压成同一个词，
-    #    读的人无法分辨。修法：干净 worktree 生成 → 拷回 → 提交（git archive 不行，
-    #    它没有 .git，出处会退化成 not-a-git-worktree）。
+    # ① 不许带 +dirty：它把"为出样例改了仓库文件"与"有人正在改 src/"压成同一个词，读的人无法分辨。
+    #    修法：干净 worktree 生成 → 拷回 → 提交（不能用 git archive：没有 .git，
+    #    出处会退化成 not-a-git-worktree，等于没有出处）。
     for row in rows:
-        if row[6]:
+        if row[7]:
             problems.append(f"{row[0].name} 出处行带 +dirty（对外件必须由干净检出生成）")
 
     # ② 版本号必须等于 src/version.py
-    for path, _batch, _line, ver, rs, _sha, _dirty in rows:
+    for path, _kind, _batch, _line, ver, rs, _sha, _dirty in rows:
         if ver != want_ver:
             problems.append(f"{path.name} 工具版本 {ver} ≠ src/version.py 的 {want_ver}（产物过期）")
         if rs != want_rs:
             problems.append(f"{path.name} 规则集 {rs} ≠ src/version.py 的 {want_rs}")
 
-    # ③ 同一批（同一「输入：N 项」）内出处行必须逐字相同
-    groups: dict[str, list] = {}
+    # ③ 同组（同性质 + 同输入数）内出处行必须逐字相同
+    groups: dict[tuple[str, str], list] = {}
     for row in rows:
-        groups.setdefault(row[1], []).append(row)
-    for batch, items in sorted(groups.items()):
-        lines = {it[2] for it in items}
+        groups.setdefault((row[1], row[2]), []).append(row)
+    for (kind, batch), items in sorted(groups.items()):
+        lines = {it[3] for it in items}
         if len(lines) > 1:
-            detail = "；".join(f"{it[0].name}={it[2]}" for it in sorted(items, key=lambda x: x[0].name))
-            problems.append(f"同一批（输入 {batch} 项）出处行不一致：{detail}")
+            detail = "；".join(f"{it[0].name}={it[3]}" for it in sorted(items, key=lambda x: x[0].name))
+            problems.append(f"同一批（{kind} / 输入 {batch} 项）出处行不一致：{detail}")
     return problems
 
 
