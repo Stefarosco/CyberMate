@@ -526,31 +526,40 @@ def is_explicit_session_name(name: str) -> bool:
     return session_name_tier(name) == "explicit"
 
 
+# CSRF 令牌类 cookie 名 / 统计类 cookie 名 —— 词表与 actions 的同名判据**必须一致**，
+# 由 tests/test_v16_cookie_name_vocab_agree.py 逐名对账守着（不靠 import 强绑：
+# 脚本入口 `python src/report.py` 里 `from src.actions import ...` 会 ModuleNotFoundError）。
+CSRF_NAME_MARKERS = ("csrf", "xsrf")
+_ANALYTICS_PREFIX_MARKERS = ("cfz_", "kndctr_")
+_ANALYTICS_EXACT_NAMES = ("_ga", "_gid", "_fbp", "_zap", "nid", "aec", "wmf-uniq", "gvc")
+
+
 def _is_csrf_token_cookie_name(name: str) -> bool:
     """CSRF 令牌类 cookie 名（`_xsrf` / `csrftoken` / `__Host-js_csrf`）。
 
-    **判据单一来源在 `actions`**（`CSRF_COOKIE_MARKERS` + `CSRF_NAME_SUBSTRINGS`）。
-    这里只做名字侧调用，不复制名单：名单复制一份，两处就该各错一半了 ——
-    actions 侧决定"档位与 how"、analyzer 侧决定"文案"，两边对不上时
-    客户会看到"不能加 HttpOnly"和"建议补 HttpOnly"同时出现在一份报告里。
+    词表与 `actions.CSRF_NAME_SUBSTRINGS` / `CSRF_COOKIE_MARKERS` **必须一致**，
+    由 `tests/test_v16_cookie_name_vocab_agree.py` 逐名对账守着。
 
-    延迟导入：analyzer 与 actions 互相引用，模块级导入会成环。
+    为什么不直接 import actions：`python src/report.py`（脚本入口）里 `sys.path[0]` 是
+    `src/`，`from src.actions import ...` 会 ModuleNotFoundError —— 实测 25 份语料里
+    13 份解析失败，而 `-m` 方式全绿，**同一个程序两种入口两种结果**。
+    所以词表列在这里，靠用例对账，而不是靠 import 强绑。
     """
-    from src.actions import CSRF_COOKIE_MARKERS, CSRF_NAME_SUBSTRINGS
     lowered = str(name).strip().lower()
-    return (lowered in CSRF_COOKIE_MARKERS
-            or any(part in lowered for part in CSRF_NAME_SUBSTRINGS))
+    return any(marker in lowered for marker in CSRF_NAME_MARKERS)
 
 
 def _is_analytics_cookie_name(name: str) -> bool:
-    """统计/追踪类 cookie 名判定。判据单一来源在 `actions._analytics_name_hit`。
+    """统计/追踪类 cookie 名判定（前缀型 + 精确型两条判据）。
 
-    那里已经处理了最容易错的一处：`nid` 是分析类（精确型），但它是
-    `jsessionid` / `sessionid` 的后缀 —— 一刀切子串匹配会把 Java/Spring 最常见的
-    会话 cookie 判成"分析类、长期有效不影响安全"。这里必须复用它，不复刻。
+    精确型**不能退化成子串**：`nid` 是 `jsessionid` 的尾段，子串匹配会把 Java/Spring
+    最常见的会话 cookie 判成"分析类、不影响安全" —— 与 `actions._analytics_name_hit`
+    同一条判据，同样由上面那个对账用例守着。
     """
-    from src.actions import _analytics_name_hit
-    return _analytics_name_hit(str(name).strip().lower())
+    lowered = str(name).strip().lower()
+    if any(lowered.startswith(m) for m in _ANALYTICS_PREFIX_MARKERS):
+        return True
+    return lowered in _ANALYTICS_EXACT_NAMES
 
 
 def is_session_name(name: str) -> bool:
