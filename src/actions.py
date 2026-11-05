@@ -352,7 +352,15 @@ ACTIONS = {
              "都会切断回传）——此时正确的做法是拆分独立子域或改用 postMessage 传值，"
              "而不是退回 unsafe-none"),
         verify="curl -sI https://<域名>/ | grep -i '^cross-origin-opener-policy'",
-        impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
+        # 4 BOT 提出、V2 采纳：unsafe-none 是浏览器缺省值，所以"没配"在将来浏览器
+        # 收紧默认值时能自动受益，"显式写死 unsafe-none"不能。这是**将来的收益**、
+        # 不是当下的额外暴露面 —— 所以只进 impact，不据此抬高档位。
+        # 口径：档位按「是否可观测功能故障」分裂，不按「显式 vs 缺省」分裂。
+        # 这一句是给客户看的，**不写内部过程**（谁提的、哪一轮定的都不进报告）。
+        impact=("同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。"
+                "另外：`unsafe-none` 本来就是浏览器的缺省值，所以「没配」在将来浏览器"
+                "收紧默认值时能自动受益；把 `unsafe-none` 显式写死的站点则不会。"
+                "这一点属于将来的收益，不是当下的额外暴露面。"),
     ),
     "header.missing-coep": Action(
         # 3.0-C（3BOT 判档）：**代价 > 收益 → 降 optional**。
