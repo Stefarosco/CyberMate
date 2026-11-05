@@ -607,8 +607,15 @@ def decision_blocks(results, meta) -> dict:
 
     top = []
     for entry in ac.top_actions(findings, limit=40):
-        if verdict_of(next(f for f in findings if f.rule_id == entry["rule_id"])) not in (
-                "must-fix", "should-fix"):
+        # 判"要不要进动手表"必须读**分组代表档**（top_actions 已按最高档算好），
+        # 不能回头看"该规则命中的第一条"——那条可能是 ignore/optional：
+        # 同一条 cookie.missing-httponly 里，CSRF token 那几枚判 ignore、
+        # 另外 17 枚是 should-fix，取第一条会把整条规则从表里删掉。
+        # 实测（同一份 25 份语料，只把输入文件顺序倒过来）：
+        #   正序 → 前三条 [samesite 13, secure 12, cache-on-sensitive 3]（httponly 消失）
+        #   倒序 → 前三条 [httponly 17, samesite 13, secure 12]
+        # 即"报告的行动清单取决于文件名排序"，这是绝不能有的性质。
+        if entry["verdict_representative"] not in ("must-fix", "should-fix"):
             continue
         rule_counts = {}
         for finding in findings:
