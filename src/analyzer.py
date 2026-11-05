@@ -526,6 +526,33 @@ def is_explicit_session_name(name: str) -> bool:
     return session_name_tier(name) == "explicit"
 
 
+def _is_csrf_token_cookie_name(name: str) -> bool:
+    """CSRF 令牌类 cookie 名（`_xsrf` / `csrftoken` / `__Host-js_csrf`）。
+
+    **判据单一来源在 `actions`**（`CSRF_COOKIE_MARKERS` + `CSRF_NAME_SUBSTRINGS`）。
+    这里只做名字侧调用，不复制名单：名单复制一份，两处就该各错一半了 ——
+    actions 侧决定"档位与 how"、analyzer 侧决定"文案"，两边对不上时
+    客户会看到"不能加 HttpOnly"和"建议补 HttpOnly"同时出现在一份报告里。
+
+    延迟导入：analyzer 与 actions 互相引用，模块级导入会成环。
+    """
+    from src.actions import CSRF_COOKIE_MARKERS, CSRF_NAME_SUBSTRINGS
+    lowered = str(name).strip().lower()
+    return (lowered in CSRF_COOKIE_MARKERS
+            or any(part in lowered for part in CSRF_NAME_SUBSTRINGS))
+
+
+def _is_analytics_cookie_name(name: str) -> bool:
+    """统计/追踪类 cookie 名判定。判据单一来源在 `actions._analytics_name_hit`。
+
+    那里已经处理了最容易错的一处：`nid` 是分析类（精确型），但它是
+    `jsessionid` / `sessionid` 的后缀 —— 一刀切子串匹配会把 Java/Spring 最常见的
+    会话 cookie 判成"分析类、长期有效不影响安全"。这里必须复用它，不复刻。
+    """
+    from src.actions import _analytics_name_hit
+    return _analytics_name_hit(str(name).strip().lower())
+
+
 def is_session_name(name: str) -> bool:
     """是否任一级命中（保留给旧调用方；一级/二级都算）。"""
     return session_name_tier(name) != "plain"
@@ -775,15 +802,45 @@ def _judge_cookie(ctx, cookie: Cookie):
         ctx.checked(rule_id)
 
     # cookie.missing-httponly
+    # 1.6.0 P0-2：文案分三类，因为**同一个"缺 HttpOnly"在三种 cookie 上处置完全不同**：
+    #   · CSRF 令牌（`_xsrf` / `csrftoken`）→ 前端必须用 JS 读出它回填请求头，
+    #     加 HttpOnly 会直接打断登录/提交。写"影响相对较低"会引导客户去补，
+    #     补完就坏 —— 这是最容易造成真实故障的一句误导。
+    #   · 统计/追踪类（`_ga` / `_fbp`…）→ 不是凭据，缺 HttpOnly 的收益取决于是否有 XSS，
+    #     属可选加固；档位由 actions.effective_action 按 severity=info 降 optional。
+    #   · 其余 → 保留原判，但把"名字不像会话凭据"标明是**按名字推断、未确认**。
+    #     E0：抓包里没有用途证据，不能把推断写成事实。
     if not cookie.has("httponly"):
-        ctx.emit(
-            "cookie.missing-httponly", evidence=evidence, where="response",
-            header="Set-Cookie", severity=severity,
-            rationale=(
+        if _is_csrf_token_cookie_name(cookie.name):
+            # 只改文案，**不动 severity**：这类 cookie 的档位由 ignore 处置承载
+            # （IGNORE_REASONS["cookie.missing-httponly"] 写的就是这批），
+            # 名字仍是会话凭据级（medium）——"它是凭据，所以不能加 HttpOnly"，
+            # 而不是"它不重要"。降 severity 会让摘要里的凭据级信号凭空变少。
+            _httponly_severity = severity
+            _httponly_rationale = (
+                f"「{cookie.name}」是 CSRF 令牌 Cookie：前端必须用 JS 读出它再回填到请求头或表单，"
+                "**不能加 HttpOnly** —— 加了前端读不到 token，登录与提交会直接失败。"
+                "所以这条不是漏配，是有意不加；该防的是 CSRF 本身（SameSite + 服务端 token 校验）。"
+            )
+        elif _is_analytics_cookie_name(cookie.name):
+            _httponly_severity = "info"
+            _httponly_rationale = (
+                f"「{cookie.name}」按名字属统计/追踪类（名字推断，抓包未证实其用途），"
+                "不是登录态；缺 HttpOnly 的可利用面取决于该页面是否存在 XSS。"
+                "加 HttpOnly 无实际收益、也不影响统计上报，属可选加固。"
+            )
+        else:
+            _httponly_severity = severity
+            _httponly_rationale = (
                 f"{who}「{cookie.name}」没有 HttpOnly 属性，脚本可读"
                 + ("；名字属会话凭据，一旦被脚本读取影响更大。"
-                   if severity == "medium" else "；名字不像会话凭据，影响相对较低。")
-            ),
+                   if severity == "medium"
+                   else "；名字不像会话凭据（按名字推断，未确认），影响相对较低。")
+            )
+        ctx.emit(
+            "cookie.missing-httponly", evidence=evidence, where="response",
+            header="Set-Cookie", severity=_httponly_severity,
+            rationale=_httponly_rationale,
         )
 
     # cookie.missing-secure
@@ -1569,11 +1626,22 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
             where="response", header=off_pair[0], severity=severity,
             title=f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
                   "（等价于关闭）",
-            rationale=(f"{header_name} 存在但未生效："
-                      + _why_without_absence_prefix(why)
-                      + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
-                      "但语义上等于关闭这项保护（与不设这个头等价）。"
-                      "只按头名与值匹配，未做完整语义解析。"),
+            # 1.6.0：这句原来的写法是「存在但未生效：+ 缺 COOP 的理由」——
+            # 把"没配"的理由套到"配了但关掉"的头上。最坏的一句是"缺 COOP 会让
+            # 跨源隔离白配"：这个头**就在包里**，报告却说他缺，客户一查就是假话。
+            # 现在按形态重写：先承认已声明，再讲值等价于关闭；有 COEP 时把
+            # "两个头必须成对"这个真实理由单列，不用"缺"来表述。
+            rationale=(
+                f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
+                "（等价于关闭），当前未生效。"
+                + ("理由 2 条：①该值是非空值，但语义上等于关闭这项保护"
+                   "（与不设这个头等价）；"
+                   "②本响应同时配置了 COEP，而跨源隔离要求两个头成对生效 —— "
+                   "COOP 这一侧未生效，隔离白配。"
+                   if severity == "medium" else
+                   "该值是非空值，但语义上等于关闭这项保护（与不设这个头等价）。")
+                + "只按头名与值匹配，未做完整语义解析。"
+            ),
         )
         return
     empty_note = ("该头存在但值为空，等效于未设置。" if pairs else "")

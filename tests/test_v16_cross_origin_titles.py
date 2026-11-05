@@ -104,7 +104,11 @@ class TestRationaleFirstSentenceMatchesForm(unittest.TestCase):
         coop = [f for f in findings if f["rule_id"] == "header.missing-coop"][0]
         first = coop["rationale"].split("。")[0]
         self.assertNotIn("缺失", first, f"首句仍在说缺失：{first!r}")
-        self.assertIn("存在但未生效", first)
+        # 1.6.0 P0-1：首句不仅要"不说缺失"，还要**明确承认已声明**。
+        # 原断言钉的是「存在但未生效」——那句只说"存在"，读者要读到第三个从句
+        # 才知道"这个头我配了、只是值等于关闭"。现在把它提前到首句。
+        self.assertIn("已声明", first)
+        self.assertIn("unsafe-none", first)
 
     def test_empty_value_rationale_says_empty_not_missing(self):
         findings = _findings([("Cross-Origin-Opener-Policy", "")])

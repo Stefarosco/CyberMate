@@ -5,10 +5,10 @@
 也就是说 must-fix 的条数只活在 JSON 与散文里——谁把 `cookie.missing-secure` 改回
 `must-fix`，或者两维规则写错，**CI 全绿，客户看到的数字从 0 变 8 没人发现**。
 
-判据（1.6.0，锚 cad86d1 现算）：
-    real      190 = 0 / 90 / 97 / 3
-    wire      418 = 0 / 211 / 207 / 0
-    wire-tls  141 = 0 / 76 / 65 / 0
+判据（1.6.0 P0-2 后现算）：
+    real      190 = 0 / 84 / 103 / 3
+    wire      418 = 0 / 210 / 208 / 0
+    wire-tls  141 = 0 / 75 / 66 / 0
 
 同时必须断 should-fix —— 只断 `must == 0`，把那 22 条删掉也能过，那是最坏的一种"通过"。
 """
@@ -23,12 +23,17 @@ import unittest
 PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 EXPECTED = {
-    "data/real": {"total": 190, "must-fix": 0, "should-fix": 90,
-                  "optional": 97, "ignore": 3},
-    "data/wire": {"total": 418, "must-fix": 0, "should-fix": 211,
-                  "optional": 207, "ignore": 0},
-    "data/wire-tls": {"total": 141, "must-fix": 0, "should-fix": 76,
-                      "optional": 65, "ignore": 0},
+    # 1.6.0 P0-2（统计类 cookie 的 httponly 降 optional）后：
+    #   real     should 90→84，optional 97→103（−6 = _ga 2 + kndctr_ 2 + _zap 2）
+    #   wire     should 211→210，optional 207→208（−1 = _ga 1）
+    #   wire-tls should 76→75，optional 65→66（−1 = _ga 1）
+    # total ×四档相加必须仍等于 190 / 418 / 141 —— 降档只搬家，不删条。
+    "data/real": {"total": 190, "must-fix": 0, "should-fix": 84,
+                  "optional": 103, "ignore": 3},
+    "data/wire": {"total": 418, "must-fix": 0, "should-fix": 210,
+                  "optional": 208, "ignore": 0},
+    "data/wire-tls": {"total": 141, "must-fix": 0, "should-fix": 75,
+                      "optional": 66, "ignore": 0},
 }
 
 
@@ -60,7 +65,14 @@ class TestMustFixRequiresTwoDimensions(unittest.TestCase):
     def test_should_fix_absorbed_the_downgrades(self):
         """降档不是删除：must-fix 少掉的条数必须出现在 should-fix 里。
 
-        算式：real 90-79=11（8 条 missing-secure + 3 条 token）、wire 211-203=8、tls 76-73=3。
+        算式：real 90-79=11（8 条 missing-secure + 3 条 token）、wire 211-203=8、tls 76-73=3，合计 22。
+
+        1.6.0 P0-2（统计类 cookie 的 httponly 降 optional）之后，这 22 条里有 8 条又往外走了一步：
+        real 6（`_ga` 2 + `kndctr_` 2 + `_zap` 2）+ wire 1 + wire-tls 1 → **22 − 8 = 14**。
+        所以本用例断的是"**仍然留在** should-fix 里那 14 条"，不是"总数永远是 22"。
+
+        另外补一条守恒：三档相加必须等于 total。降档只许搬家，不许把条数搬丢 ——
+        这条断言比"should-fix 涨了"更根本，因为后者在"连续两次降档"时会打架。
         """
         base_should = {"data/real": 79, "data/wire": 203, "data/wire-tls": 73}
         absorbed = 0
@@ -69,8 +81,11 @@ class TestMustFixRequiresTwoDimensions(unittest.TestCase):
             delta = actual["should-fix"] - before
             self.assertGreaterEqual(delta, 0, f"{corpus}: should-fix 不该减少")
             absorbed += delta
-        self.assertEqual(absorbed, 22,
-                         f"降档条数合计应为 22（11 + 8 + 3），实际 {absorbed}")
+            self.assertEqual(
+                actual["should-fix"] + actual["optional"] + actual["ignore"],
+                actual["total"], f"{corpus}: 三档相加 != total（降档把条数搬丢了）")
+        self.assertEqual(absorbed, 14,
+                         f"P0-2 后仍留在 should-fix 的增量应为 14（22 − 8），实际 {absorbed}")
 
 
 class TestZeroMustFixIsExplained(unittest.TestCase):

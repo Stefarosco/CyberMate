@@ -127,7 +127,12 @@ ACTIONS = {
         verdict="should-fix", who="后端",
         how="在 Set-Cookie 里补 `SameSite=Lax`（需要跨站携带时用 `SameSite=None; Secure`）",
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i samesite",
-        impact="别的站点发起请求时浏览器会自动带上这枚 Cookie，可被用于跨站请求伪造。",
+        impact=("未声明 SameSite 时浏览器按各自的默认值处理：若浏览器按现代默认"
+                "（Chrome 80+ / Safari 13.1+ / Firefox 96+ 均为 Lax）处理，"
+                "跨站顶层 GET 导航仍会带上这枚 Cookie（取决于浏览器基线），但跨站的子请求"
+                "（表单 POST、img/script/fetch）不会带；"
+                "若内核较旧或未更新、按「不设」处理，则可能随任意跨站请求发出。"
+                "实际影响取决于你的浏览器基线与该接口是否只接受跨站顶层跳转。"),
     ),
     "cookie.samesite-none-without-secure": Action(
         verdict="must-fix", who="后端",
@@ -843,6 +848,16 @@ def effective_action(finding) -> Action | None:
     # 与 missing-corp 同场景对齐：analyzer 已把它降成 info，档位却还是 should-fix，
     # 客户会去给 JSON 接口加 X-Frame-Options——白干一次。
     if finding.rule_id == "header.missing-frame-options" and finding.severity == "info":
+        return replace(action, verdict="optional")
+    # 1.6.0 P0-2：统计/追踪类 cookie 缺 HttpOnly → 可选加固。
+    # analyzer 已把 severity 降到 info（"按名字推断、抓包未证实用途"），档位必须跟着降：
+    # 否则「尽快修」表里 _ga 排在会话 cookie 前面，客户先去给统计 cookie 加 HttpOnly ——
+    # 白干一次，真正该补的会话 cookie 反而被挤到后面。
+    # 必须排除 CSRF 令牌（name 匹配）：那类也走 severity=info，但处置是"不能加"，
+    # 由下面的 CSRF 覆盖返回专用 Action —— 这条只是不抢它的活。
+    if (finding.rule_id == "cookie.missing-httponly"
+            and finding.severity == "info"
+            and csrf_cookie_name(finding) is None):
         return replace(action, verdict="optional")
     # A2（v1.5）已删除（1.6.0）：基档已按两维规则降到 should-fix，
     # 这条分支变成"把 should-fix 再改成 should-fix"的空转，却仍替换一次文案 ——
