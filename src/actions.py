@@ -828,11 +828,14 @@ def effective_action(finding) -> Action | None:
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
-    # C3-a：个别条目被环境判据提档（如 COEP: require-corp 下的 missing-corp），
-    # 由 analyzer 写在 finding.force_verdict 上——判定函数管"这一条进不进"，
-    # 常量表仍只负责"谁能进来"，两边不混。
-    forced = getattr(finding, "force_verdict", None)
-    if not forced and finding.rule_id == "header.missing-corp"             and "COEP: require-corp" in (finding.rationale or ""):
+    # C3-a：个别条目被环境判据提档（如 COEP: require-corp 下的 missing-corp）。
+    # 1.6.0 清理：这里原本还有一条 `getattr(finding, "force_verdict", None)`，
+    # 注释声称"由 analyzer 写在 finding.force_verdict 上"——**全库没有任何写入点**，
+    # 读侧永远是 None，是一条只在注释里存在的机制（"读 1 写 0"）。
+    # 提档只有下面这一个真实来源；将来要加通用提档，必须同时落下写侧与用例。
+    forced = None
+    if (finding.rule_id == "header.missing-corp"
+            and "COEP: require-corp" in (finding.rationale or "")):
         forced = "should-fix"      # C3-a：require-corp 下缺 CORP 是功能故障，不是加固建议
     if forced and forced != action.verdict:
         action = replace(action, verdict=forced)
