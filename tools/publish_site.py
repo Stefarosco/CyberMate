@@ -39,6 +39,77 @@ SYNCED = ("样例交付件.html", "样例交付件.pdf")
 EMAIL = re.compile(r"[\w.\-+]+@[\w\-]+\.[\w.\-]+")
 SECRET = re.compile(r"(?:Set-Cookie|Cookie|Authorization)\s*:\s*[\w.\-\[\]]+=([^;\s<`|]{6,})", re.I)
 
+# 对外产物的出处行：工具版本 / 规则集 / 提交 sha（可带 +dirty）。
+PROVENANCE = re.compile(
+    r"工具版本：(\d+\.\d+\.\d+)（规则集 (\d{4}\.\d{2})，提交 ([0-9a-f]{7,40})(\+dirty)?）")
+# 「同一批」按产物自己声明的「输入：N 项」分组——不按"都在 docs/ 下"。
+# 为什么：`docs/样例报告.md` 是 25 份全量语料，`docs/样例交付件.html` 是 2 份样例，
+# 两者不是同一次生成，出处行不同是**正常**的；硬比会把"不同范围"读成"不一致"，
+# 守卫就会长期假红，最后被人关掉——关掉的守卫等于没写。
+BATCH = re.compile(r"输入：(\d+) 项")
+# 要查出处行的对外产物：不按发布清单算，按"会不会到客户手上"算。
+PROVENANCE_FILES = (
+    DOCS / "样例报告.md",
+    DOCS / "样例报告-含第三方.md",
+    DOCS / "样例交付件.html",
+    SITE / "样例交付件.html",
+)
+
+
+def _tool_versions() -> tuple[str, str]:
+    """从 src/version.py 取 (工具版本, 规则集版本)。不 import：避免 tools/ 触发 src 副作用。"""
+    text = (PROJECT_ROOT / "src" / "version.py").read_text(encoding="utf-8")
+    ver = re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.M)
+    rs = re.search(r'^RULESET_VERSION\s*=\s*"([^"]+)"', text, re.M)
+    return (ver.group(1) if ver else ""), (rs.group(1) if rs else "")
+
+
+def _provenance_problems() -> list[str]:
+    """对外产物出处行的三条判据（一致性 / 不许 +dirty / 版本等于 src/version.py）。"""
+    problems: list[str] = []
+    want_ver, want_rs = _tool_versions()
+    if not want_ver:
+        return ["读不到 src/version.py 的 __version__：出处判据无法判定"]
+
+    rows = []          # (path, batch, line, ver, rs, sha, dirty)
+    for path in PROVENANCE_FILES:
+        if not path.exists():
+            problems.append(f"缺少对外产物：{path.relative_to(PROJECT_ROOT).as_posix()}")
+            continue
+        text = path.read_text(encoding="utf-8")
+        m = PROVENANCE.search(text)
+        if not m:
+            problems.append(f"{path.name} 找不到出处行（工具版本/规则集/提交）——对外件必须有出处")
+            continue
+        batch = BATCH.search(text)
+        rows.append((path, batch.group(1) if batch else "?", m.group(0),
+                     m.group(1), m.group(2), m.group(3), bool(m.group(4))))
+
+    # ① 不许带 +dirty：它把"为出样例改了仓库文件"与"有人正在改 src/"压成同一个词，
+    #    读的人无法分辨。修法：干净 worktree 生成 → 拷回 → 提交（git archive 不行，
+    #    它没有 .git，出处会退化成 not-a-git-worktree）。
+    for row in rows:
+        if row[6]:
+            problems.append(f"{row[0].name} 出处行带 +dirty（对外件必须由干净检出生成）")
+
+    # ② 版本号必须等于 src/version.py
+    for path, _batch, _line, ver, rs, _sha, _dirty in rows:
+        if ver != want_ver:
+            problems.append(f"{path.name} 工具版本 {ver} ≠ src/version.py 的 {want_ver}（产物过期）")
+        if rs != want_rs:
+            problems.append(f"{path.name} 规则集 {rs} ≠ src/version.py 的 {want_rs}")
+
+    # ③ 同一批（同一「输入：N 项」）内出处行必须逐字相同
+    groups: dict[str, list] = {}
+    for row in rows:
+        groups.setdefault(row[1], []).append(row)
+    for batch, items in sorted(groups.items()):
+        lines = {it[2] for it in items}
+        if len(lines) > 1:
+            detail = "；".join(f"{it[0].name}={it[2]}" for it in sorted(items, key=lambda x: x[0].name))
+            problems.append(f"同一批（输入 {batch} 项）出处行不一致：{detail}")
+    return problems
+
 
 def _digest(path: Path) -> str:
     import hashlib
@@ -96,6 +167,7 @@ def check() -> list[str]:
         problems.append(f"index.html 里出现未遮罩的凭据值：{value[:8]}…")
 
     problems.extend(_sync_problems())
+    problems.extend(_provenance_problems())
 
     if "本样例" in text:
         match = re.search(r"本样例 (\d+) 页", text)
