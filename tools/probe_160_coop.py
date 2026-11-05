@@ -193,18 +193,41 @@ CELLS = [
 def same_strength_guard():
     """A／C／E2 三格**实际保护强度都是 0**（COOP 未生效）→ 档位必须一致。
 
-    争议记录（2026-11-05，未决）：
-      4 BOT 主张 C／E2 应为 medium，理由：「声明了但关掉」会给人假安全感；
+    争议记录（2026-11-05，已裁决）：
+      4 BOT 主张 C／E2 应为 medium（"声明了但关掉会给人假安全感"）；
       V2 主张三格同为 low，理由：A 是真缺、C 是显式关掉，**隔离强度相同**。
       按"缺得越明确、档位越低"定档，等于按读者心理定档而不是按风险定档。
+      **4 BOT 接受这个等式**（A/C/E2 同 low），但把 D 拿出来单列，理由成立，见下。
 
     所以这里不写死档位，只断**三格相等**：将来定 low 还是 medium 都行，
     但必须一起动。写死某一个值会让"该一起动"这件事没人守 ——
     最坏结果是 A 改了、C 没改，同一份报告里同一份风险两个价。
+
+    D 为什么**不进**这个等式（4 BOT 的反驳，V2 采纳）
+    ------------------------------------------------
+    D = `COOP: unsafe-none` + `COEP: require-corp`。COEP 的 require-corp **照旧生效**，
+    但 COOP 未建立隔离 → 没有 CORP 的跨源资源被拦 → 图片/脚本/字体当场取不到。
+
+    也就是说 D 不是"少一层防护"，而是**现在就已经坏**（用户能看见的功能故障）。
+    "已发生可见故障"与"少一层防护"不是同一档，这是唯一站得住的升档理由 ——
+    它跟"显式 vs 缺省"无关，也跟读者心理无关。
+
+    一句话口径：**档位按"是否可观测功能故障"分裂，不按"显式 vs 缺省"分裂。**
     """
     keys = ("A_缺失_无COEP", "C_unsafe-none_无COEP", "E2_unsafe-none_带参数")
     got = {k: SEEN_SEVERITY.get(k) for k in keys}
     check("A／C／E2 同隔离强度必须同档位", len(set(got.values())) == 1, str(got))
+
+    # D 单列：≥ medium，且必须严格高于 A/C/E2 那一档。
+    # 写成不等式而不是写死 "medium"：写死只记住结论，不等式记住的是理由。
+    _rank = {"info": 0, "low": 1, "medium": 2, "high": 3}
+    d_sev = SEEN_SEVERITY.get("D_unsafe-none_有COEP")
+    others = [v for v in got.values() if v is not None]
+    check("D（COEP 生效 + COOP 关掉 = 已在拦资源）档位 ≥ medium 且高于 A／C／E2",
+          d_sev in _rank
+          and _rank[d_sev] >= _rank["medium"]
+          and bool(others) and all(_rank[d_sev] > _rank[o] for o in others if o in _rank),
+          f"D={d_sev!r} ｜ A/C/E2={others}")
 
 
 def static_title_guard():
