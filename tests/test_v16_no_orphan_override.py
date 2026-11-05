@@ -21,21 +21,47 @@ PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = PROJECT_ROOT / "src"
 
 
-def _reads_and_writes(attr: str) -> tuple[int, int]:
+def _reads_and_writes(attr: str, root: pathlib.Path | None = None) -> tuple[int, int]:
+    """数 `attr` 的读写次数。
+
+    读侧认 `getattr(obj, "x", ...)`；写侧必须把**所有合法写入形态**都认下来，
+    否则守卫会做反事：将来有人用 `setattr` / `dataclasses.replace` / `vars()[...]`
+    补上写侧，读 1 写 0 仍成立 → 正确实现被判红 → 下一个人的第一反应是关掉守卫。
+
+    写侧认三种：
+      obj.x = ...                        Attribute 赋值
+      obj.x: T = ...                     AnnAssign
+      setattr(obj, "x", ...)             Call
+      replace(obj, x=...)                Call 关键字
+      vars(obj)["x"] = ...               Subscript 赋值
+    """
     reads = writes = 0
-    for path in SRC.rglob("*.py"):
+    for path in (root or SRC).rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
-                    and node.func.id == "getattr" and len(node.args) >= 2 \
-                    and isinstance(node.args[1], ast.Constant) and node.args[1].value == attr:
-                reads += 1
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                name = node.func.id
+                if (name == "getattr" and len(node.args) >= 2
+                        and isinstance(node.args[1], ast.Constant)
+                        and node.args[1].value == attr):
+                    reads += 1
+                if (name == "setattr" and len(node.args) >= 2
+                        and isinstance(node.args[1], ast.Constant)
+                        and node.args[1].value == attr):
+                    writes += 1
+                if name == "replace":
+                    writes += sum(1 for kw in node.keywords if kw.arg == attr)
             if isinstance(node, ast.Assign):
                 for target in node.targets:
                     if isinstance(target, ast.Attribute) and target.attr == attr:
                         writes += 1
-            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Attribute) \
-                    and node.target.attr == attr and node.value is not None:
+                    if (isinstance(target, ast.Subscript)
+                            and isinstance(target.slice, ast.Constant)
+                            and target.slice.value == attr):
+                        writes += 1
+            if (isinstance(node, ast.AnnAssign)
+                    and isinstance(node.target, ast.Attribute)
+                    and node.target.attr == attr and node.value is not None):
                 writes += 1
     return reads, writes
 
@@ -88,6 +114,46 @@ class TestNoOrphanOverrideChannel(unittest.TestCase):
         action = effective_action(finding)
         self.assertEqual(action.verdict, "optional",
                          "没有 COEP 时不该被提档，这是反向锚")
+
+
+class TestScannerRecognisesEveryWriteForm(unittest.TestCase):
+    """反向锚：守卫不能把"正确实现"判红。
+
+    只证明"该报的报了"是不够的——假红会让下一个人把守卫关掉。
+    这里在临时目录里造五种写入形态，`_reads_and_writes` 必须都数出来。
+    """
+
+    def _scan(self, source: str):
+        import tempfile
+        with tempfile.TemporaryDirectory(prefix="cm-scan-") as tmp:
+            (pathlib.Path(tmp) / "sample.py").write_text(source, encoding="utf-8")
+            return _reads_and_writes("force_verdict", pathlib.Path(tmp))
+
+    def test_attribute_assign_counts(self):
+        self.assertEqual(self._scan('def f(o):\n    o.force_verdict = "should-fix"\n'), (0, 1))
+
+    def test_setattr_counts(self):
+        self.assertEqual(self._scan('def f(o):\n    setattr(o, "force_verdict", "x")\n'), (0, 1))
+
+    def test_dataclasses_replace_counts(self):
+        self.assertEqual(
+            self._scan('def f(o):\n    return replace(o, force_verdict="x")\n'), (0, 1))
+
+    def test_vars_subscript_counts(self):
+        self.assertEqual(self._scan('def f(o):\n    vars(o)["force_verdict"] = "x"\n'), (0, 1))
+
+    def test_reader_plus_setattr_writer_is_green(self):
+        src = ('def f(o):\n'
+               '    v = getattr(o, "force_verdict", None)\n'
+               '    setattr(o, "force_verdict", "x")\n')
+        reads, writes = self._scan(src)
+        self.assertEqual((reads, writes), (1, 1),
+                         "读 1 写 1 必须是绿的：否则用 setattr 补写侧会被守卫误判")
+
+    def test_reader_alone_is_red(self):
+        reads, writes = self._scan('def f(o):\n    return getattr(o, "force_verdict", None)\n')
+        self.assertEqual((reads, writes), (1, 0))
+
 
 
 if __name__ == "__main__":
