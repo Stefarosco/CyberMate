@@ -2239,6 +2239,14 @@ def main(argv=None) -> int:
         prog="python -m src.report",
         description="CyberMate 报告层：批量分析并输出 Markdown / 单文件 HTML",
     )
+    # 版本号要能被"问"出来，而不是只能翻 src/version.py。
+    # 2026-11-06：被问"我们目前版本号是？"时，工具本身没有这个入口——只有报告出处行里才有，
+    # 而且项目同时存在两套编号（工具 1.6.0 / 阶段文档 2.2–3.1），没有 --version
+    # 就等于把"哪个才是版本号"留给每个人自己猜。
+    parser.add_argument("--version", action="version",
+                        version=f"CyberMate {tool_version()}"
+                                f"（规则集 {ruleset_version()}；阶段文档编号 2.2–3.1 不是版本号）",
+                        help="打印工具版本与规则集版本后退出（不需要输入文件）")
     parser.add_argument("inputs", nargs="+", help="文件或目录（目录递归取报文类文件）")
     parser.add_argument("--format", default=None,
                         choices=("markdown", "html", "json"),
