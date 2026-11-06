@@ -50,7 +50,9 @@ class TestStaticSamplesAreFresh(unittest.TestCase):
         self.assertEqual(
             sample_headline(SAMPLE_MD), live_headline(),
             "docs/样例报告.md 的结论句与当前代码不一致 → 重出：\n"
-            "  python -m src.report data/real --no-timestamp -o docs/样例报告.md")
+            "  python -m src.report data/real --redact --no-timestamp -o docs/样例报告.md\n"
+            "  ⚠ 必须带 --redact：不带会把 304 处 Cookie/凭据原文写进对外件"
+            "（2026-11-06 实测：不带时与现产物差 8 行，全是被遮的值）")
 
     def test_third_party_sample_agrees_on_counts(self):
         """含第三方的那份，输入与上面完全相同，因此四类数字必须一致。"""
@@ -59,8 +61,10 @@ class TestStaticSamplesAreFresh(unittest.TestCase):
                          "docs/样例报告-含第三方.md 的结论句过期 → 重出：\n"
                          "  python -m src.ingest zap data/external/zap_example.json "
                          "--input data/real -o agree.json\n"
-                         "  python -m src.report data/real --no-timestamp "
-                         "--third-party agree.json -o docs/样例报告-含第三方.md")
+                         "  python -m src.report data/real --redact --no-timestamp "
+                         "--third-party data/external/agree_example.json "
+                         "-o docs/样例报告-含第三方.md\n"
+                         "  ⚠ 同样必须带 --redact（理由同上）")
 
     def test_samples_do_not_claim_unknown_version(self):
         for path in (SAMPLE_MD, THIRD_PARTY_MD):
