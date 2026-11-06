@@ -25,7 +25,7 @@ TESTS = PROJECT_ROOT / "tests"
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 
-def test_files():
+def _test_files():
     return sorted(TESTS.glob("test_*.py"))
 
 
@@ -53,7 +53,7 @@ def is_main_guard(node):
     return "__name__" in text and "__main__" in text
 
 
-def tests_inside_main_guard(tree):
+def _tests_inside_main_guard(tree):
     """写在 `if __name__` 块体里的测试（导入时不会执行 → 永不收集）。"""
     found = []
     for node in ast.walk(tree):
@@ -66,7 +66,7 @@ def tests_inside_main_guard(tree):
     return found
 
 
-def tests_in_dead_code(tree):
+def _tests_in_dead_code(tree):
     """`if False:` / `if 0:` 这类永不执行的分支里定义的测试（存在但永不注册）。"""
     found = []
     for node in ast.walk(tree):
@@ -87,7 +87,7 @@ def tests_in_dead_code(tree):
 def declared_tests(tree):
     """模块里**作为类方法**定义的测试。
 
-    只看类方法：模块级的 `test_files()` 这类 helper 名字也以 `test_` 开头，
+    只看类方法：模块级的 `_test_files()` 这类 helper 名字也以 `test_` 开头，
     但它不是用例；而继承自基类的用例会让"收集数"多于"本文件定义数"，
     所以判据是 `收集数 >= 定义数`（少才是 bug，多正常）。
     """
@@ -127,8 +127,8 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
 
     def test_no_test_defined_inside_main_guard(self):
         offenders = []
-        for path in test_files():
-            inside = tests_inside_main_guard(parsed(path))
+        for path in _test_files():
+            inside = _tests_inside_main_guard(parsed(path))
             if inside:
                 offenders.append(f"{path.name}: {inside}")
         self.assertEqual(offenders, [],
@@ -137,8 +137,8 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
 
     def test_no_test_defined_in_dead_code(self):
         offenders = []
-        for path in test_files():
-            dead = tests_in_dead_code(parsed(path))
+        for path in _test_files():
+            dead = _tests_in_dead_code(parsed(path))
             if dead:
                 offenders.append(f"{path.name}: {dead}")
         self.assertEqual(offenders, [],
@@ -147,7 +147,7 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
     def test_collected_count_matches_declared_count(self):
         """收集数必须等于定义数——少一条就是「存在但没注册」。"""
         problems = []
-        for path in test_files():
+        for path in _test_files():
             declared = len(declared_tests(parsed(path)))
             got = self.collected.get(path.stem, 0)
             if got >= declared:
@@ -167,7 +167,7 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
             "    def test_lost(self):\n"
             "        pass\n"
         )
-        self.assertEqual(tests_inside_main_guard(module), ["test_lost"],
+        self.assertEqual(_tests_inside_main_guard(module), ["test_lost"],
                          "反向锚失效：判据没认出 __main__ 块体内的测试")
 
     def test_guard_does_not_flag_class_after_the_block(self):
@@ -183,7 +183,7 @@ class TestEveryTestMethodIsActuallyCollected(unittest.TestCase):
             "    def test_b(self):\n"
             "        pass\n"
         )
-        self.assertEqual(tests_inside_main_guard(module), [],
+        self.assertEqual(_tests_inside_main_guard(module), [],
                          "误报：块体后的类定义不该被判为未收集")
 
 
