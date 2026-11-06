@@ -227,6 +227,9 @@ FAILED (failures=4)
 
 ### 9.2 本节仍未关闭的四项（不假装已解决）
 
+> **2026-11-06 20:5x 更新：以下四项 1–4 已全部关闭，见 §10。**
+> 保留原文是为了留下「当时确实没做」的记录。
+
 1. **版本号未 bump**：`src/version.py:8 __version__="1.5.0"`、`RULESET_VERSION="2026.12"`。
    本轮改了规则语义（折行降级、混档排序），按 `version.py` 自身的注释要求，两处必须一起动。
    **属发布笔的活，没做。**
@@ -237,3 +240,60 @@ FAILED (failures=4)
    `/project.local.yml`，而 `logs/`、`memories/`、`project.yml` 三件均未跟踪且未忽略。
    现状是"中间态"：谁一次 `git add .serena` 会把约 11 M 缓存与本机日志一起提交。
 
+## 10. 1.6.0 冻结锚（工具实验后补测，2026-11-06 20:20–20:35）
+
+本节替代 §9 作为**当前**锚。§9 记的是 1.5.0 那一刻的证据，不动它。
+
+### 10.1 锚本体
+
+```
+被测提交        HEAD = 7ed7dbb（代码同 6ee9dfc，测试收集已修正）
+版本            1.6.0（规则集 2026.13）
+sha16           src/analyzer.py = 5ad0847e2fb50517
+                src/version.py  = c9a319b06afe237e
+工作区          脏 0
+
+串行（权威口径） python -m unittest discover -s tests
+                Ran 2156 tests in 441.780s / OK
+并行（对照）     python tools/run_tests.py --parallel 6
+                2156 passed / 0 error / 134.60s
+加速            441.780 / 134.60 = 3.28 倍
+收集器一致      unittest 2156 ｜ pytest 2156 ｜ 差集双向 0（tools/run_tests.py --agree）
+门禁            全部通过（9 项）
+```
+
+采样时刻：20:20–20:35，隔离 worktree `.worktrees/sbv2-xdist`，同一棵树同一提交背靠背。
+
+### 10.2 本节关闭的 §9.2 四项
+
+| 原项 | 处置 | 提交 |
+|---|---|---|
+| 1. 版本号未 bump | 已 bump `1.6.0` / 规则集 `2026.13`，指纹文件同步 | `87107f9` |
+| 2. 代码层注释漂移 8 处 | 全清，且改成「不写死条数、以 `RULE_IDS` 为准」+ 守卫 4 条 | `cd823ef` |
+| 3. 文档层漂移 23 个文件 | **未做**，只待裁决入口写法（见 10.3） | — |
+| 4. `.serena/` 卫生 | 整目录忽略（`check-ignore` 验证命中 `.gitignore:19`） | `f386013` |
+
+### 10.3 仍未关闭
+
+1. **文档层 23 个文件的入口**（`README.md:108` 把 2.3 期口径介绍成现状）。
+   建议 A 案：只改入口一行 + 加一句「≤2.6 为历史版本」，不动那 23 个文件里的数字。
+   等 V1/用户裁决。
+2. **`--format json` 不带 `--redact` 的射程**未声明（1.6 已知局限，不修）。
+
+### 10.4 并行实验的副产物（为什么它值得做）
+
+这次实验本来只想回答「xdist 能不能用」，结果先抓到一个**收集规则不一致**：
+
+```
+pytest 收 2155 条 / unittest 收 2152 条，差 3 条全在 test_collection_integrity.py
+  test_files()  tests_inside_main_guard(tree)  tests_in_dead_code(tree)
+```
+
+三条都是模块级 helper。pytest 的默认 `python_functions="test*"` 把它们当用例收，
+后两个因缺 `tree` 参数直接 ERROR；unittest 侧则**安静地不收**。
+
+反过来的方向才是真风险：**模块级含断言的 `def test_xxx()` 会被 unittest 永远跳过**，
+没有任何红。所以这条不能只当"并行的小毛病"记下来，必须机械化——
+已落地守卫 `tests/test_module_level_helpers_named_test.py`（4 条，反向锚 1 条变红）。
+
+一句总结：**并行不是把串行跑快的开关，它是一次对「什么算一个测试」的交叉审计。**
