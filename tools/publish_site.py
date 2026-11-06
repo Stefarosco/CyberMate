@@ -110,6 +110,65 @@ def _provenance_problems() -> list[str]:
         if len(lines) > 1:
             detail = "；".join(f"{it[0].name}={it[3]}" for it in sorted(items, key=lambda x: x[0].name))
             problems.append(f"同一批（{kind} / 输入 {batch} 项）出处行不一致：{detail}")
+
+    # ④ 出处行不得落后于 src/ 与 data/ 的现状
+    problems.extend(_provenance_staleness(rows))
+    return problems
+
+
+def _git_short_head() -> str:
+    """当前 HEAD 短 sha（走项目自己的 git 定位；PATH 上的 git 会 PermissionError）。"""
+    sys.path.insert(0, str(PROJECT_ROOT / "src"))
+    from gitinfo import git as _git          # noqa: PLC0415  （延迟导入：tools 不该在 import 期触发 src）
+    proc = _git(["rev-parse", "--short", "HEAD"], cwd=str(PROJECT_ROOT))
+    if proc is None or proc.returncode != 0:
+        return "unknown"
+    return (proc.stdout or "").strip() or "unknown"
+
+
+def _changed_since(sha: str) -> list[str] | None:
+    """`sha..HEAD` 之间 src/ 与 data/ 变过的文件；判不出返回 None（不许当成"没变"）。"""
+    sys.path.insert(0, str(PROJECT_ROOT / "src"))
+    from gitinfo import git as _git          # noqa: PLC0415
+    proc = _git(["diff", "--name-only", f"{sha}..HEAD", "--", "src", "data"],
+                cwd=str(PROJECT_ROOT))
+    if proc is None or proc.returncode != 0:
+        return None
+    return [line for line in (proc.stdout or "").splitlines() if line.strip()]
+
+
+def _provenance_staleness(rows) -> list[str]:
+    """出处行之后 src/ 或 data/ 是否又变过（变了说明产物反映的不是当前代码/语料）。
+
+    为什么是"这两处有没有变"而不是"sha 必须等于 HEAD"：
+    产物生成之后**只改文档**是正常的（README、基线、PROTOCOL 都不会影响产物内容）。
+    若要求 sha == HEAD，则每次提交文档都要重出四份产物，否则门禁永远红——
+    **永远红的守卫最后一定被人关掉**，那就等于没写。
+
+    为什么包含 `data/`：语料变了产物内容也会变（条数、指纹），只盯 `src/` 会漏。
+
+    2026-11-06 实测这个洞：产物写 `提交 87107f9`，HEAD 已到 `8eb8680`／`195daa4`
+    （`src/analyzer.py` 改过），而本条门禁 9/9 全绿——不一致靠人眼看出来。
+    """
+    problems: list[str] = []
+    head = None
+    cache: dict[str, list[str] | None] = {}
+    for path, _kind, _batch, _line, _ver, _rs, sha, _dirty in rows:
+        if sha not in cache:
+            cache[sha] = _changed_since(sha)
+        changed = cache[sha]
+        if changed is None:
+            problems.append(
+                f"{path.name} 判不出出处是否落后（`git diff {sha}..HEAD -- src data` 失败）")
+            continue
+        if not changed:
+            continue
+        if head is None:
+            head = _git_short_head()
+        shown = "、".join(changed[:4]) + ("…" if len(changed) > 4 else "")
+        problems.append(
+            f"{path.name} 出处停在 {sha}，但之后 src/ 或 data/ 改了 {len(changed)} 个文件"
+            f"（{shown}）→ 产物必须按当前 HEAD {head} 重出")
     return problems
 
 
