@@ -757,6 +757,42 @@ _COOKIE_RULES = (
 )
 
 
+_FOLDED_SET_COOKIE_REASON = (
+    "Set-Cookie 存在续行（obs-fold，行首为空白）：属性可能被拆到下一行，"
+    "而本工具按「续行不并入上一个头」解析（防篡改证据），因此看不到那部分属性。"
+    "无法区分「真没写」与「写在续行上」，这批 Cookie 规则一律不判"
+)
+
+
+def _has_folded_set_cookie(response) -> bool:
+    """这条响应里是否存在**紧跟 Set-Cookie 的 obs-fold 续行**。
+
+    背景（2026-11-06 修的真实误报）：obs-fold 是 RFC 7230 §3.2.4 已废弃但现实中仍存在的
+    形态——长头被折成多行，续行以 SP/HTAB 开头。parser 有意**不并入**上一个头的值
+    （避免篡改证据，见 ``tests/test_http_parser.py`` 的 obs-fold 用例），续行因此解析失败、
+    进 ``headers.invalid_lines``，`Set-Cookie` 的 `raw_value` 只剩首行（如 ``sid=abc;``）。
+
+    后果不是漏报而是**猜报**：属性明明写在续行上，三条「缺 HttpOnly / 缺 Secure /
+    缺 SameSite」照样产出，客户拿到的是一条他没犯的错。loader 其实已经在 notes 里写了
+    「头属性判定可能不完整」，但结论层没有据此降级 —— 知道不确定却照下结论，
+    正好违反项目铁律「宁可漏报不许猜报」。
+
+    判据只看行结构，不做任何值推断：续行（行首空白）紧跟在某个 ``Set-Cookie`` 之后即为真。
+    """
+    lines = getattr(getattr(response, "headers", None), "raw_lines", None) or ()
+    last_name = None
+    for line in lines:
+        if not line or not line.strip():
+            continue
+        if line[:1] in (" ", "\t"):
+            if last_name == "set-cookie":
+                return True
+            continue
+        name, sep, _value = line.partition(":")
+        last_name = name.strip().lower() if sep else None
+    return False
+
+
 def _rule_cookies(ctx):
     """§3.1 八条 Cookie 规则：逐条独立判定，多值不合并。"""
     response = ctx.response
@@ -776,6 +812,14 @@ def _rule_cookies(ctx):
                 ctx.skip(rule_id, reason)
             return
         return                      # 不适用
+
+    # 2026-11-06：Set-Cookie 有续行（obs-fold）时属性可能被拆到下一行，
+    # 此时任何「属性缺失」结论都不可靠 —— 整族 cookie 规则逐条记 skipped，
+    # 与上面 HAR 分支同构：既不说「没问题」，也不猜「有问题」。
+    if _has_folded_set_cookie(response):
+        for rule_id in _COOKIE_RULES:
+            ctx.skip(rule_id, _FOLDED_SET_COOKIE_REASON)
+        return
 
     valid = []
     for raw_name, raw_value in pairs:
