@@ -1,0 +1,192 @@
+# PROJECT_BASELINE.md — 项目状态基线（2026-11-06 七 BOT 轮）
+
+锚：`D:/CyberMate-Project/CyberMate` HEAD=`4f3522c`（master，2026-11-05 23:17:32 +0800）
+取数时刻：**2026-11-06 18:47–18:59**（此后主树被第三方写入，见 §5）
+复核：V2（system-bot-v2）、1 BOT（vibec-1）各自独立现取；三份数字在下表逐项对照。
+
+> **本文件的一切数字只在「18:47–18:59 + 工作区仅 `?? .serena/`」这个条件下成立。**
+> 引用前先 `git status --porcelain` 与 `sha256sum src/analyzer.py`。这是 V2 反复强调、也是本轮唯一一条被三方各自踩到的坑。
+
+---
+
+## 1. 六项基线（三方对照）
+
+| # | 项 | V1 实测 | 复核 | 判定 |
+|---|---|---|---|---|
+| ① | 分支 / HEAD | `master` / `4f3522c` | V2、1 BOT 同值 | ✅ 一致 |
+| ② | 工作区 | 仅 `?? .serena/` | V2、1 BOT 同值（18:57–18:59） | ✅ 一致（18:59 之前） |
+| ③ | 工作树 | `git worktree list` **37 行**，`.worktrees/` **468 MB** | 1 BOT + V2 更正：**37 = 主树 1 + 附属 36，附属全部 detached** | ⚠️ **V1 口径错，已改**（原文写「37 个全部 detached」） |
+| ④ | `.gitignore` | 无 `.serena` 规则 | V2 加查 `.git/info/exclude` 也无 | ✅ 一致 |
+| ⑤ | `src/analyzer.py` | 2722 行 / 126,813 字节 / **124 符号**（69 函数 + 49 常量 + 6 类） | V2 走 Python `ast`：**124**（69 + 6 + 49），与 Serena LSP 独立同值 | ✅ 一致，且**双方法交叉验证** |
+| ⑥ | 规则 | `_RuleSpec` **34** 条；`8 + 22 + 4 = 34` | V2、1 BOT、2-bot 均复算一致 | ✅ 一致 |
+
+**③ 的更正**：`git worktree list` 第一行是主树本身（`4f3522c [master]`，非 detached）。
+写成「37 个全部 detached」会让「可回收工作树」多算一棵。正确表述：**37 = 1 + 36（附属全部 detached）**。
+
+**⑤ 的价值**：这是本轮唯一一个用两条互不相干的路径（LSP 符号树 / Python AST）得出同一结论的数字，
+比其它七项都硬。凡引用符号数，以此为准并注明「双方法一致」。
+
+**⑥ 的措辞**：`8+22+4` 必须带前缀，否则会被读成 header 8。实际是 **cookie 8 / header 22 / request 4**。
+
+---
+
+## 2. 规则注册表的双向一致性（比「34 条」更强的证据）
+
+```
+_RuleSpec 条目        = 34（id 去重后仍 34）
+_COOKIE_RULES         =  8    （src/analyzer.py:710，干净锚）
+_RESPONSE_HEADER_RULES= 22    （:1022）
+_REQUEST_RULES        =  4    （:2269）
+                        ----
+                8+22+4 = 34   == _RuleSpec 34
+游离（注册但不在任何分组）= []
+幽灵（分组里有但注册表没有）= []
+组间重叠                = []
+```
+
+- **游离 0**：不存在「注册了却永远没人判定」的规则（否则覆盖率表里会白占一格 `not-applicable`）。
+- **幽灵 0**：不存在会让 `RULE_SPECS[rule_id]` 抛 `KeyError` 的 id。
+- 交叉验证：`category` 直方图 = cookie 8 / response-header 22 / request 4，与三组条目数逐一相等。
+
+**但这不等于「每条都被判过」**（4-bot 的 H2 已推翻措辞）：
+
+| rule_id | 在五批语料上的 coverage 状态 |
+|---|---|
+| `header.h2-connection-specific` | **只有 not-applicable**（从没 clean 过） |
+| `header.hsts-short-max-age` | clean / not-applicable / skipped |
+| `header.cors-null-origin` | clean / not-applicable |
+| `request.get-with-body` | clean |
+| `request.duplicate-param` | clean |
+
+4-bot 用 `HTTP/2 200 OK` + `connection: keep-alive` 实测命中 2 条 → `h2-connection-specific` **可达，不是死规则**，
+只是三批对外语料里没有 HTTP/2 响应。正确表述是「**34 条分区完整；其中 5 条在对外语料上零触发**」。
+
+### 2.1 分布（1 BOT 用 AST 现算）
+
+| 维度 | 分布 |
+|---|---|
+| severity | `low 11 / medium 10 / info 11 / high 2` |
+| category | `cookie 8 / response-header 22 / request 4` |
+
+---
+
+## 3. 代码规模
+
+| 项 | 值 | 取证 |
+|---|---|---|
+| `.py` 文件（排除 `.worktrees`） | **131** | `find . -name '*.py' -not -path './.worktrees/*' -not -path '*/__pycache__/*' \| wc -l` |
+| `src/` | 9 个模块 | `ls src/*.py` |
+| `tests/` | 76 个文件，`def test_` 2109 个，`TestCase` 207 个 | 3bot 统计 |
+| `tools/` | 34 个 `.py`（含 12 个 `probe_*.py`） | `ls tools/*.py` |
+| `docs/` | 136 个条目 | `ls docs \| wc -l` |
+| `data/real` | 25 份（raw 12 + curl 9 + har 4） | 3bot 实测 |
+
+模块符号数（Serena `get_symbols_overview`，干净锚）：
+
+| 模块 | 符号数 | 构成 |
+|---|---|---|
+| `src/analyzer.py` | 124 | 6 类 / 49 常量 / 69 函数 |
+| `src/report.py` | 90 | 4 / 27 / 59 |
+| `src/loader.py` | 75 | 7 / 22 / 46 |
+| `src/http_parser.py` | 61 | 9 / 21 / 31 |
+| `src/ingest.py` | 40 | 1 / 15 / 24 |
+| `src/actions.py` | 46 | 1 / 24 / 21 |
+| `src/diff.py` | 7 | 0 / 1 / 6 |
+
+---
+
+## 4. `.serena/` 与 `.gitignore`
+
+现状（V2 复核）：
+
+```
+project.yml        12 K   机器无关（无绝对路径/凭据）→ 可入版本
+cache/             11 M   已被 .serena/.gitignore 忽略（/cache）
+logs/              16 K   ✗ 未忽略 —— git check-ignore 无输出
+project.local.yml   1 K   已被 .serena/.gitignore 忽略
+memories/            0
+```
+
+**最小追加方案（未执行，待批）**：根 `.gitignore` 追加一行
+
+```
+/.serena/logs/
+```
+
+理由：嵌套 `.serena/.gitignore` 已覆盖 `cache/` 与 `project.local.yml`，唯一漏网是 `logs/`。
+若要保留 `project.yml` 入版本，**必须先 `git add .serena/.gitignore`**——嵌套规则只有在目录被跟踪后才生效，
+顺序错了容易把 11 M cache 一起提交。入库前验一句：`git status --short .serena/` 只应出现 `project.yml` 与 `.gitignore`。
+
+---
+
+## 5. 本轮事件：主树在分析期间被写入（19:01–19:26）—— **已结案：作者是用户本人**
+
+> **结案（19:26 补记）**：`git log` 作者为 `Stefarosco`。所谓"第三方"是用户本人在并行做 v1.6 收尾，
+> 三笔提交已落地：`2776b1a fix(1.6): P0-1/P1-4/P1-5/P1-6/P2-7/P2-8/P2-9 七项` → `20308c7 chore(1.6): 渲染基线 55→56` → `9e26480 docs(样例): 按 20308c7 重出四份对外产物`。
+> **19:26 起工作树对源码是干净的**（`git status` 只剩 7 份新 docs + `.serena/`）。
+> 因此下文的"归属 unknown"已作废；**保留原始时间线，因为它解释了为什么六个 BOT 拿到三个不同的行数**。
+
+这不是误报。四个 BOT 独立发现并各自阻断。
+
+```
+18:47–18:59  V1/1 BOT/V2 三方基线：?? .serena/ 唯一
+19:01:21     ?? tools/probe_160_p_items.py 出现（215 行 / 9,999 字节，无 GATE_LABEL）
+19:02:56     M src/actions.py
+19:03:25     M src/analyzer.py（vibec-1 快照 2806 行 / 131,976 字节 / sha256 17c055bd…）
+19:10:53     M src/analyzer.py 再次变化
+19:10:54     M src/loader.py
+19:11:10     2-bot 现场：M actions / M analyzer / M loader + ?? .serena / ?? probe_160_p_items / ?? test_v16_p0p2_closure.py
+```
+
+改动性质（读 diff + 提案文件头）：**v1.6 的 P2 收尾**——`_URL_CREDENTIAL_PARAMS` / `_URL_SHORT_LIVED_PARAMS` /
+`url_param_tier()`（P2-8 URL 参数分档）、`impact` 文案从完成态断言改成带前提、`loader` 保留 `raw_header_lines`
+（P2-9② 折行导致 evidence 搜不到）。
+
+**归属：已确认——用户本人并行做 v1.6 收尾**（见上方结案）。六个 BOT 的日志里全是只读命令（`sed` / `rg` / `ast` / `git status`），无人执行写操作；
+`src/` 的 mtime 落在我们的回合窗口内，因此**存在第七个执行者**（另一个 Hermes 会话或用户在编辑器里手工改）。
+此项标 **unknown**，不做推断。
+
+**"我对本轮的处置（V1 裁决）"（采纳 V2 的 C 案，拒绝 A/B）**
+
+| 选项 | 未采用的原因 |
+|---|---|
+| A 提交这两处改动、换新锚 | 改动在 19:10:53 仍在写（analyzer 与 loader 相隔 1 秒落盘），提交会把半成品固化 |
+| B `git stash` 挪走、回到干净锚 | 会打断正在写的人，且 stash 是隐藏状态，比"脏"更难被发现 |
+| **C 宣布锚漂移、一切数字带时刻** | 已采纳。本轮所有结论固定在 `4f3522c` 的 18:47–18:59 快照上，工作树另有在飞改动，两者不混用 |
+
+---
+
+## 6. 测试状态（3bot 实跑一次，原文）
+
+```
+$ cd D:/CyberMate-Project/CyberMate && python -m unittest discover -s tests -q
+Ran 2110 tests in 472.472s
+FAILED (failures=4)
+```
+
+**这不是回归红。** 4 条失败同源于上述在飞改动：`url_param_tier('token')` 返回 `'plain'`，
+`_rule_sensitive_param()` 遇 plain 直接 `continue`，于是 `data/real` 里 3 条证据为 `token=…` 的 finding 不再产生，
+计数从 `total 190 / should-fix 84` 变成 `187 / 81`，两处测试期望与两处渲染断言随之报警。
+
+判读：**在干净锚 `4f3522c` 上「全绿」这句话本轮无人证明过**（3bot 只被授权跑一次）。
+任何引用「2110 条」的地方都必须带 `+dirty` 标记。
+
+---
+
+## 7. 未知事项
+
+1. ~~第三方改动的作者~~ → **已结案：用户本人，已提交为 `2776b1a` / `20308c7` / `9e26480`**（见 §5）。
+   **仍未解决的是口径**：本轮所有数字对应 `4f3522c`，而当前 HEAD 已是 `9e26480`，两套行号/符号数不可混用；
+   下一轮必须以 `9e26480` 重测基线，不能用本文的数字。
+2. 干净锚 `4f3522c` 上的全量用例数 → **未验证**（历史文档写 1970，本轮实测环境是 2110，差异来自新增用例，未逐条核对）。
+3. `.serena/project.yml` 是否含本机绝对路径 → 1 BOT 未读内容；V2 用 grep 查 `D:/`、`C:/`、`\Users`、`token`、`secret`、`password` 全未命中 → **大概率干净，未逐字复核**。
+4. `1.6.0` 是否已发布：`src/version.py:8 __version__="1.5.0"`、`RULESET_VERSION="2026.12"`，仓库内无任何文件声明 1.6.0 已发布 → **判不出**，需一句裁决。
+
+---
+
+## 8. 建议
+
+1. 把 §6 的「工作区」写成**带时刻**的形态（`锚 + 取数时刻`），并在规格里加一句：引用基线数字前必须先 `git status` 对齐。
+2. 先把在飞的 P2 收尾定去留（提交 / 回退），再谈「全绿」。
+3. `.gitignore` 补 `/.serena/logs/`（一行），`project.yml` 是否入库由用户决定。
+4. 36 棵附属工作树占 468 MB，全部 detached 且多数对应已合并的旧分支 → 建议单独一次 `git worktree prune` + 逐棵确认（**本轮不做**，属写操作）。
