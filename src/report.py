@@ -898,8 +898,13 @@ def _verdict_text(row) -> str:
     if len(counts) <= 1:
         representative = row.get("verdict_representative") or next(iter(counts), "")
         return ac.VERDICT_DISPLAY.get(representative, representative or "—")
-    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], ac.VERDICT_RANK.get(kv[0], 9))
-                     if hasattr(ac, "VERDICT_RANK") else (-kv[1], kv[0]))
+    # 混档排序：条数降序，同条数按档位强弱升序（must-fix 在前）。
+    # 这里用的 `VERDICT_RANK` 是本模块 :596 定义的那一份。
+    # 2026-11-06 修：原先写 `ac.VERDICT_RANK`（`actions` 里并没有这个符号：它只有
+    # `VERDICT_WEIGHT`），`hasattr` 恒为假 → 永远走字面量分支 → 实际按档位名字母序
+    # （ignore < must-fix < optional < should-fix）排，与强弱无关。程序不崩、测试全绿，
+    # 所以一直没人发现；Pyright 早就报过 `'VERDICT_RANK' is not a known attribute`。
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], VERDICT_RANK.get(kv[0], 9)))
     return " / ".join(f"{v} {n} 条" for v, n in ordered)
 
 
