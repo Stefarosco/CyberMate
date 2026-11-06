@@ -50,7 +50,7 @@ SEVERITIES = ("info", "low", "medium", "high")
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 CATEGORIES = ("cookie", "response-header", "request")
 
-# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。按规格独立列一遍（2.3 的 23 条
+# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。按规格独立列一遍（2.3 时期的旧条数
 # + 2.6-规格 §1 新增的 5 条 = 28 条），不从实现里反射取，避免"实现漏了哪条"
 # 被自己的取值方式掩盖。
 ALL_RULE_IDS = frozenset({
@@ -638,7 +638,7 @@ class TestCookieSessionOnAuth(BlackboxCase):
 
 
 # ===========================================================================
-# §3.2 响应头安全项（十一条）
+# §3.2 响应头安全项
 # ===========================================================================
 class TestHsts(BlackboxCase):
     """header.missing-hsts / header.hsts-short-max-age。"""
@@ -1870,7 +1870,7 @@ class TestF3SkippedAndCoverage(BlackboxCase):
         self.assertIsInstance(report.coverage, dict)
         missing = ALL_RULE_IDS - set(report.coverage)
         self.assertEqual(missing, set(),
-                         f"F3：coverage 必须覆盖全部 23 条规则，缺：{sorted(missing)}")
+                         f"F3：coverage 必须覆盖全部规则，缺：{sorted(missing)}")
         for rule_id, state in report.coverage.items():
             self.assertIn(state, COVERAGE_STATES,
                           f"F3：coverage[{rule_id!r}] 非法状态 {state!r}")

@@ -1264,7 +1264,7 @@ class TestActionsMetadata(ReportCase):
                             f"M2：{finding['rule_id']} 的 verify 必须能照抄执行：{verify!r}")
 
     def test_all_rules_have_action(self):
-        """M2 硬要求：23 条规则一条不许缺。"""
+        """M2 硬要求：规则一条不许缺（条数不写死）。"""
         payload = json_report(self, self._sample())
         # 4 BOT：容器改名 actions → rule_catalog，且默认档键名不许含 "verdict"
         # （否则 `grep verdict` 的下游会抓到默认档当判定）

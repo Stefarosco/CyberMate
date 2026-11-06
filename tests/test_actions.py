@@ -2,7 +2,7 @@
 
 重点不是"跑通"，而是三条硬要求：
 
-1. **23 条规则一条不许缺**（与 `analyzer.RULE_SPECS` 对账，双向）；
+1. **规则一条不许缺**（与 `analyzer.RULE_SPECS` 对账，双向；条数以 `RULE_IDS` 为准，不写死）；
 2. `how` 必须给到具体头名/属性名 + 目标值，`verify` 必须可直接照抄执行，
    `impact` 说的是"会怎样"而不是"存在风险"；
 3. M1 的排序与合并：按影响而不是按 rule_id 字母序，同一规则的多条命中合并计数。
@@ -38,7 +38,7 @@ CONCRETE_HINTS = (
 
 
 class TestCoverage(unittest.TestCase):
-    """M2 硬要求：对账 23 条，一条不许缺。"""
+    """M2 硬要求：对账全部规则，一条不许缺（条数不写死）。"""
 
     def test_no_missing_rule(self):
         self.assertEqual(ac.missing_rule_ids(), [],

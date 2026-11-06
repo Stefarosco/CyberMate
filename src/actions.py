@@ -2,7 +2,7 @@
 
 设计原则：
 
-* **不改分析层**：本模块只读 `analyzer.RULE_SPECS` 的 rule_id 做对账，23 条规则一条不许缺
+* **不改分析层**：本模块只读 `analyzer.RULE_SPECS` 的 rule_id 做对账，规则一条不许缺（条数以 RULE_IDS 为准）
   （缺了就由测试拦下）。verdict / who / how / verify / impact 全部在这里维护。
 * `how` 必须具体到**头名或属性名 + 目标值**，不许写"建议加固"这类空话；
 * `verify` 必须**可直接照抄执行**（curl / grep 之类），不是"检查一下"；
@@ -168,7 +168,7 @@ ACTIONS = {
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
         impact="关掉浏览器就要重新登录；若被他人拿到这枚 Cookie，在有效期内可直接冒用。",
     ),
-    # ---------------- response header（11 条） ----------------
+    # ---------------- response header ----------------
     "header.missing-hsts": Action(
         verdict="should-fix", who="运维",
         how="HTTPS 响应加 `Strict-Transport-Security: max-age=31536000`"

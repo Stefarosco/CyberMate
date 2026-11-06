@@ -20,7 +20,8 @@
 边界声明：
 * 「缺失类」信号的证据取**该报文起始行**（``HTTP/1.1 200 OK``），rationale 写明
   "该头整行不存在"，``header`` 字段填那个缺失的头名。
-* 判据按裁决书：23 条规则，不自行扩张；公共后缀表不内置（无网无依赖）。
+* 判据按裁决书，不自行扩张；公共后缀表不内置（无网无依赖）。
+* 规则条数**不写死**：以 `RULE_IDS` 为准（守卫：`tests/test_doc_counts_not_hardcoded.py`）。
 * 排序稳定：severity 降序 → rule_id 升序 → evidence 在输入文本中的首次偏移 →
   事务序号 → 生成顺序。同一输入两次分析结果完全相同。
 * **``where`` 恒等于 ``evidence`` 的来源侧**（裁决 §E-S1），不是"判定对象"的侧。
@@ -119,7 +120,7 @@ SENSITIVE_BODY_KEYWORDS = ("password", "token", "secret")
 # 畸形 Set-Cookie 的统一 skip id（不是规则，只出现在 skipped 里，裁决 §A-8）
 PARSE_ERROR_RULE_ID = "cookie.parse-error"
 
-# meta id 集合：只用于 skipped，不属于 23 条规则（因此不受 rules 白名单约束）
+# meta id 集合：只用于 skipped，不属于 `RULE_IDS` 那批规则（因此不受 rules 白名单约束）
 META_RULE_IDS = frozenset({PARSE_ERROR_RULE_ID})
 
 
@@ -188,7 +189,7 @@ class AnalysisReport:
         }
 
     def to_json(self, *, indent: int = 2) -> str:
-        """导出 JSON 文本；``coverage`` 压成单行以控制行数（23 条规则各占一行太啰嗦）。"""
+        """导出 JSON 文本；``coverage`` 压成单行以控制行数（规则条数会随版本变，逐条一行太啰嗦）。"""
         payload = self.to_dict()
         coverage = payload.pop("coverage", {})
         body = json.dumps(payload, ensure_ascii=False, indent=indent)
@@ -264,7 +265,7 @@ class AnalysisReport:
 
 
 # ---------------------------------------------------------------------------
-# 规则元数据（23 条）
+# 规则元数据（条数以 RULE_IDS 为准，不在这里写死）
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class _RuleSpec:
@@ -301,7 +302,7 @@ _RULE_SPECS = (
     _RuleSpec("cookie.session-cookie-on-auth", "info", "cookie",
               "鉴权相关 Cookie 无持久化属性（会话 Cookie）",
               ("RFC 6265bis §4.1.2",)),
-    # --- §3.2 响应头安全项（11 条） -----------------------------------------
+    # --- §3.2 响应头安全项 -----------------------------------------
     _RuleSpec("header.missing-hsts", "low", "response-header",
               "HSTS 未声明或已失效",
               ("RFC 6797 §6.1", "OWASP Secure Headers")),
@@ -1131,7 +1132,7 @@ _RESPONSE_HEADER_RULES = (
 
 
 def _rule_response_headers(ctx):
-    """§3.2 十一条响应头规则。响应缺失 → 全部不适用（不进 skipped）。"""
+    """§3.2 响应头安全项规则。响应缺失 → 全部不适用（不进 skipped）。"""
     if ctx.response is None:
         return
     _rule_hsts(ctx)

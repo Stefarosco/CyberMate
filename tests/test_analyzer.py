@@ -4,12 +4,12 @@
 1. 数据模型：Finding（含 transaction）/ AnalysisReport（含 coverage）与导出形状。
 2. 排序：severity 降序 → rule_id → evidence 偏移 → 事务 → 生成顺序；两次分析相同。
 3. 证据铁律：evidence 必须是输入文本子串。
-4. 覆盖率（F3）：23 条规则各一个状态，skipped 只放「证据不足」。
+4. 覆盖率（F3）：每条规则各一个状态，skipped 只放「证据不足」。
 5. 规则开关：None 全开 / [] 零 finding / 白名单 / "!" 排除 / 未知 ID 抛错。
 6. https_hint 三态（含 False = 不适用，不进 skipped）。
 7. F1 会话名两级 + F8 请求侧收窄。
 8. Cookie 解析与 8 条规则（含 F4 Domain 降级、畸形 parse-error）。
-9. 响应头 11 条规则（含 F5 Content-Type 分流、F6 CSP 分级、F7 跨站反射、F8 收窄）。
+9. 响应头规则（含 F5 Content-Type 分流、F6 CSP 分级、F7 跨站反射、F8 收窄；条数不写死）。
 10. F2 逐事务分析。
 11. 渲染与 CLI。
 
