@@ -845,14 +845,17 @@ class TestCors(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "header.cors-reflect-origin")
 
-    def test_reflection_without_credentials_is_silent(self):
-        """§3.2：反射必须**同时**有 ACAC: true。"""
+    def test_reflection_without_credentials_is_low(self):
+        """P1-4（1.6.0，替代 §3.2 旧口径）：反射任意来源但无 ACAC → low，不再静默。
+
+        旧断言（assert_absent）等于承认 coverage=clean，读者会读成"检查过、没问题"。
+        """
         document = make_document(
             request_headers=["Host: example.com", "Origin: https://evil.example"],
             response_headers=["Access-Control-Allow-Origin: https://evil.example"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_absent(report, "header.cors-reflect-origin")
+        self.assert_single(report, "header.cors-reflect-origin", "low")
 
     def test_null_origin_is_medium(self):
         document = make_document(
@@ -1981,10 +1984,15 @@ class TestF6WeakCspByDirective(BlackboxCase):
         self.assertIn("style-src", finding.rationale,
                       f"F6 要求 rationale 注明指令名，实际：{finding.rationale!r}")
 
-    def test_uppercase_keyword_is_not_reported(self):
-        """裁决 #19：CSP 关键字大小写敏感，`'UNSAFE-INLINE'` 不报。"""
+    def test_uppercase_keyword_is_reported(self):
+        """P1-6（1.6.0）：**推翻裁决 #19** —— CSP 关键字不区分大小写。
+
+        依据是真 Chrome 126 的实测（`file://` 本地页面）：`'UNSAFE-INLINE'` /
+        `'Unsafe-Inline'` 内联脚本都 RAN，而 `'none'` 被 BLOCKED（证明机制本身有效）。
+        旧断言把这个真实风险写成"不报"，属于"假干净"。
+        """
         report = self._report("default-src 'self' 'UNSAFE-INLINE'")
-        self.assert_absent(report, "header.weak-csp")
+        self.assert_single(report, "header.weak-csp", "medium")
 
     def test_wildcard_subdomain_source_is_not_reported(self):
         report = self._report("default-src 'self'; img-src *.example.com")
@@ -2035,9 +2043,10 @@ class TestF7CorsCrossSite(BlackboxCase):
         self.assert_absent(report, "header.cors-reflect-origin")
         self.skipped_reason(report, "header.cors-reflect-origin")
 
-    def test_cross_site_without_credentials_is_silent(self):
+    def test_cross_site_without_credentials_is_low(self):
+        """P1-4：跨站反射无凭据 → low（不再静默）。"""
         report = self._report(acac=None)
-        self.assert_absent(report, "header.cors-reflect-origin")
+        self.assert_single(report, "header.cors-reflect-origin", "low")
 
 
 # ===========================================================================

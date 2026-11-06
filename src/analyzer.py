@@ -516,6 +516,44 @@ def session_name_tier(name: str) -> str:
     return "plain"
 
 
+# URL 查询串里常见的凭据参数名（P2-8）。
+# **不能复用 Cookie 名表**：Cookie 里叫 `session` / `sid` / `csrf`，URL 参数里叫
+# `api_key` / `sig` / `password` —— 两个命名空间不同，复用会同时造成
+# "该报的不报"（api_key 静默）与"不该报的报"（csrf_token 按长期凭据报 must-fix）。
+_URL_CREDENTIAL_PARAMS = frozenset({
+    "api_key", "apikey", "api-key", "access_key", "accesskey", "app_key", "access_token",
+    "refresh_token", "password", "passwd", "pwd", "secret", "client_secret",
+    "authorization", "bearer", "sig", "signature", "ticket", "private_key",
+    "auth_token", "session_id", "sessionid", "jsessionid", "phpsessid",
+    # 原先经 Cookie 名表命中的那几个（`token` / `auth` / `jwt` …）必须保留：
+    # 换表不是"收紧"，换掉会静默丢命中（实测三批各丢 9 / 1 / 1 条）。
+    "token", "auth", "jwt", "session", "sid", "login",
+})
+# 短期、一次性的值：会出现在 URL 里是常态，报出来是噪声（P2-8 明确要求降档）
+_URL_SHORT_LIVED_PARAMS = frozenset({"csrf_token", "csrftoken", "xsrf", "xsrf_token", "code"})
+
+
+def url_param_tier(name: str) -> str:
+    """URL 查询串键名的档位：``"credential"`` / ``"short-lived"`` / ``"plain"``。
+
+    与 :func:`session_name_tier` 分开的理由见 :data:`_URL_CREDENTIAL_PARAMS` 上的注释；
+    这条判据的适用范围只有 URL，不许拿去判 Cookie 名。
+    """
+    key = str(name).strip().lower().replace("-", "_")
+    if key in _URL_CREDENTIAL_PARAMS:
+        return "credential"
+    if key in _URL_SHORT_LIVED_PARAMS:
+        return "short-lived"
+    # 专表没收录时仍按"段名命中"分两档（既有的语义，不能因为换表丢掉）：
+    #   `jwt_token` 命中 2 个名单词 → multi（medium）；`token_type` 只命中 1 个 → segment（low）。
+    hits = matched_session_words(name)
+    if len(hits) >= 2:
+        return "multi"
+    if len(hits) == 1:
+        return "segment"
+    return "plain"
+
+
 def session_name_severity(tier: str) -> str:
     """档位 → 严重度：显式 / 多词 → medium，其余 → low。"""
     return "medium" if tier in ("explicit", "multi") else "low"
@@ -1488,6 +1526,7 @@ def _rule_csp_wildcard(ctx):
     severe, mild = [], []
     evidence_line = None
     hit_from_report = False
+    hit_header = "Content-Security-Policy"
     for value, _raw_name, line in list(values) + list(report_values):
         is_report_value = (value, _raw_name, line) in list(report_values)
         for directive in value.split(";"):
@@ -1505,13 +1544,15 @@ def _rule_csp_wildcard(ctx):
                     mild.append(mark)
                 if evidence_line is None:
                     evidence_line = line
+                    # P2-7：header 跟随命中值（Report-Only 里的弱来源不许记到强制头上）
+                    hit_header = _raw_name
                     hit_from_report = is_report_value
     if not severe and not mild:
         return
     hits = severe + mild
     ctx.emit(
         "header.csp-wildcard-allowlist", evidence=evidence_line, where="response",
-        header="Content-Security-Policy",
+        header=hit_header,
         severity="info" if (hit_from_report or not severe) else "medium",
         rationale=(
             "CSP 里出现通配来源：" + "、".join(hits)
@@ -1782,7 +1823,9 @@ def _rule_csp(ctx):
                 continue
             directive_name = tokens[0].lower()
             for token in tokens[1:]:
-                bare = token.strip().strip("'\"")
+                # P1-6：CSP 关键字按 ASCII 不区分大小写（真浏览器实测：
+                # `'UNSAFE-INLINE'` 照样允许内联脚本）。不 lower() 就是假干净。
+                bare = token.strip().strip("'\"").lower()
                 if bare not in WEAK_CSP_KEYWORDS:
                     continue
                 mark = f"{directive_name}:{bare}"
@@ -1791,7 +1834,10 @@ def _rule_csp(ctx):
                 else:
                     mild_hits.append(mark)
                 if hit_line is None:
+                    # P2-7：header 必须跟着**命中的那一行**走。弱策略在
+                    # `-Report-Only` 里时，记到强制头上会让客户去改错地方。
                     hit_line = ctx.line_of(pair_name, pair_value)
+                    raw_name = pair_name
                 if not from_report_only:
                     hit_from_report = False
 
@@ -1874,12 +1920,19 @@ def _rule_cors(ctx):
         )
 
     if acao.strip() == "null":
+        # P1-5：`null` + 允许凭据时，任意页面可用 sandbox iframe（Origin 为 null）
+        # 携带 Cookie 读取该响应 —— 与「跨站反射 + 凭据」同一量级，不能与
+        # 「不带凭据的 null」同档。
         ctx.emit(
             "header.cors-null-origin", evidence=acao_line, where="response",
-            header=acao_name,
+            header=acao_name, severity="high" if allows_credentials else "medium",
             rationale=(
                 "Access-Control-Allow-Origin: null 会放行 sandbox iframe / "
                 "本地文件等 null 来源。"
+                + ("并同时允许凭据（Access-Control-Allow-Credentials: true）："
+                   "任意页面都能用 sandbox iframe 让受害者浏览器带上 Cookie 读取该响应。"
+                   if allows_credentials
+                   else "未允许凭据，攻击者读不到带凭据的响应。")
             ),
         )
 
@@ -1896,9 +1949,26 @@ def _rule_cors(ctx):
         return
 
     ctx.checked("header.cors-reflect-origin")
-    if acao.strip() != origin.strip() or not allows_credentials:
+    if acao.strip() != origin.strip():
         return
     cross_site = origin_host != request_host
+    if not allows_credentials:
+        # P1-4：反射任意来源但**不放凭据**时，浏览器仍会把该响应交给发起页读取
+        # （只是不带 Cookie）→ 任何站点都可跨源读这份响应。原实现直接 return，
+        # coverage 还记成 clean，等于"看过、没问题"，与事实相反。
+        # 读不到用户专属数据，所以是 low（跨站）/ info（同源反射自身）。
+        ctx.emit(
+            "header.cors-reflect-origin", evidence=acao_line, where="response",
+            header=acao_name, severity="low" if cross_site else "info",
+            rationale=(
+                f"ACAO 值等于请求 Origin「{origin.strip()}」，但未允许凭据："
+                + ("其他站点可以让受害者的浏览器读取这份响应（不含 Cookie），"
+                   "内容若与用户无关则影响有限；一旦加上 "
+                   "Access-Control-Allow-Credentials: true 会升级为跨站读凭据。"
+                   if cross_site else "同源反射自身，单独看无跨站读取。")
+            ),
+        )
+        return
     ctx.emit(
         "header.cors-reflect-origin", evidence=acao_line, where="response",
         header=acao_name, severity="high" if cross_site else "info",
@@ -2058,13 +2128,30 @@ def _decompress_body(response):
     return out.decode("utf-8", "replace"), None
 
 
-def _raw_header_line(response, name):
-    """取**输入里那一行**原文（evidence 必须是输入子串）。"""
+def _raw_header_line(carrier, name, value=None):
+    """取**输入里那一行**原文（evidence 必须是输入子串）。
+
+    ``carrier`` 可以是 response/request，也可以是 headers 对象本身。
+    给了 ``value`` 时按"值相同（忽略首尾空白）"挑那一条——同名头出现多次时
+    （例如两条 ``Cookie``），只有这样才能取到**真正命中的那一行**，
+    而不是文件里第一条同名头。返回的行保留原始空格（``Cookie:   sid=abc``）。
+    """
+    headers = getattr(carrier, "headers", carrier)
     lowered = name.lower()
-    for line in response.headers.raw_lines:
-        if line.split(":", 1)[0].strip().lower() == lowered:
+    wanted = None if value is None else value.strip()
+    fallback = None
+    for line in headers.raw_lines:
+        head, _, tail = line.partition(":")
+        if head.strip().lower() != lowered:
+            continue
+        if wanted is None:
             return line
-    return response.start_line
+        if tail.strip() == wanted:
+            return line
+        fallback = fallback or line
+    if fallback is not None:
+        return fallback
+    return getattr(carrier, "start_line", "")
 
 
 def _secret_in_text(text):
@@ -2233,13 +2320,19 @@ def _rule_cache_on_sensitive(ctx):
     if not _response_has_body(response):
         return
     # X5：只有会话类 Cookie 才算「已认证」——分析类（_ga/_gid/_fbp/cfz_*）每个请求都有，
-    # 认了就会把规则稀释成背景噪声
-    raw_name, raw_value = cookie_pairs[0]
+    # 认了就会把规则稀释成背景噪声。
+    # P2-9①：**遍历全部 Cookie 头**，不再只看第一条 —— 会话 Cookie 在第二条时
+    # 原实现零命中、coverage 还记成 clean（"看过、没问题"）。
     session_cookie = None
-    for pair in re.split(r";\s*", raw_value):
-        name = pair.split("=", 1)[0].strip()
-        if name and is_explicit_session_name(name):
-            session_cookie = name
+    hit_pair = None
+    for raw_name, raw_value in cookie_pairs:
+        for pair in re.split(r";\s*", raw_value):
+            name = pair.split("=", 1)[0].strip()
+            if name and is_explicit_session_name(name):
+                session_cookie = name
+                hit_pair = (raw_name, raw_value)
+                break
+        if session_cookie:
             break
     if session_cookie is None:
         return
@@ -2249,8 +2342,11 @@ def _rule_cache_on_sensitive(ctx):
     ctx.emit(
         # 裁决 §E-S1：where = evidence 的来源侧。这条的判定对象是响应（缺 no-store），
         # 但证据取自请求的 Cookie 行，所以 where="request"，并在 rationale 里说清两者关系。
-        "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
-        where="request", header=raw_name, severity=("low" if user_data else "info"),
+        # P2-9②：证据必须取**原始那一行**（`Cookie:   sid=abc` 三个空格也要保留），
+        # 拼 `f"{name}:{value}"` 会让客户在文件里搜不到。
+        "header.cache-on-sensitive",
+        evidence=_raw_header_line(request, hit_pair[0], hit_pair[1]),
+        where="request", header=hit_pair[0], severity=("low" if user_data else "info"),
         rationale=(
             f"带会话类 Cookie「{session_cookie}」的 GET 未禁缓存："
             "判定针对响应缺 Cache-Control: no-store，"
@@ -2349,20 +2445,19 @@ def _rule_sensitive_param(ctx, target):
     for key, value, has_equal in target.query_pairs:
         if not key or not value:
             continue
-        tier = session_name_tier(key)
+        tier = url_param_tier(key)
         if tier == "plain":
             continue
         evidence = f"{key}={value}" if has_equal else key
         ctx.emit(
             "request.sensitive-param-in-url", evidence=evidence, where="request",
-            severity=session_name_severity(tier),
+            severity="medium" if tier in ("credential", "multi") else "low",
             rationale=(
                 f"查询串键名「{key}」命中"
-                + {
-                    "explicit": "显式会话名单",
-                    "multi": "多个会话名单词（段名命中 ≥2）",
-                    "segment": "会话名单词（段名命中 1 个）",
-                }[tier]
+                + {"credential": "URL 里的凭据类参数名（与 Cookie 名表分开，两套命名习惯不同）",
+                   "short-lived": "短生命周期参数（CSRF/XSRF/code），出现在 URL 里属常态，档位降为 low",
+                   "multi": "多个会话名单词（段名命中 ≥2）",
+                   "segment": "会话名单词（段名命中 1 个，非显式凭据名）"}[tier]
                 + "且值非空：此类值会进浏览器历史、代理日志与 Referer。"
             ),
         )

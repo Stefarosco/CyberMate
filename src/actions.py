@@ -105,7 +105,7 @@ ACTIONS = {
         how="在 Set-Cookie 里补 HttpOnly 属性，例如 "
             "`Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax`",
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i httponly",
-        impact="脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。",
+        impact="若本站存在可被利用的注入点（XSS）或第三方脚本，脚本可读到这枚 Cookie，进而带走登录态；抓包本身证不出是否存在这类注入点。",
     ),
     "cookie.missing-secure": Action(
         # 1.6.0：这条规则**不逐条判两维**，而是把整条规则的最高档位定死在 should-fix。

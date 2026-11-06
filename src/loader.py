@@ -111,6 +111,10 @@ class _Message:
     start_line: str
     headers: list = field(default_factory=list)   # [(name, value), ...] 保序保重复
     body: str = ""                                # 已是 latin-1 文本（或原样 str）
+    # 裸报文里头部块的**原始行**（含原有空格）。渲染 canonical_text 时优先用它：
+    # 拼 `f"{name}: {value}"` 会把 `Cookie:   sid=abc` 压成 `Cookie: sid=abc`，
+    # 于是报告里的 evidence 在客户文件里搜不到（P2-9②，实测踩过）。
+    raw_header_lines: list | None = None
 
 
 @dataclass
@@ -207,7 +211,10 @@ def _render_message(message: _Message, notes: list | None = None,
                     label: str = "正文") -> str:
     """把一条报文渲染成「起始行 + 头行 + 空行 + 正文」的文本片段。"""
     lines = [message.start_line]
-    lines.extend(f"{name}: {value}" for name, value in message.headers)
+    if message.raw_header_lines is not None:
+        lines.extend(message.raw_header_lines)
+    else:
+        lines.extend(f"{name}: {value}" for name, value in message.headers)
     text = LINE_TERMINATOR.join(lines) + LINE_TERMINATOR + LINE_TERMINATOR
     return text + reject_marker_lines(message.body, label)
 
@@ -1081,7 +1088,15 @@ def _raw_message(text: str, *, kind: str, notes: list, label: str):
     start_line, headers = _parse_start_line_and_headers(
         head_text, label=f"{label} {kind}", notes=notes
     )
-    return _Message(start_line=start_line, headers=headers, body=body_text)
+    # 原始头部块：首行是起始行，其余逐行原样保留（含 OWS）。
+    original_lines = _split_lines(head_text)
+    raw_header_lines = original_lines[1:] if original_lines else []
+    # 头部块末尾的空行是「头结束」标记，由 _render_message 自己补；
+    # 留在 raw_header_lines 里会多出一个空行，跨格式 canonical_text 就不等了。
+    while raw_header_lines and raw_header_lines[-1].strip() == "":
+        raw_header_lines.pop()
+    return _Message(start_line=start_line, headers=headers, body=body_text,
+                    raw_header_lines=list(raw_header_lines))
 
 
 def adapt_raw(data: bytes, path: Path, notes: list):

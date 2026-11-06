@@ -1034,10 +1034,18 @@ class TestResponseHeaderRules(unittest.TestCase):
                                     "script-src unsafe-inline")])
         self.assertEqual(only(report, "header.weak-csp")[0].severity, "medium")
 
-    def test_weak_csp_keyword_is_case_sensitive(self):
+    def test_weak_csp_keyword_is_case_insensitive(self):
+        """P1-6（1.6.0）：CSP 关键字按 ASCII 不区分大小写 —— 真 Chrome 实测
+        `'UNSAFE-INLINE'` 照样允许内联脚本。旧断言（`assertNotIn`）是"假干净"，
+        等于替一个真实风险背书。
+        """
         report = self.report_with([("Content-Security-Policy",
                                     "script-src 'UNSAFE-INLINE'")])
-        self.assertNotIn("header.weak-csp", ids_of(report))
+        self.assertIn("header.weak-csp", ids_of(report))
+        # 反向锁：大写与混合写法的档位必须与小写一致
+        for token in ("'unsafe-inline'", "'Unsafe-Inline'"):
+            same = self.report_with([("Content-Security-Policy", f"script-src {token}")])
+            self.assertIn("header.weak-csp", ids_of(same))
 
     def test_weak_csp_subdomain_wildcard_not_counted(self):
         report = self.report_with([("Content-Security-Policy",
@@ -1113,12 +1121,30 @@ class TestResponseHeaderRules(unittest.TestCase):
         ))
         self.assertNotIn("header.cors-reflect-origin", ids_of(report))
 
-    def test_cors_reflect_without_credentials_does_not_fire(self):
+    def test_cors_reflect_without_credentials_fires_low(self):
+        """P1-4（1.6.0）：反射任意来源但**不放凭据**不再是静默 —— 跨站时出 low。
+
+        旧断言写的是 `assertNotIn`，那是把 coverage=clean 当正确：读者会理解成
+        "检查过、没问题"，而事实是任何站点都能跨源读这份响应（只是不带 Cookie）。
+        """
         report = analyze_text(make_doc(
             req_headers=[("Origin", "https://a.example"), ("Host", "b.example")],
             resp_headers=[("Access-Control-Allow-Origin", "https://a.example")],
         ))
-        self.assertNotIn("header.cors-reflect-origin", ids_of(report))
+        hits = [f for f in report.findings if f.rule_id == "header.cors-reflect-origin"]
+        self.assertEqual(len(hits), 1, "跨站反射必须出一条信号")
+        self.assertEqual(hits[0].severity, "low")
+        # 反向锁：不许退回"完全静默"
+        self.assertNotEqual(getattr(hits[0], "verdict", None), "ignore")
+
+    def test_cors_reflect_same_origin_without_credentials_is_info(self):
+        """同源反射自身单独看无跨站读取 → info（与跨站的 low 区分开）。"""
+        report = analyze_text(make_doc(
+            req_headers=[("Origin", "https://a.example"), ("Host", "a.example")],
+            resp_headers=[("Access-Control-Allow-Origin", "https://a.example")],
+        ))
+        hits = [f for f in report.findings if f.rule_id == "header.cors-reflect-origin"]
+        self.assertEqual([h.severity for h in hits], ["info"])
 
     def test_cors_missing_origin_skipped(self):
         report = analyze_text(make_doc(
