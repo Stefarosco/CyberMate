@@ -94,6 +94,9 @@ python -m src.report --version
 - 第三方接入：humble 与 ZAP 均按**同一主机 + 同一规则**对账（`docs/3.1-ZAP-结项.md`）
 
 已知边界见 `docs/3.0-结项.md` §五（不联网不扫描、不解压正文、不支持 HTTP/2、无公共后缀表）。
+**哪些规则在你的抓包里可能一直是 0**（以及 `clean` / `not-applicable` / `skipped` 三种 0 的区别）
+见 `docs/使用手册.md` §七点一——`data/real` 25 份里有 3 条规则结构性触发不了：请求侧 `Cookie` 0 份、
+`HTTP/2` 0 份、`Origin` 0 份。
 现状数字的权威来源是 `docs/PROJECT_BASELINE.md`（§10 = 1.6.0 冻结锚）。
 
 ## 复检（改完后对比）
