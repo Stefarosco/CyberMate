@@ -609,6 +609,43 @@ def is_session_name(name: str) -> bool:
 # ---------------------------------------------------------------------------
 # 分析上下文：规则实现全部通过它产出信号（证据校验 + 覆盖率也在这里）
 # ---------------------------------------------------------------------------
+def _transaction_scope_text(request, response) -> str:
+    """本事务的可定位文本：起始行 + 全部头行（含被忽略的续行/尾行/控制字符行）+ 正文。
+
+    为什么不能是整份文件：`_Context._locatable` 原判据是 `evidence in self.text`，
+    `self.text` 是**整份输入文件**——这等于把铁律「证据必须是输入子串」放宽成
+    「证据在本文件任意位置出现过即可」。若某条规则误用了别的事务的文本，它照样能通过
+    定位检查：不崩、不红、安静地错。4-bot 把这个记为 6-1，V2 定性为**潜在风险**。
+
+    2026-11-06 实测（128 份语料 / 1021 条 finding，脚本 audit_tx_scope.py）：
+    按本事务判定，**严格通过 1021 条 = 100.00%**，仅整文件可定位 **0 条**。
+    所以收紧不改变任何现有结论，只是删掉一条本不该有的宽容。
+
+    只判**行结构**（这份文本里有没有这一串），不做值推断，也不参与任何判定语义。
+    """
+    parts = []
+    for message in (request, response):
+        if message is None:
+            continue
+        start = getattr(message, "start_line", None)
+        if start:
+            parts.append(start)
+        headers = getattr(message, "headers", None)
+        if headers is not None:
+            for attr in ("raw_lines", "invalid_lines", "trailing_lines",
+                         "control_char_lines"):
+                try:
+                    lines = getattr(headers, attr)
+                except AttributeError:
+                    continue
+                if lines:
+                    parts.extend(lines)
+        body = getattr(message, "body", "")
+        if body:
+            parts.append(body)
+    return "\n".join(parts)
+
+
 class _Context:
     """承载**一个事务**的分析输入、开关与产出。"""
 
@@ -635,6 +672,9 @@ class _Context:
             text = raw.decode(encoding, errors="surrogateescape")
         self.text = text
         self.text_alt = text[1:] if text.startswith("\ufeff") else text
+        # 判据收紧（6-1）：证据必须落在**本事务**范围内，不是整份文件任意位置。
+        # self.text / text_alt 仍然保留——`sorted_findings()` 用它在整份文件里定偏移做稳定排序。
+        self.tx_text = _transaction_scope_text(self.request, self.response)
 
     # -- 覆盖率 -------------------------------------------------------------
     def _mark(self, rule_id, key):
@@ -660,10 +700,15 @@ class _Context:
 
     # -- 产出 ---------------------------------------------------------------
     def _locatable(self, evidence) -> bool:
-        """证据是否能在这份输入文本里逐字找到（§6 铁律）。"""
+        """证据是否能在这份输入文本里逐字找到（§6 铁律）。
+
+        2026-11-06 收紧（4-bot 6-1）：判的是**本事务**范围（`tx_text`），不再是整份文件。
+        整份文件级判定的问题不是"抓不到错"，而是"永远放过"——同一份 .raw 里第 2 个事务的
+        文本会让第 1 个事务的规则通过定位检查，于是"证据来自哪一笔"这件事没人检查。
+        """
         if not evidence:
             return False
-        return evidence in self.text or evidence in self.text_alt
+        return evidence in self.tx_text
 
     def emit(self, rule_id, *, evidence, where, header=None, rationale,
              severity=None, title=None):
