@@ -7,14 +7,27 @@
 ## 2. 事实与时间线
 
 ```
-20:28:10  4-bot 量到 HEAD=619d293（事故前最后一次正常状态）
-20:2x     事故：.git 被删
+20:06:43  3-BOT 在主树跑 src.report（只读输入，输出写 %TEMP%）——.git 完整
+20:10:15  3-BOT  `git rev-parse --short HEAD` → 4474a94、`status --porcelain` 0 行 ⇒ .git 活着
+20:11:03  1-BOT `git rev-parse` → HEAD=4474a94 ｜ 脏 0                ⇒ .git 活着
+20:28:10  4-BOT 量到 HEAD=619d293                                    ⇒ .git 此刻仍活着
+20:2x     执行方自述：git archive 用 MSYS /tmp 失败 → && 链断 → cd 未执行 →
+          后半段 ; 分隔的 rm -rf .git 在 cwd=主树 执行                  ← 删除落点
 20:30     本会话发现（git status 报 fatal: not a git repository）
+
+⇒ 删除窗口的两侧硬边界：**20:28:10（最后一次成功的 git 读）→ 20:30（发现）**
+
+--- 处置 ---
 20:31     工作区快照 → D:/CyberMate-Project/CyberMate_备份_20261107_2030（30M）
 20:35     从克隆 D:/tmp_r4bot/r13 恢复 .git，HEAD 指向 6acbaea（11-03 23:15，550 提交）
 20:36     当前工作区固化为恢复基线 d1c2b5e（第 551 提交）
 20:37     四份产物重出（戳 d1c2b5e）+ 站点副本 78b77fa；门禁 --skip-tests 10 项全过
+20:5x     全量 2293 条 → OK (skipped=1) ｜ 全量门禁 11 项 → 全过
+21:0x     **二次恢复（更优）**：2-BOT 发现远端 origin 仍在，master=fe89c5e（11-06 21:39）
+          → 备份旧 .git → fetch → reset --soft fe89c5e → 提交 recovery 基线 3c9ca48
+          ⇒ 1.6 及之前 622 提交完整回来，丢的只剩 1.7 那 52 文件 / 3898 行
 ```
+
 
 ## 3. 根因（执行方自述 + 本会话复核）
 
