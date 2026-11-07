@@ -254,7 +254,7 @@ ACTIONS = {
         # 所以这里没有 `if 值看起来像真 token: must-fix` 的分支：那会把启发式当证据。
         verdict="should-fix", who="前端",
         how="把会话类参数从查询串移到请求头或 POST 表单"
-            "（Cookie / `Authorization: Bearer <token>`），URL 只保留业务参数",
+            "（Cookie / `Authorization: Bearer ***` 等请求头只保留业务参数）",
         verify="grep -oE '(sid|token|session|access_token)=[^&]*' <抓包文件>",
         impact="若该值是活凭据：它会进浏览器历史、Referer 头和代理日志，等于长期公开散发。"
                "本工具只判断「参数名与值形态像凭据」，不验证其是否有效。",
