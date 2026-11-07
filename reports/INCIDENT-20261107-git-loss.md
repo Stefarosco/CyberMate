@@ -165,12 +165,41 @@ tests/test_v17_cli_parity.py 6f8cae733ac9716a   ✓
 报出「166 个未跟踪」；加 `-c core.quotePath=false` 后为 12，且 12 个全部由 `.gitignore`
 明确忽略（`/tmp/`、`data/reports/`、`/_*.py`、`agree.json`）——**是判据缺陷，不是数据丢失**。
 
-## 10. 未结事项
+## 12. 丢失区间新增了什么（4-BOT 只读产出，已核验）
 
 ```
-- .worktrees：磁盘 16 个目录、注册 1 条（仅主树自身）。
-  处置：默认保留、不删除、不重新注册；待 1-BOT 的死树差异清单确认其中无「主树没有的文件」后再定。
-- 丢失区间的逐笔提交不可恢复（§7 已逐个排除）。
-- 若日后发现主仓远端（GitHub 等），可再补齐；目前未发现任何远端配置。
+6acbaea（11-03）树内 387 文件 ｜ 现行工作树 476 ｜ 新增 89 ｜ 消失 0
+自洽验算：387 + 89 = 476
+  tests 31（test_v16_* 19、test_v17_* 6、其它 6）
+  tools 30（mut_*.py 5、tools/probe/ 12、probe_160_* 10、run_tests.py、export_pdf.py）
+  data 13（v16-deletion 3、v16-mustfix 5、data/reports 5 被忽略）   docs 11   reports 2   根 2（均被忽略）
 ```
+
+⚠ 4-BOT 的第一版算成「新增 238 / 消失 149」，**是假的**：`git ls-tree` 默认 `core.quotepath=true`，
+中文路径被转义成 `"docs/1.5-\344\272\244..."`，与工作树 UTF-8 名字对不上，同一批文件既算新增又算消失。
+加 `-c core.quotepath=false` 后 = 89 / 0。**与本会话 `git ls-files` 那次错是同一族**（编码口径不声明）。
+
+## 13. `.worktrees` 处置（已闭合）
+
+```
+实际 15 棵（第 16 项是 README.md 文件，不是工作树）｜「主树里没有」的文件 = 50 个 / 255,797 字节
+分布：2bot-160 20 ｜ 4bot-a6 8 ｜ 2bot-062 7 ｜ 1bot-title 5 ｜ 2bot-aef 4 ｜ 2bot-rerun 3 ｜ 2bot-991 2 ｜ 2bot-bbt 1
+其余 7 棵除 .git 指针外无独有内容
+```
+
+**已备份并现场核验**（不采信自述）：`C:/Users/a/Documents/cm_recover/evidence-4bot/worktrees/`
+—— 8 个目录、**50 个文件、255,797 字节**，与本会话实测一致。
+
+⇒ 唯一不可再造的内容已落盘，`.worktrees` 的去留从此只是磁盘占用问题，删除不再丢信息。
+本会话默认仍**保留不删**（用户未要求清理）。
+
+## 14. 未结事项（更新）
+
+```
+- .worktrees：15 棵真树 + README.md 文件。唯一内容已备份核验（§13）⇒ 去留仅磁盘问题，默认保留不删。
+- 丢失区间的逐笔提交不可恢复（§7 已逐个排除，§9 用户批准不再追）。
+- 远端已找到并恢复：origin = https://github.com/Stefarosco/CyberMate.git，master 已推至 75043ca。
+- 若日后要补 1.7 的逐笔记录，唯一来源是 GitHub 之外的第三方备份；目前不存在。
+```
+
 
