@@ -52,7 +52,7 @@ python -m src.ingest humble humble.json --input 抓包/ -o agree.json
 python -m src.ingest zap    zap.json    --input 抓包/ -o zap_agree.json
 python -m src.report 抓包/ --third-party agree.json -o report.md
 
-# 改完代码先跑这个（九项门禁，一条命令）
+# 改完代码先跑这个（门禁，一条命令；项数按档位不同，见下方"门禁"一节）
 python tools/check_all.py
 ```
 
@@ -88,7 +88,8 @@ python -m src.report --version
 - 用例 **以 `Ran N tests` 末行为准，不写死**（1.6.0 实测 `Ran 2156 / OK`）；渲染基线 `--check` = 0
 - 规则 **34 条**（Cookie 8 / 响应头 22 / 请求侧 4）；真实语料 **190 条信号 / `failed=0`**
 - 三批语料：`data/real` 25 份（真实站点）+ `data/wire` 50 份 + `data/wire-tls` 16 份（受控真实往返）
-- 门禁 **9 项**（`python tools/check_all.py`），产物必须在**干净树**上生成
+- 门禁（`python tools/check_all.py`）**分四档，项数按档位不同，一律以命令输出为准**：
+  无 flag **11 项** ｜ `--skip-tests` **10 项** ｜ `--skip-slow` **9 项** ｜ 两者同用 **9 项**。产物必须在**干净树**上生成
 - 双轨跑法：迭代用 `python tools/run_tests.py --parallel 6`（134.60s），
   定锚/交付用 `--serial`（441.780s）——**串行是唯一权威口径**，两个入口必须同数才可引用并行结果
 - 第三方接入：humble 与 ZAP 均按**同一主机 + 同一规则**对账（`docs/3.1-ZAP-结项.md`）
@@ -127,7 +128,7 @@ python -m src.diff 改前.json 改后.json --allow-rename    # 文件名变了�
 | `docs/2.2-规格.md` / `2.2-实现说明.md` | 解析层：正文定界、多事务、查询串、编码 |
 | `docs/2.3-规格.md` / `2.3-裁决.md` / `2.3-结项.md` | 分析层：23 条规则、19 条歧义裁决 |
 | `docs/2.5-规格.md` / `2.5.1`–`2.5.10` 裁决 / `2.5-结项.md` | 真实输入接入与十轮整改 |
-| `docs/2.5-真实样本.md` | 24 份真实样本来源、三点对照、误报漏报人工复核 |
+| `docs/2.5-真实样本.md` | 25 份真实样本来源、三点对照、误报漏报人工复核（计数只数语料文件，不含 `.gitattributes` 等非语料文件） |
 | `docs/2.3-审查报告.md` / `2.5-审查报告.md` | 独立黑盒审查（2 BOT） |
 | `docs/2.4-规格.md` / `2.4-结项.md` | 报告层：分组 / 聚合 / 折叠 / 退场清单 |
 | `docs/2.6-结项.md` / `2.7-结项.md` | CSP 族 + 安全头四规则（含九份裁决修正） |
