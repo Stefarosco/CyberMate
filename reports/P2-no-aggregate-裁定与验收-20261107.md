@@ -180,6 +180,34 @@ python -m src.report "D:/CyberMate-Project/CyberMate/data/real"   → 431471 字
   [PASS] ZAP 跨视角(wire)  [PASS] ZAP 无交集(real)
 ```
 
+## 7.5 验收补充（提交后收到，补记）
+
+### 4-BOT：行数与字节**方向相反**（比"行数变多"更狠）
+```
+--format markdown 不带：3116 行 ｜ 285,501 字节
+--format markdown 带  ：3235 行 ｜ 280,227 字节
+差                    ：+119 行 ｜ −5,274 字节
+原因：整节「聚合视图」表被移除（长行、列宽重复），逐条明细展开成更多短行
+```
+⇒ 用行数看是"产物变多"，用字节看是"产物变少"，**两个都"看起来对"**。
+正确判据只能是**结构键 / 段落存在性**（`aggregates` 键、`## 聚合视图` 节），或"段数 + 字节"双栏。
+
+### 2-BOT：空输入与部分失败（我批准补测的两格）
+```
+A. 空输入   不带 rc=2 ｜ aggregates 键在 / 值 [] ｜ meta.aggregate=True  ｜ findings 0 ｜ 无 exit_gate
+            带   rc=2 ｜ aggregates 键在 / 值 [] ｜ meta.aggregate=False ｜ findings 0 ｜ 无 exit_gate
+            stderr 两档相同：「错误：没有可判定的输入（0 份报文），这不是「通过」」
+   ⇒ 空输入时 aggregates 恒为 []（本来就没有聚合行），flag 只把 meta.aggregate 从 True 翻成 False；
+     字节差 1（true/false 长度），无其它变化。
+B. 部分失败 不带 rc=1 ｜ findings=2 ｜ aggregates=2 条 ｜ meta.aggregate=True  ｜ inputs ok=1/2
+            带   rc=1 ｜ findings=2 ｜ aggregates=[]   ｜ meta.aggregate=False ｜ inputs ok=1/2
+   ⇒ findings 未被吞（2=2）。
+```
+
+### 3-BOT：一处归属纠正（记在本会话错账上）
+`grep -c $''` 是本会话的错法，**不是** 3-BOT 的写法——它从头用的是 `tr -cd '' | wc -c`。
+且该错法在本机直接给 **0**（不是差一点，是看起来像没有 CR）。
+
 ## 8. 四方验收汇总
 
 | 方 | 结果 | 关键证据 |
