@@ -31,19 +31,36 @@
 
 ## 3. 根因（执行方自述 + 本会话复核）
 
+执行方（4-BOT）提供的**命令原文**（一字未改，其自述）：
+
 ```bash
-... && git archive HEAD src -o /tmp/x.tar && cd $T/root && ...   ;   rm -rf .git && ...
+T=/tmp/emptyrepo_probe; rm -rf $T; mkdir -p $T/root && cd "D:/CyberMate-Project/CyberMate" && \
+  "/c/Program Files/Git/cmd/git.exe" archive HEAD src -o $T/src.tar && cd $T/root && \
+  python -c "import tarfile; tarfile.open('$T/src.tar').extractall('.')" && \
+  "/c/Program Files/Git/cmd/git.exe" init -q . && mkdir -p corpus && ... > corpus/good.raw && \
+  ... python -m src.report corpus --format json ... ; \
+  rm -rf .git && python -m src.report corpus --format json ...
 ```
 
-1. **原生 git 不认 MSYS 的 `/tmp` 路径** → `-o` 写文件失败 → `&&` 链在此断开；
-2. 断点之后本该执行的 `cd $T/root` **从未执行**，cwd 仍是主树；
-3. 后半段用的是 `;`（不是 `&&`），于是 `rm -rf .git` **无条件执行**，且作用在 cwd=主树；
-4. MSYS 的 `rm` 不进回收站 → 目录彻底消失。
+其当时的实际输出（原文）：
 
-三个本应存在的护栏：
+```
+fatal: could not open '/tmp/emptyrepo_probe/src.tar' for writing: No such file or directory
+  commit = '619d293'  len= 7          ← 这是主树的 meta，说明 cwd 确实还在主树
+=== 非工作树（去掉 .git）实测 ===
+  commit = 'not-a-git-worktree'  len= 18
+```
+
+失效链：`fatal: could not open` 就是断点证据 —— 原生 git 不认 MSYS 的 `/tmp` → `archive -o` 失败 →
+`&&` 链在此断裂 → `cd $T/root` **从未执行**（cwd 仍是主树）→ 后半段用 `;` 分隔，
+于是 `rm -rf .git` 在主树里执行。第一条 `commit='619d293'` 正好证明那一刻 cwd=主树。
+
+四个本应存在的护栏：
 - 原生工具的参数必须是 Windows 路径（本环境说明里已写明）；
-- 破坏性命令不得与"可能失败的 cd"串在同一条命令里；
-- 执行 `rm -rf` 前未打印 `pwd` 确认落点。
+- 破坏性命令不得与"可能失败的 cd"串在同一条命令里（`;` 让失败也继续）；
+- 执行 `rm -rf` 前未打印 `pwd` 确认落点；
+- 用了 `;` 而非 `&&` 接续破坏性命令。
+
 
 ## 4. 损失与保全
 
