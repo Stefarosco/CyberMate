@@ -117,6 +117,56 @@ class TestCurlUrlMetadata(unittest.TestCase):
             loader.detect_format(data)
         self.assertIn("缺少开头的 `#`", str(ctx.exception))
 
+    # ---------------- P4-5c：空输入与「只有元数据」是两种错 ----------------
+    # 修前两者共用一句「只有 `# curl_url:` 元数据行、没有报文正文」，
+    # 对 0 字节文件会把排查方向指反（该查"为什么是空的"，却被要求"把报文一起放进来"）。
+
+    def test_empty_file_says_it_is_empty_not_meta_only(self):
+        """0 字节文件必须报「空」，不得报「只有元数据行」。"""
+        from src import loader
+        with self.assertRaises(loader.UnknownFormatError) as ctx:
+            loader.detect_format(b"")
+        msg = str(ctx.exception)
+        self.assertIn("空的", msg)
+        self.assertNotIn("只有 `# curl_url:`", msg,
+                         f"0 字节文件仍被报成「只有元数据行」，排查方向会被指反：{msg}")
+
+    def test_whitespace_only_file_says_it_is_empty(self):
+        """只有空白（空格/换行/制表符）的文件同样算空，且不指向元数据行。"""
+        from src import loader
+        for data in (b"   ", bytes([13, 10, 13, 10]), b" " + bytes([9]) + bytes([10])):
+            with self.assertRaises(loader.UnknownFormatError) as ctx:
+                loader.detect_format(data)
+            msg = str(ctx.exception)
+            self.assertIn("空的", msg, f"{data!r} 应报空")
+            self.assertNotIn("只有 `# curl_url:`", msg)
+
+    def test_bom_only_file_says_it_is_empty(self):
+        """只有 UTF-8 BOM 的文件也算空（BOM 被剥掉后无正文）。"""
+        from src import loader
+        with self.assertRaises(loader.UnknownFormatError) as ctx:
+            loader.detect_format(b"\xef\xbb\xbf")
+        self.assertIn("空的", str(ctx.exception))
+
+    def test_meta_only_still_says_meta_only(self):
+        """反向锚：真的只有元数据行时，必须仍报「只有元数据行」——不能一刀切成「空」。"""
+        from src import loader
+        data = b"# curl_url: https://example.com/" + bytes([10])
+        with self.assertRaises(loader.UnknownFormatError) as ctx:
+            loader.detect_format(data)
+        msg = str(ctx.exception)
+        self.assertIn("只有 `# curl_url:`", msg, f"真·只有元数据行时改错了：{msg}")
+        self.assertNotIn("空的", msg)
+
+    def test_non_empty_garbage_is_not_reported_as_empty(self):
+        """反向锚：有内容但不认识时，仍报「无法识别格式」，不得被空输入分支吞掉。"""
+        from src import loader
+        with self.assertRaises(loader.UnknownFormatError) as ctx:
+            loader.detect_format(b"garbage no request line" + bytes([10]))
+        msg = str(ctx.exception)
+        self.assertNotIn("空的", msg)
+        self.assertIn("无法识别输入格式", msg)
+
 
 if __name__ == "__main__":
     unittest.main()

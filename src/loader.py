@@ -384,8 +384,18 @@ _META_LINE_NO_HASH = re.compile(rb"(?im)^[ \t]*(?:curl_)?url[ \t]*:[ \t]*https?:
 def detect_format(data: bytes) -> str:
     """按规格 §2.1 的五条判据识别格式，先匹配先赢；都不匹配抛 UnknownFormatError。"""
     raw = data
+    # BOM 不是空白字符，`strip()` 去不掉它：只有 BOM 的文件也必须算空。
+    raw_probe = raw[3:] if raw.startswith(b"\xef\xbb\xbf") else raw
     data = _strip_leading_meta(data)
     if not data.strip():
+        # P4-5c：0 字节文件曾被报成「只有元数据行」——两种成因相反的错误共用一句话，
+        # 会把排查方向指反（该查抓包为什么是空的，却被要求"把报文一起放进来"）。
+        if not raw_probe.strip():
+            raise UnknownFormatError(
+                "这份输入是空的（0 字节或只有空白）。"
+                "常见原因：抓包被中断、重定向写了一个空文件、或路径指向了目录。"
+                "请确认文件里确实有报文内容。"
+            )
         raise UnknownFormatError(
             "这份输入里只有 `# curl_url:` 元数据行、没有报文正文。"
             "元数据是**附加**在抓包上的，请把抓包内容一起放进来"
