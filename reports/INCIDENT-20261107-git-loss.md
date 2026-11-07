@@ -122,6 +122,32 @@ tests/test_v17_cli_parity.py 6f8cae733ac9716a   ✓
 
 保留的兜底：`D:/tmp_r4bot/recover/restore_main_git.py`（带 `--apply` 前置断言「主树已有 .git 就退出」）；`D:/tmp_r4bot/r13`（11-03 克隆）与 3-BOT 的两份树快照（`0b6253e` / `b649a59`）**不删除**，作为"丢的内容长什么样"的物证。
 
+## 11. 终态核验（21:1x，恢复后全量）
+
+```
+门禁 exit=0 ｜ 全部通过（11 项）
+  [PASS] 内联项形态自检        [PASS] 全量用例          [PASS] 渲染基线 --check
+  [PASS] 四节守恒探针          [PASS] 结论与聚合探针    [PASS] 发布件一致性
+  [PASS] PDF 可导出            [PASS] 独立验收探针      [PASS] 真实语料 failed==0
+  [PASS] ZAP 跨视角（wire）    [PASS] ZAP 无交集（real）
+全量用例：2293 tests ｜ OK (skipped=1)
+史料：629 提交（origin 622 + recovery 基线 3c9ca48 + 产物 5 + 事故记录）
+工作树：已跟踪改动 0
+```
+
+逐文件比对（当前树 vs 事故快照 480 文件）：
+
+```
+逐字节相同 474 ｜ 内容不同 6 ｜ 只在快照 0 ｜ 只在当前 1（本文件）
+6 个不同项全部是重出的产物：4 个文本件归一戳后完全相同，2 个 PDF 文本相同
+（差异仅 CreationDate/ModDate 与流重压缩 −9 字节）
+⇒ 代码零损伤；差异只有出处戳（1f6b1b9 → 3c9ca48）
+```
+
+⚠ 判据自纠：首次比对时用 `git ls-files` 未关 `core.quotePath`，中文名被转义成八进制，
+报出「166 个未跟踪」；加 `-c core.quotePath=false` 后为 12，且 12 个全部由 `.gitignore`
+明确忽略（`/tmp/`、`data/reports/`、`/_*.py`、`agree.json`）——**是判据缺陷，不是数据丢失**。
+
 ## 10. 未结事项
 
 ```
