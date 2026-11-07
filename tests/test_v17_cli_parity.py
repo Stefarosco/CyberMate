@@ -366,5 +366,38 @@ class TestPartialFailureWithZeroVisible(unittest.TestCase):
         self.assertGreater(target.stat().st_size, 1000)
 
 
+class TestNoAggregateHasExit(unittest.TestCase):
+    """P2 裁定③：--no-aggregate 必须在三格式都有出口（本类只管 JSON 侧）。"""
+
+    def test_no_aggregate_has_exit_in_json(self):
+        """P2 裁定③：`--no-aggregate` 对 JSON 也必须有出口。
+
+        三条必须同时成立：
+          ① 不带 flag：aggregates 非空、meta.aggregate 为 True；
+          ② 带 flag  ：aggregates 为 []、meta.aggregate 为 False（键恒在，契约不破）；
+          ③ 明细不受影响：findings 条数两次相同 —— 关聚合不许顺带吞明细。
+        修复前 ② 完全无出口（两产物逐字节相同），属 4BOT-1 同族的死参数。
+        """
+        corpus = PROJECT_ROOT / "data" / "real"
+        def run(extra):
+            with tempfile.TemporaryDirectory() as td:
+                out = Path(td) / "r.json"
+                cmd = [sys.executable, "-m", "src.report", str(corpus), "--format", "json",
+                       "--no-timestamp", "--https-hint", "no", "-o", str(out), *extra]
+                subprocess.run(cmd, cwd=str(PROJECT_ROOT), capture_output=True, check=True)
+                return json.loads(out.read_text(encoding="utf-8"))
+
+        off, on = run([]), run(["--no-aggregate"])
+        self.assertTrue(off.get("aggregates"), "前置：不带 flag 时 aggregates 应非空")
+        self.assertIs(off["meta"].get("aggregate"), True, "不带 flag 时 meta.aggregate 应为 true")
+        self.assertEqual(on.get("aggregates"), [], "--no-aggregate 时 JSON aggregates 必须置空")
+        self.assertIs(on["meta"].get("aggregate"), False,
+                      "--no-aggregate 时 meta.aggregate 必须显式为 false（键要在，值要可断言）")
+        self.assertIn("aggregates", on, "键必须恒在：契约「findings 与 aggregates 都必须有」不破")
+        self.assertEqual(len(off.get("findings") or []), len(on.get("findings") or []),
+                         "关聚合不许改变明细条数")
+        self.assertGreater(len(on.get("findings") or []), 0, "前置：明细非空，否则这条断言是空的")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2306,8 +2306,15 @@ def _exit_gate_block(results, meta) -> dict:
     }
 
 
-def build_json_text(results, meta, *, redact: bool = False) -> str:
+def build_json_text(results, meta, *, redact: bool = False,
+                    aggregate: bool = True) -> str:
     """``--format json``：findings 与 aggregates 都必须有，聚合不得替代明细。
+
+    ``aggregate=False``（``--no-aggregate``）时键保留但置空（``aggregates: []``），
+    并在 ``meta.aggregate`` 显式写 ``False``：
+    - 键恒在 ⇒ 「findings 与 aggregates 都必须有」的契约对机器消费者仍然成立；
+    - 置空 + 显式标记 ⇒ flag 有出口，下游能区分「按你要的关掉了」与「没算出聚合」。
+    （此前 JSON 完全无视该 flag，三格式里只有 md/html 生效，属 4BOT-1 同族的死参数。）
 
     **JSON 必须逐字段遮罩，不能对序列化后的文本做正则替换**：
     实测证据里带一个引号（`Set-Cookie: s="onerror=...`）时，文本级遮罩会把
@@ -2398,8 +2405,9 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "meta": {key: meta[key] for key in
                  ("title", "time", "version", "ruleset_version", "commit",
                   "confirm", "https_hint", "min_severity", "redacted",
-                  "redact_scope")
+                  "redact_scope", "aggregate")
                  if key in meta},
+
         "summary": meta["summary"],
         # 4.1：格式清单从 error 文案挪到这里（一次），error 只留一句。
         "supported_formats": ld.describe_formats(),
@@ -2442,7 +2450,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
             }
             for rule_id, action in ac.ACTIONS.items()
         },
-        "aggregates": aggregate_rows(results),
+        "aggregates": aggregate_rows(results) if aggregate else [],
         "inputs": inputs,
         "findings": findings,
         **({"exit_gate": _exit_gate_block(results, meta)} if meta.get("fail_on") else {}),
@@ -2554,7 +2562,8 @@ def main(argv=None) -> int:
     parser.add_argument("--third-party", default=None,
                         help="并入第三方对账结果（src.ingest 输出的 agree.json）")
     parser.add_argument("--no-aggregate", action="store_true",
-                        help="关闭聚合视图（明细始终保留）")
+                        help="关闭聚合视图（明细始终保留）。三格式一致：md/html 去掉聚合节，"
+                             "JSON 的 aggregates 置为 [] 并在 meta.aggregate 写 false")
     parser.add_argument("--redact", action="store_true",
                         help="把 Set-Cookie / Cookie / Authorization 的**值**替换为 "
                              "REDACTED（保留 cookie 名与属性）；不加会在含原文时告警")
@@ -2662,7 +2671,7 @@ def main(argv=None) -> int:
         # 于是 `actions[].how` 这种**静态文案**也被改（`Authorization: Bearer <token>` 被吞成
         # `Bearer REDACTED`），而那一道**不进 redacted_count**：实测 count=0 却有 3 处差异
         # （3bot BUG-3bot-07，P1）。所以这里恒传 False。
-        text = build_json_text(results, meta, redact=False)
+        text = build_json_text(results, meta, redact=False, aggregate=aggregate)
     elif args.format == "html":
         text = bound_line_lengths(render_html(results, meta=meta))
     else:
