@@ -287,6 +287,41 @@ class TestIgnoredSourceWordingIsHonest(unittest.TestCase):
 
 
 
+class TestEmptyRepoIsNotAMissingRepo(unittest.TestCase):
+    """V2：`git init` 但零提交时，报告写 `not-a-git-worktree`（"没有仓库"）、
+    门禁写「git 命令执行失败」—— 两个都不对，仓库明明在、git 也跑得动，只是没提交。
+
+    两支的 stderr 可区分，所以判据不许猜：空仓 `Needed a single revision`，
+    非仓库 `not a git repository`。
+    """
+
+    def setUp(self):
+        _need_git(self)
+        self.tmp = tempfile.mkdtemp(prefix="cm-empty-")
+
+    def test_empty_repo_reports_no_commit_yet(self):
+        import report as rp
+        repo = pathlib.Path(self.tmp) / "empty"
+        repo.mkdir()
+        self.assertEqual(run(["init", "-q", "."], repo).returncode, 0)
+        self.assertEqual(rp.git_commit(root=repo), "no-commit-yet")
+
+    def test_not_a_repo_still_says_not_a_worktree(self):
+        import report as rp
+        plain = pathlib.Path(self.tmp) / "plain"
+        plain.mkdir()
+        self.assertEqual(rp.git_commit(root=plain), "not-a-git-worktree")
+
+    def test_anchor_reason_names_the_real_cause(self):
+        repo = pathlib.Path(self.tmp) / "empty2"
+        repo.mkdir()
+        run(["init", "-q", "."], repo)
+        report = gitinfo.anchor_report(repo)
+        self.assertFalse(report.get("ok"))
+        self.assertIn("还没有任何提交", report.get("reason", ""),
+                      f"空仓被说成别的（reason={report.get('reason')!r}）")
+
+
 class TestRenameEntriesAreOneThing(unittest.TestCase):
     """4 BOT：`-z` 下重命名条目占两段（`R  new\\0old\\0`），当成两条会多出一个"无状态码路径"。"""
 

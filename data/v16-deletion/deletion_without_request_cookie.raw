@@ -1,0 +1,10 @@
+# curl_url: https://a.test/logout
+GET /logout HTTP/1.1
+Host: a.test
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: sid=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/
+Content-Length: 2
+
+ok

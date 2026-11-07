@@ -9,3 +9,11 @@ agree.json
 
 # 所有评审/BOT 的临时工作树都放这里，不再落到 D: 根目录
 /.worktrees/
+
+# Serena 的机器本地状态（2026-11-06 V2 定：整目录忽略）
+# 目录内实测：cache/ 约 11 M、logs/ 16 K、但 .serena/.gitignore 只忽略了 cache/ 与
+# project.local.yml，而 logs/、memories/、project.yml 三件既未跟踪也未忽略。
+# 这是个"中间态"：谁一次 `git add .serena` 就会把 11 M 缓存与本机日志提交上去。
+# 收益对比：要入库的只有 12 K 的 project.yml（且已验无绝对路径/凭据），
+# 而误提交的代价是仓库体积与本机信息 → 整目录忽略，需要共享的配置另择位置。
+.serena/

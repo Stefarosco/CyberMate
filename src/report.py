@@ -71,6 +71,19 @@ SCOPE_LINES = (
     "HAR 的 `cookies` / `queryString` 数组不参与判定（只看头行与 URL 原文，见输入注记）。",
     "**结论性质**：这是配置层信号 + 整改建议，不是漏洞报告；"
     "severity 的 high 表示「影响大、修复成本低，建议立刻处理」，**不等于本站已经被利用**。",
+    # 口径总闸 §5：`--redact` 存在的意义是"能对外发"，但它只做了一半，
+    # 读者拿到的第一份报告若没这句，会把"已遮蔽"读成"已匿名化"——
+    # 实测站点名在 `--redact` 的 md 里仍出现 5 次、json 6 次。
+    # 1.7 决策 ①-②：URL 查询参数的值**不遮**（它是证据主体），必须在此明说；
+    # 否则读者会以为 `--redact` 连 URL 里的 token 也一起遮了，带着真凭据发出去。
+    "**`--redact` 的射程**：它只遮蔽 Cookie / `Authorization` 凭据的**值**"
+    "（名字、属性、位置全部保留，因为规则判的就是这些）；"
+    "**URL 查询参数的值不专门遮** —— 规则判的就是「哪个参数带了会话」，"
+    "值本身就是证据，遮掉不可复核，遮罩层不会针对它做替换；"
+    "但若它出现在被遮罩的头部行里（`Cookie:` / `Authorization:`），会随那一段一起被替换；"
+    "**若 URL 里确有真凭据，请自行处理后再对外发送**；"
+    "**不做站点匿名化** —— 域名、完整 URL、文件名在报告里仍是原文。"
+    "对外发送前请自行判断哪些字段需要手工删除。",
 )
 
 SEVERITY_MEANING = {
@@ -100,7 +113,7 @@ CONFIG_CONFLICT_RULES = {
     "cookie.prefix-violation": "Cookie 前缀约束被违反（浏览器会拒收）",
 }
 CATEGORY_DISPLAY = ("cookie", "response-header", "request")
-COVERAGE_STATES = ("hit", "clean", "not-applicable", "skipped")
+COVERAGE_STATES = ("hit", "clean", "skipped", "not-applicable", "not-triggered")
 FORMATS = ("har", "curl", "burp", "raw", "legacy")
 NO_TIMESTAMP = False          # sentinel：报告里写"时间：未记录"
 NEWLINE_MARK = "\u23ce"       # ⏎ 证据里的换行在 Markdown 里的可视化替换
@@ -159,20 +172,38 @@ class InputResult:
 # ---------------------------------------------------------------------------
 # 批量收集与分析
 # ---------------------------------------------------------------------------
-def collect_inputs(paths) -> list:
+# P4-5：被展开器跳过的子目录（模块级，供 build_json_text 取出）。
+_SKIPPED_DIRS = []
+
+
+def collect_inputs(paths, skipped=None) -> list:
     """把文件 / 目录 / 混合输入展开成待分析文件列表（递归，跳过点文件）。
 
     顺序固定：按路径字符串排序，保证同一输入两次得到同样的清单。
+
+    P4-5 / Q4：`skipped` 传入列表时，把**没有进入 inputs[] 的文件**记进去，
+    带原因（点文件 / 后缀不在支持列表）。子目录本身不记 —— `rglob` 是递归的，
+    子目录里的文件会被正常分析，记成「跳过」反而是假话。
+    原先这些文件既不进 inputs[] 也不留任何痕迹，调用方看 JSON 会以为整棵树都分析过了。
     """
     collected = []
     for item in paths:
         path = Path(item)
         if path.is_dir():
             for child in sorted(path.rglob("*")):
-                if not child.is_file() or child.name.startswith("."):
+                if child.is_dir():
                     continue
-                if child.suffix.lower() in INPUT_SUFFIXES:
-                    collected.append(child)
+                if not child.is_file():
+                    continue
+                if child.name.startswith("."):
+                    if skipped is not None:
+                        skipped.append({"path": str(child), "reason": "点文件"})
+                    continue
+                if child.suffix.lower() not in INPUT_SUFFIXES:
+                    if skipped is not None:
+                        skipped.append({"path": str(child), "reason": "后缀不在支持列表"})
+                    continue
+                collected.append(child)
         else:
             collected.append(path)
     return collected
@@ -508,6 +539,15 @@ def git_commit(root=None) -> str:
         return "unknown-commit"          # 本机找不到能跑的 git：判不出
     commit = (rev.stdout or "").strip()
     if rev.returncode != 0 or not commit:
+        # V2：空仓（`git init` 后零提交）原来也落进 `not-a-git-worktree` —— 那是把
+        # "还没提交"说成"这里没有仓库"，客户会去重发一个带 .git 的包（而问题只是没提交）。
+        # 两支的 stderr 可区分，不许猜：
+        #   空仓   → fatal: Needed a single revision / unknown revision / ambiguous argument
+        #   非仓库 → fatal: not a git repository
+        err = (rev.stderr or "").lower()
+        if "needed a single revision" in err or "unknown revision" in err \
+                or "ambiguous argument" in err:
+            return "no-commit-yet"
         return "not-a-git-worktree"      # git 能跑，但这里确实不是工作树
     # 脏判据与门禁**同源**：都走 `gitinfo.anchor_report`。
     # 原来这里自己跑了一次 `git status`（没钉 core.autocrlf），于是新检出的干净树会写成
@@ -589,13 +629,33 @@ def decision_blocks(results, meta) -> dict:
         action = ac.effective_action(finding)
         return action.verdict if action else "optional"
 
+    # G5：可见集合的唯一来源。--min-severity 过滤后的集合，动手表 / 结论句 /
+    # 可忽略 三处必须同源，否则「共 190 条信号」配 0 条明细（4BOT-2）。
+    # counters（meta.summary）**不跟着变** —— --help 明示「不改 counters」。
+    _min_sev = meta.get("min_severity")
+    if _min_sev is None:
+        visible = list(findings)
+    else:
+        # 必须走 `_visible_findings()`，不许在这里再写一遍阈值比较 ——
+        # 否则就是「同一个过滤有两份实现」，正是 G5 的根因。
+        # 4bot v2 的反向锚就靠替换这一个函数来验证过滤是否真生效。
+        visible = [f for item in results if item.ok
+                   for f in _visible_findings(item, _min_sev)]
+
     top = []
-    for entry in ac.top_actions(findings, limit=40):
-        if verdict_of(next(f for f in findings if f.rule_id == entry["rule_id"])) not in (
-                "must-fix", "should-fix"):
+    for entry in ac.top_actions(visible, limit=40):
+        # 判"要不要进动手表"必须读**分组代表档**（top_actions 已按最高档算好），
+        # 不能回头看"该规则命中的第一条"——那条可能是 ignore/optional：
+        # 同一条 cookie.missing-httponly 里，CSRF token 那几枚判 ignore、
+        # 另外 17 枚是 should-fix，取第一条会把整条规则从表里删掉。
+        # 实测（同一份 25 份语料，只把输入文件顺序倒过来）：
+        #   正序 → 前三条 [samesite 13, secure 12, cache-on-sensitive 3]（httponly 消失）
+        #   倒序 → 前三条 [httponly 17, samesite 13, secure 12]
+        # 即"报告的行动清单取决于文件名排序"，这是绝不能有的性质。
+        if entry["verdict_representative"] not in ("must-fix", "should-fix"):
             continue
         rule_counts = {}
-        for finding in findings:
+        for finding in visible:
             if finding.rule_id != entry["rule_id"]:
                 continue
             verdict = verdict_of(finding)
@@ -615,17 +675,37 @@ def decision_blocks(results, meta) -> dict:
                 and getattr(finding, "verified_by", "tool") == "human")
             if entry["human_n"]:
                 entry["human_suffix"] = f"（人工确认 {entry['human_n']}）"
-            entry["verdict"] = max(rule_counts.items(),
-                                   key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
+            # 组内**代表值**（条数最多的那一档），不是分桶依据。
+            # 名字必须一眼看出它不能相加：早先叫 "verdict"，下游 sum(a["verdict"]) 会
+            # 得到"组数"而不是"条数"，而总数仍然自洽（55 组 = 55），任何"总数对不对"
+            # 的检查都抓不到 —— 静默错分桶。分桶请用 verdicts。
+            entry["verdict_representative"] = max(
+                rule_counts.items(),
+                key=lambda kv: (kv[1], -VERDICT_RANK.get(kv[0], 9)))[0]
             top.append(entry)
         else:
-            top.append(dict(entry, verdicts={}, count=entry.get("count", 0)))
+            top.append(dict(entry, verdicts={}, count=entry.get("count", 0),
+                            verdict_representative=entry.get("verdict_representative")))
         if len(top) >= 10:
             break
     headline = ac.summary_line(
-        findings, inputs=meta["summary"]["ok"],
-        optional_hardening=sum(1 for f in findings if ac.is_optional_hardening(f)),
+        visible, inputs=meta["summary"]["ok"],
+        optional_hardening=sum(1 for f in visible if ac.is_optional_hardening(f)),
         failed=meta["summary"].get("failed", 0))
+    if len(visible) != len(findings):
+        # summary_line 在 0 条时写「没有发现信号」——过滤到 0 时这句会被读成
+        # 「文件干净」，与「隐藏了 N 条」直接矛盾。统一改成「共 0 条信号」。
+        headline = headline.replace("没有发现信号", "共 0 条信号", 1)
+        headline += (
+            f"（本次 --min-severity {_min_sev} 已隐藏 {len(findings) - len(visible)} 条低于阈值的信号；"
+            f"摘要表的「信号总数」等 counters 仍按全量 {len(findings)} 条统计）")
+    if meta.get("fail_on"):
+        if meta["summary"].get("ok"):
+            headline += (f"（门禁：--fail-on {meta['fail_on']} 按**过滤前**集合判定，"
+                         f"所以报告里看不到的条目也可能让 rc=1）")
+        else:
+            headline += ("（门禁未评估：没有成功判定的输入，"
+                         "rc=2 的含义是没有结论，不是通过）")
     if suppressed:
         # 总数必须与 analyze() 的 findings 数一致（137），分析类 cookie 只注明、不扣减
         analytics_ignored = [
@@ -636,13 +716,13 @@ def decision_blocks(results, meta) -> dict:
         headline = headline.replace(
             "条可忽略",
             f"条可忽略（其中 {len(analytics_ignored)} 条为长期有效期 Cookie 的正常配置——"
-            "分析/统计类通常会这么设，但不全是分析类，逐条见 rationale）",
+            "多数是第三方分析/广告类，个别用途从抓包判不出；逐条见 rationale）",
             1,
         )
     return {
         "headline": headline,
         "top": top,
-        "ignorable": [f for f in findings if verdict_of(f) in ("optional", "ignore")],
+        "ignorable": [f for f in visible if verdict_of(f) in ("optional", "ignore")],
         "suppressed_analytics": len(suppressed),
     }
 
@@ -664,6 +744,19 @@ def _visible_findings(item: InputResult, min_severity):
         return list(item.findings)
     threshold = SEVERITY_ORDER[min_severity]
     return [f for f in item.findings if SEVERITY_ORDER[f.severity] >= threshold]
+
+
+def _visible_id_set(results, min_severity):
+    """可见集合的对象身份集；用于把**别处**已算好的分类结果裁到当前视图。
+
+    为什么要身份集而不是再写一遍 predicate：现写一遍就是第二个过滤实现，
+    正是 G5 的根因（vibec-1 4b5/4b6：标题按全量、正文按可见，同节自相矛盾）。
+    走 `_visible_findings()` 才能让反向锚也打得红。
+    """
+    if min_severity is None:
+        return None
+    return {id(f) for item in results if item.ok
+            for f in _visible_findings(item, min_severity)}
 
 
 def _coverage_stats(results) -> dict:
@@ -867,9 +960,15 @@ def _verdict_text(row) -> str:
     """3.0-B.5：混档必须列全（含条数），单档保持简洁一个词。"""
     counts = row.get("verdicts") or {}
     if len(counts) <= 1:
-        return ac.VERDICT_DISPLAY.get(row.get("verdict", ""), row.get("verdict", "—"))
-    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], ac.VERDICT_RANK.get(kv[0], 9))
-                     if hasattr(ac, "VERDICT_RANK") else (-kv[1], kv[0]))
+        representative = row.get("verdict_representative") or next(iter(counts), "")
+        return ac.VERDICT_DISPLAY.get(representative, representative or "—")
+    # 混档排序：条数降序，同条数按档位强弱升序（must-fix 在前）。
+    # 这里用的 `VERDICT_RANK` 是本模块 :596 定义的那一份。
+    # 2026-11-06 修：原先写 `ac.VERDICT_RANK`（`actions` 里并没有这个符号：它只有
+    # `VERDICT_WEIGHT`），`hasattr` 恒为假 → 永远走字面量分支 → 实际按档位名字母序
+    # （ignore < must-fix < optional < should-fix）排，与强弱无关。程序不崩、测试全绿，
+    # 所以一直没人发现；Pyright 早就报过 `'VERDICT_RANK' is not a known attribute`。
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], VERDICT_RANK.get(kv[0], 9)))
     return " / ".join(f"{v} {n} 条" for v, n in ordered)
 
 
@@ -896,14 +995,20 @@ def _rule_mixed_suffix(counts) -> str:
     return f"（该规则共 {sum(counts.values())} 条：{parts}）"
 
 
-def section_split(results) -> dict:
+def section_split(results, visible_ids=None) -> dict:
     """四节的**唯一**划分口径（Markdown 与 HTML 共用）。
+
+    `visible_ids`：可见集合的对象身份集（`_visible_id_set()` 产出）。
+    给了就只划分可见的那部分 —— 否则 `--min-severity` 下「可选加固（3 条）」
+    会继续列出已被 json 隐藏的 info 条目（2-bot 6：同档位两节待遇不同）。
 
     3BOT：HTML 原来把 `optional`（52 条）和 `ignore`（17 条）合成一个「可以忽略 69 条」，
     等于**劝客户少改 52 条**——Markdown 侧 2.4.8 早就拆开了，HTML 从未同步。
     两份输出各自内部自洽（相加都等于总数），**只有把它们对齐才会露馅**。
     """
     gathered = [finding for item in results if item.ok for finding in item.findings]
+    if visible_ids is not None:
+        gathered = [f for f in gathered if id(f) in visible_ids]
     hardening_rules = {finding.rule_id for finding in gathered
                        if ac.is_optional_hardening(finding)}
     split = {"actionable": [], "ignore": [], "optional_fine": [], "hardening": []}
@@ -999,18 +1104,32 @@ def render_markdown(results, *, meta) -> str:
         # `summary_line` 后来加的「另有 N 份读取失败」在 MD/HTML 里永远看不见
         # （2 BOT 黑盒：1 好 + 1 坏 → 结论句只写成功那份）。
         # 数字仍然逐个算，作用只剩"五段是否守恒"的断言。
-        assert f"{inputs_n} 份报文共 {total_n} 条信号" in blocks["headline"], (
-            "结论句的成功份数/总数与分组计数不一致：两处口径已经分叉")
+        # G5：结论句描述的是**可见集合**，所以这条守门也必须按可见数比对。
+        # 它原来写死全量，于是 --min-severity 一过滤，守卫自己就炸（口径分叉被它抓到了）。
+        _vis = meta.get("min_severity")
+        headline_n = total_n if _vis is None else sum(
+            len(_visible_findings(item, _vis)) for item in results if item.ok)
+        # 有失败份数时 summary_line 说的是「1 份**可判定的**报文共 N 条信号」，
+        # 所以两种措辞都要认（2-bot P1：部分失败 + 可见归零时 md 直接崩、产物 0 字节）。
+        assert re.search(
+            rf"{inputs_n} 份(?:可判定的)?报文共 {headline_n} 条信号", blocks["headline"]
+        ), "结论句的成功份数/总数与分组计数不一致：两处口径已经分叉"
     lines.append("## 结论")
     lines.append("")
     lines.append(blocks["headline"])
     lines.append("")
     for scope_line in SCOPE_LINES:
         lines.append(f"> {scope_line}")
+    decl = _redact_declaration(meta)
+    if decl:
+        lines.append(f"> {decl}")
     lines.append("")
     # 动手清单：按**该节 verdict 口径**逐条统计（表内条数必须是动手档的条数，
     # 不能是规则总命中——否则 optional 那几条会被算进"现在就要动手"）
-    actionable = [finding for finding in gathered_all
+    _vis_ids = _visible_id_set(results, meta.get("min_severity"))
+    _scope = gathered_all if _vis_ids is None else [
+        f for f in gathered_all if id(f) in _vis_ids]
+    actionable = [finding for finding in _scope
                   if ac.effective_action(finding) is not None
                   and ac.effective_action(finding).verdict in ("must-fix", "should-fix")
                   and not ac.is_optional_hardening(finding)]
@@ -1149,7 +1268,9 @@ def render_markdown(results, *, meta) -> str:
 
     # 3.0-B（B1）：可选加固分组——只看展示，不动 verdict/severity
     # 注意：report.py 里已有同名函数 all_findings()，这里不抢它的名字
-    optional_items = [finding for finding in gathered_all
+    # 2-bot 6：这里原来用 gathered_all（全量），于是 --min-severity high 下
+    # 「可选加固（3 条）」仍列出已被 json 隐藏的 info 条目，而结论句写着「已隐藏 8 条」。
+    optional_items = [finding for finding in _scope
                       if finding.rule_id in optional_rules]
     lines.append(f"## 可选加固（{len(optional_items)} 条）")
     lines.append("")
@@ -1353,9 +1474,11 @@ def render_markdown(results, *, meta) -> str:
         lines.append("")
         never = _premise_never_met(results)
         lines.append(
-            "> **0 命中要分三种读法**：`clean` 是「判据前提成立、检查后未命中」（确实看过、确实没中）；"
+            "> **0 命中要分四种读法**：`clean` 是「判据前提成立、检查后未命中」（确实看过、确实没中）；"
             "`not-applicable` 是「看过前提，判定这条规则对这份输入没意义」（不是没看）；"
-            "`skipped` 是「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。"
+            "`not-triggered` 是「规则已启用，但本次输入没触发它的判据」（不是没问题，是没机会判）；"
+            "`skipped` 是「证据不足，想看看不了」，**也包含判据前提不可知**"
+            "（例如传输方式未知，具体原因见下方 skip 原因表）。四者混着读会把「没测」当成「没问题」。"
         )
         lines.append("")
         if not any(item.ok for item in results):
@@ -1528,13 +1651,17 @@ def render_html(results, *, meta) -> str:
 
     blocks = decision_blocks(results, meta)
     body = ["<h2>结论</h2>", f"<p>{escape_html(blocks['headline'])}</p>"]
+    decl = _redact_declaration(meta)
     body.append("<blockquote>" + "".join(
         f"<p>{_inline_markdown(scope_line)}</p>" for scope_line in SCOPE_LINES
-    ) + "</blockquote>")
-    split = section_split(results)
+    ) + (f"<p>{_inline_markdown(decl)}</p>" if decl else "") + "</blockquote>")
+    _html_ids = _visible_id_set(results, meta.get("min_severity"))
+    split = section_split(results, visible_ids=_html_ids)
     # 节头必须给**该节总数**（121），表格只列前 10 条——两者不是同一个数，
     # 混用会让"节头 10 条"和 Markdown 的"121 条"对不上（3BOT 的跨源等式就是抓这个）。
-    body.append(f"<h2>现在就要动手（{len(split['actionable'])} 条）</h2>")
+    # split 已经按 visible_ids 划分过了，这里直接用它的长度。
+    _act_n = len(split["actionable"])
+    body.append(f"<h2>现在就要动手（{_act_n} 条）</h2>")
     if not blocks["top"]:
         body.append("<p>（没有必须立刻处理的项）</p>")
     else:
@@ -1627,7 +1754,7 @@ def render_html(results, *, meta) -> str:
                     (f"<code>{escape_html(row['rule_id'])}</code>",
                      escape_html(row["target"]), str(row["count"]), str(row["files"]),
                      escape_html(row["severity"]),
-                     escape_html(ac.VERDICT_DISPLAY[row["verdict"]]),
+                     escape_html(ac.VERDICT_DISPLAY[row["verdict_representative"]]),
                      escape_html(row["who"]), escape_html(row["how"]))
                     for row in rows
                 ],
@@ -1733,10 +1860,12 @@ def render_html(results, *, meta) -> str:
         ))
         never = _premise_never_met(results)
         body.append(
-            "<blockquote><p><strong>0 命中要分三种读法</strong>：<code>clean</code> 是"
+            "<blockquote><p><strong>0 命中要分四种读法</strong>：<code>clean</code> 是"
             "「判据前提成立、检查后未命中」（确实看过、确实没中）；<code>not-applicable</code> 是"
-            "「看过前提，判定这条规则对这份输入没意义」（不是没看）；<code>skipped</code> 是"
-            "「证据不足，想看看不了」。混着读会把「没测」当成「没问题」。</p></blockquote>"
+            "「看过前提，判定这条规则对这份输入没意义」（不是没看）；<code>not-triggered</code> 是"
+            "「规则已启用，但本次输入没触发它的判据」（不是没问题，是没机会判）；<code>skipped</code> 是"
+            "「证据不足，想看看不了」，<strong>也包含判据前提不可知</strong>"
+            "（例如传输方式未知，具体原因见下方 skip 原因表）。四者混着读会把「没测」当成「没问题」。</p></blockquote>"
         )
         if not any(item.ok for item in results):
             body.append("<p>（0 份输入可用：没有任何规则被评估，先确认抓包能被解析再谈覆盖）</p>")
@@ -1860,7 +1989,8 @@ def collect_results(inputs, *, https_hint="auto"):
     """批量分析：返回 ``(results, roots)``。目录展开规则见 :func:`collect_inputs`。"""
     roots = [Path(item) for item in inputs]
     results = []
-    for path in collect_inputs(inputs):
+    _SKIPPED_DIRS.clear()
+    for path in collect_inputs(inputs, skipped=_SKIPPED_DIRS):
         results.append(
             analyze_input(path, _relative_label(path, roots), https_hint=https_hint)
         )
@@ -1869,7 +1999,7 @@ def collect_results(inputs, *, https_hint="auto"):
 
 def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown",
                  title=None, include_coverage=True, timestamp=None,
-                 aggregate=True, confirm_info=None) -> str:
+                 aggregate=True, confirm_info=None, fail_on=None) -> str:
     """渲染一份报告（Markdown 或 HTML），返回文本；不做任何 I/O 之外的副作用。"""
     if fmt not in ("markdown", "html"):
         raise ValueError(f"未知输出格式 {fmt!r}；支持 markdown / html")
@@ -1886,6 +2016,7 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
         "commit": git_commit(),
         "https_hint": https_hint,
         "min_severity": min_severity,
+        "fail_on": fail_on,
         "include_coverage": include_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
@@ -1904,11 +2035,18 @@ def build_report(inputs, *, https_hint="auto", min_severity=None, fmt="markdown"
 # 本项目判的是 Cookie 的**名字与属性**（HttpOnly / Secure / SameSite / 前缀），
 # 从不判值，所以遮值对任何规则都没有影响。
 _REDACT_HEADERS = ("set-cookie:", "cookie:", "authorization:", "proxy-authorization:")
-# 值的字符类必须排除 JSON / Markdown / HTML 的结构字符（`"` `\` `}` `]` `|` 反引号 `<` `>`），
-# 否则遮罩会把**外层容器的闭合符号**一起吃掉：实测 `--redact --format json` 会产出
-# 非法 JSON（`"evidence": "Cookie: sid=REDACTED,` 后面直接换行，引号被吞）。
+# 值边界只按**协议**判，不按容器判（1.7 遮罩契约 §1）。
+# 边界只有两个：`;`（属性分隔符）与空白；`"…"` 走引号分支（RFC 6265 §4.1.1 允许）。
+# `|` `}` `]` 反引号 `<` `>` `,` `\` 全部**允许出现在值里**——把它们排除出字符类会让值在
+# 第一个同形字符处被截断，遮成 `REDACTED|<尾>`：既泄露值尾，又破坏 Markdown 表格
+# （md 把值里的 `|` 转义成 `\|`，在已渲染文本上做替换会把反斜杠一起吃掉、留下裸 `|`）。
+# `,` 与 `\` 严格说不合规，但**宁多遮不漏遮**：合规值里不该出现它们，出现了就说明
+# 我们在看一条畸形报文，此时把它当边界等于把尾巴当"另一个东西"放过去。
+# 只保留空白作边界：空白后没有 `name=` 的残片不是值（`Set-Cookie: a=1 b=2` 这类畸形头
+# 的尾巴仍会留下）——这是已知残留，记在批次报告的"已知局限"里，不在这里悄悄扩大射程。
+# 容器定界交给渲染器（它本来就在做转义），遮罩只处理**数据层**字符串，见 `redact_results()`。
 _COOKIE_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z0-9_.\-])([A-Za-z0-9_.\-]{1,64})=([^;\s,\"\}\]|`<>]{1,512})")
+    r'(?<![A-Za-z0-9_.\-])([A-Za-z0-9_.\-]{1,64})=("[^"]*"|[^;\s"]+)')
 # Cookie 的**属性**不是值：Path=/、Domain=.x.com、Max-Age=3600 必须原样保留，
 # 否则报告里的"属性是否设置"就没法复核了（而本项目判的正是属性）。
 _COOKIE_ATTRIBUTES = frozenset({
@@ -1918,23 +2056,63 @@ _COOKIE_ATTRIBUTES = frozenset({
 
 
 _REDACT_HEADER_RE = re.compile(
-    r"(?i)\b(set-cookie|cookie|proxy-authorization|authorization)\s*:\s*([^|\n\r`]+)")
+    r"(?i)(?<![A-Za-z0-9_-])(set-cookie|cookie|proxy-authorization|authorization)\s*:\s*([^\x0a\x0d]+)")
 
 
-def _redact_pairs(text: str) -> str:
-    """把一段 `name=value; attr=attr` 里的值遮掉，属性保留。"""
-    def _sub(m):
-        name = m.group(1)
-        value = m.group(2)
-        if name.lower() in _COOKIE_ATTRIBUTES:
-            return m.group(0)                     # 属性不是值，保留
-        # 模板里的占位值（`sid=...` / `sid=<值>`）不是真凭据：遮了会把
-        # 「例如 Set-Cookie: sid=...; Secure」这种可以照抄的示例也毁掉。
-        if set(value) <= {".", "<", ">", "*", "x", "X", "…"}:
-            return m.group(0)
-        return name + "=REDACTED"
+def _mask_token(m, *, allow_attribute: bool = False) -> str:
+    """遮掉一个 `name=value` 的值；`allow_attribute` 为真时名字命中属性表的放行。"""
+    name = m.group(1)
+    value = m.group(2)
+    if allow_attribute and name.lower() in _COOKIE_ATTRIBUTES:
+        return m.group(0)                     # 属性不是值，保留
+    # 带引号的值是 RFC 6265 §4.1.1 允许的形态（`cookie-value = DQUOTE *cookie-octet DQUOTE`），
+    # 必须整串（含引号）一起替换；否则引号被当成非法字符，值一条都不遮。
+    bare = value[1:-1] if len(value) >= 2 and value[0] == '"' and value[-1] == '"' else value
+    # 模板里的占位值（`sid=...` / `sid=<值>`）不是真凭据：遮了会把
+    # 「例如 Set-Cookie: sid=...; Secure」这种可以照抄的示例也毁掉。
+    if set(bare) <= {".", "<", ">", "*", "x", "X", "…"}:
+        return m.group(0)
+    # `<值>` / `<TOKEN>` / `<your-token>` 这类尖括号占位也是模板，不是凭据：
+    # 保护集合只认得 `<>` 两个字符，`<值>` 里的汉字不在里面，会漏护（2-bot 实测）。
+    if len(bare) >= 2 and bare[0] == "<" and bare[-1] == ">":
+        return m.group(0)
+    return name + "=REDACTED"
 
-    return _COOKIE_TOKEN_RE.sub(_sub, text)
+
+def _split_cookie_segments(text: str):
+    """按 `;` 分段，但**引号内的 `;` 不算分隔符**（`a="x;y"; Path=/` 是一段值 + 一段属性）。"""
+    segments, buf, in_quote = [], [], False
+    for ch in text:
+        if ch == '"':
+            in_quote = not in_quote
+            buf.append(ch)
+        elif ch == ";" and not in_quote:
+            segments.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    segments.append("".join(buf))
+    return segments
+
+
+def _redact_pairs(text: str, *, attribute_whitelist: bool) -> str:
+    """按**位置**遮值——属性白名单只对 `;` 之后的段生效。
+
+    `Set-Cookie: path=SECRET; Path=/` 里出现两个 `path/Path`：第一个是**cookie 名**，
+    第二个才是属性。1.6 按名字放行，于是第一个也被跳过，**值一个字符都没遮**。
+    `path` `domain` `secure` `max-age` `version` `priority` `comment` 全是合法 cookie 名，
+    所以"按名字判"根本不成立；只有"排在非首位"才是属性的判据。
+
+    请求头 `Cookie:` 没有属性段（`a=1; b=2` 里两个都是 cookie），传 `attribute_whitelist=False`。
+    """
+    segments = _split_cookie_segments(text)
+    masked = []
+    for idx, seg in enumerate(segments):
+        # idx==0 一律当值；只有 ; 之后的段才允许走属性白名单
+        allow = bool(attribute_whitelist) and idx > 0
+        masked.append(_COOKIE_TOKEN_RE.sub(
+            lambda m, a=allow: _mask_token(m, allow_attribute=a), seg))
+    return ";".join(masked)
 
 
 def _redact_match(m) -> str:
@@ -1942,67 +2120,190 @@ def _redact_match(m) -> str:
     body = m.group(2)
     low = name.lower()
     if low.endswith("authorization"):
-        parts = body.split()
+        # `Scheme credential [其余文字]`：只换掉凭据这一个 token，**其余原样保留**。
+        # 旧实现 `body.split()` 后只拼回前两段，会把紧跟的说明文字一起吃掉
+        # （实测 `Authorization: Bearer *** 只保留业务参数` 的后半句被删）。
+        parts = body.split(None, 2)
         if len(parts) >= 2:
-            return f"{name}: {parts[0]} REDACTED"
+            rest = f" {parts[2]}" if len(parts) > 2 else ""
+            # 同一行可能还有第二个 `Authorization:`（畸形但确实会出现）：
+            # 外层 `re.sub` 已越过该位置，不对 rest 再扫一遍，第二段凭据会原样留下。
+            if rest and _REDACT_HEADER_RE.search(rest):
+                rest = _REDACT_HEADER_RE.sub(_redact_match, rest)
+            return f"{name}: {parts[0]} REDACTED{rest}"
         return f"{name}: REDACTED"
-    return f"{name}: " + _redact_pairs(body)
+    # 只有 Set-Cookie 有属性段；`Cookie:` 请求头里每个 name=value 都是 cookie。
+    return f"{name}: " + _redact_pairs(body, attribute_whitelist=(low == "set-cookie"))
 
 
-# URL 查询串里的敏感参数：`?token=…`、`&api_key=…` 同样是凭据，客户把报告发出去
-# 也会一起发出去。名字保留、值遮掉（与 Cookie 同一契约）。
-_URL_SENSITIVE_PARAMS = frozenset({
-    "token", "access_token", "refresh_token", "id_token", "bearer",
-    "api_key", "apikey", "key", "secret", "client_secret", "password",
-    "passwd", "pwd", "sig", "signature", "auth", "authorization",
-    "session", "sessionid", "session_id", "sid", "jwt", "ticket", "code",
-})
-_URL_SENSITIVE_ALT = "|".join(sorted(_URL_SENSITIVE_PARAMS, key=len, reverse=True))
-# 不要求前面是 ? 或 &：规则给出的证据常常只是 `token=SECRET` 这一段本身。
-_URL_PARAM_RE = re.compile(
-    r"(?<![A-Za-z0-9_.\-])(" + _URL_SENSITIVE_ALT +
-    r")=([^&;\s\"'<>`|\]\}]{1,512})", re.IGNORECASE)
-
-
-def _redact_url_params(text: str) -> str:
-    def _sub(m):
-        name, value = m.group(1), m.group(2)
-        if name.lower() not in _URL_SENSITIVE_PARAMS:
-            return m.group(0)
-        # 与 Cookie 一致的占位符豁免：`?token=...` 这种示例不是真凭据
-        if set(value) <= {".", "<", ">", "*", "x", "X"}:
-            return m.group(0)
-        return name + "=REDACTED"
-    return _URL_PARAM_RE.sub(_sub, text)
+# 1.7 决策 ①-②：URL 查询参数的值**不遮**，所以这里不再有 URL 参数遮罩层。
+# 删掉的三个符号（`_URL_SENSITIVE_PARAMS` / `_URL_PARAM_RE` / `_redact_url_params`）
+# 只服务于遮罩，删后无引用。检测"会话参数出现在 URL 里"是 analyzer 的规则
+# （`request.sensitive-param-in-url`），与遮罩无关，仍照常工作。
 
 
 def redact_text(text: str) -> str:
-    """遮掉 Cookie / 凭据的**值**，保留名字与属性。
+    """遮掉 Cookie / `Authorization` 凭据的**值**，保留名字与属性。
 
     **必须全篇搜，不能只看行首**：报告里的证据长这样——
     `| 3 | cookie.missing-httponly | 后端 | … Set-Cookie: sess=TOPSECRET … |`，
     行首是表格序号，按行首判会一条都遮不到（第一版就是这么错的）。
+
+    **URL 查询参数的值不遮**（1.7 决策 ①-②，见 `SCOPE_LINES`）：
+    规则判的就是「哪个参数带了会话」，值本身是证据主体；遮掉会让证据不可复核，
+    与"证据必须是输入子串、可逐字核对"这条铁律直接冲突。
+    代价是 URL 里若真有凭据，`--redact` 不会替你遮——报告里对此有明文告警。
     """
-    return _redact_url_params(_REDACT_HEADER_RE.sub(_redact_match, text))
+    return _REDACT_HEADER_RE.sub(_redact_match, text)
 
 
 def count_sensitive_values(results) -> int:
-    """统计输出里**会出现**的 cookie/凭据值条数（用于"要不要遮"的告警）。"""
-    count = 0
+    """统计 `--redact` **会替换多少处值**——口径就是真跑一遍遮罩，不另立判据。
+
+    旧实现用 `_COOKIE_TOKEN_RE.findall` 数 `name=value`，把**属性**也算进来
+    （`Set-Cookie: sid=X; Path=/; Max-Age=3600` 数成 3 处），告警因此虚高；
+    而属性根本不会被遮。同一份逻辑出数才可能对得上——所以这里直接复用 `_redact_str`。
+    """
+    total = 0
     for item in results:
         if not item.ok:
             continue
         for finding in item.findings:
-            for text in (finding.evidence or "", finding.rationale or ""):
-                for line in text.split("\n"):
-                    head = line.partition(":")[0].strip().lower()
-                    if head in ("set-cookie", "cookie", "authorization",
-                                "proxy-authorization"):
-                        count += max(1, len(_COOKIE_TOKEN_RE.findall(line)))
-                    # URL 里的敏感参数同样会被遮罩 → 同样要计入"要不要遮"的告警
-                    count += sum(1 for name, _ in _URL_PARAM_RE.findall(line)
-                                 if name.lower() in _URL_SENSITIVE_PARAMS)
-    return count
+            for text in (finding.evidence or "", finding.title or "",
+                         finding.rationale or ""):
+                total += _redact_str(text)[1]
+        for pair in (getattr(item, "skipped", None) or []):
+            if isinstance(pair, (tuple, list)) and len(pair) == 2:
+                total += _redact_str(pair[1])[1]
+        for note in (getattr(item, "notes", None) or []):
+            total += _redact_str(note)[1]
+    return total
+
+
+def _redact_str(text) -> tuple:
+    """数据层遮罩单串；返回 ``(新文本, 新增替换处数)``。
+
+    替换处数用 ``REDACTED`` 出现次数的差值度量——**已经在语料里被预遮过的值**
+    （`sid=REDACTED`）不会产生新替换，差值为 0，不会被算成"遮了一处"。
+    """
+    if not text or not isinstance(text, str):
+        return text, 0
+    new = redact_text(text)
+    if new == text:
+        return text, 0
+    return new, max(0, new.count("REDACTED") - text.count("REDACTED"))
+
+
+def _redact_deep(value, counter):
+    """递归遮罩 list / tuple / dict 里的字符串（保持容器形状）。"""
+    if isinstance(value, str):
+        new, n = _redact_str(value)
+        counter[0] += n
+        return new
+    if isinstance(value, list):
+        return [_redact_deep(v, counter) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_redact_deep(v, counter) for v in value)
+    if isinstance(value, dict):
+        return {k: _redact_deep(v, counter) for k, v in value.items()}
+    return value
+
+
+def redact_results(results) -> tuple:
+    """**数据层**遮罩：在渲染之前把结果对象里的敏感值换掉。
+
+    为什么必须在数据层（1.7 遮罩契约 §1）
+    ------------------------------------
+    容器定界与值定界是两件事。md 会把值里的 ``|`` 转义成 ``\\|``，html / json 各自转义——
+    在**已渲染文本**上做正则替换，无法区分"容器分隔符"与"值里的同形字符"：
+    实测值含 ``|`` 时，文本层正则吃掉反斜杠、留下裸 ``|``，**既泄露值尾又破坏表格**。
+
+    分两步之后：①渲染器负责按容器转义（它本来就在做）；②遮罩只处理容器无关的
+    **数据字符串**，值边界按协议判（Cookie 见 RFC 6265 §4.1.1）。
+
+    返回 ``(替换总处数, 证据被改写的 finding 条数)``。
+    第二个数是**对外声明**要用的：证据被改写后不再与输入逐字相同，读者必须知道。
+    """
+    counter = [0]
+    rewritten = 0
+    for item in results:
+        findings = getattr(item, "findings", None) or []
+        if findings:
+            # Finding 是 frozen dataclass：用 dataclasses.replace 造新对象，
+            # 不原地改（原地改会抛 FrozenInstanceError）。
+            new_findings = []
+            for finding in findings:
+                before = finding.evidence
+                evidence = _redact_deep(before, counter)
+                title = _redact_deep(finding.title, counter)
+                rationale = _redact_deep(finding.rationale, counter)
+                if evidence != before:
+                    rewritten += 1
+                new_findings.append(dataclasses.replace(
+                    finding, evidence=evidence, title=title, rationale=rationale))
+            item.findings = new_findings
+        skipped = getattr(item, "skipped", None) or []
+        if skipped:
+            item.skipped = [_redact_deep(pair, counter) for pair in skipped]
+        if getattr(item, "notes", None):
+            item.notes = _redact_deep(item.notes, counter)
+        if getattr(item, "integrity", None):
+            item.integrity = _redact_deep(item.integrity, counter)
+        if getattr(item, "message_warnings", None):
+            item.message_warnings = _redact_deep(item.message_warnings, counter)
+    return counter[0], rewritten
+
+
+def _redact_declaration(meta) -> str:
+    """``--redact`` 改写证据时的**对外声明**（单一来源，md / html 共用）。
+
+    没有改写就返回空串——**没改写不声明**，否则每份对外件都挂一句无关的话，
+    读者会开始忽略这一段。
+    """
+    red = (meta or {}).get("redacted") or {}
+    if not red.get("evidence_rewritten"):
+        return ""
+    return (f"**证据改写**：{red['evidence_rewritten']} 条 finding 的 evidence 已把凭据值"
+            f"替换为 `REDACTED`（本次共替换 {red['count']} 处值；名字与属性保留）——"
+            "这些条目的证据**不再是输入原文的子串**，逐字复核会失败；"
+            "核对方法：把 `REDACTED` 换回原值后与输入比对。"
+            "注意 `REDACTED` 在产物里出现的次数会**多于**替换处数（同一证据在多处重复呈现）。")
+
+
+def _exit_gate_block(results, meta) -> dict:
+    """4BOT-4：`--fail-on` 判的是**过滤前**集合，这件事必须在产物里写明，
+    否则 CI 看到 rc=1、翻遍报告找不到那条 medium，只会以为报告坏了。
+
+    hits = 触发门禁的条数（全量口径，即 exit_code 用的那个数）；
+    visible_hits = 其中**报告里能看到**的条数（再叠加 --min-severity）。
+    """
+    fail_on = meta["fail_on"]
+    threshold = SEVERITY_ORDER[fail_on]
+    evaluated = sum(1 for item in results if item.ok)
+    hits = 0
+    visible_hits = 0
+    for item in results:
+        if not item.ok:
+            continue
+        for finding in item.findings:
+            if SEVERITY_ORDER[finding.severity] >= threshold:
+                hits += 1
+        for finding in _visible_findings(item, meta.get("min_severity")):
+            if SEVERITY_ORDER[finding.severity] >= threshold:
+                visible_hits += 1
+    return {
+        "fail_on": fail_on,
+        "basis": "pre-filter",
+        # 4-bot：空输入 / 全失败时 rc=2 表示"没有结论"，但 hits=0 会被读成
+        # "评估过、没触发"。判不出就说判不出 —— 用 applicable 标出来。
+        "applicable": evaluated > 0,
+        "hits": hits,
+        "visible_hits": visible_hits,
+        "note": ("门禁按过滤前集合判定：hits 是触发门禁的总条数，"
+                 "visible_hits 是报告里实际能看到的条数；两者不等说明"
+                 "--min-severity 隐藏了触发项") if evaluated else
+                "没有可判定的输入，门禁未评估（rc=2 的含义是没有结论，不是通过）",
+    }
 
 
 def build_json_text(results, meta, *, redact: bool = False) -> str:
@@ -2018,10 +2319,22 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
     # 3BOT：`notes` 曾经是"只写字段"——loader 写了、report 复制了、**没有任何地方读它**，
     # 而附录还写着"记进 notes"。处理过程不显示，等于只回溯了一半。
     include_cov = bool(meta.get("include_coverage", True))
+    if _SKIPPED_DIRS:
+        # P4-5：not analyzed 的条目必须留痕，否则调用方只看 JSON 会以为整棵树都分析过了。
+        # total 是数出来的，items 只列前 50 —— 封顶不能变成新的静默。
+        _entries = sorted(_SKIPPED_DIRS, key=lambda item: item["path"])
+        meta["skipped_files"] = {
+            "total": len(_entries),
+            "shown": min(50, len(_entries)),
+            "items": _entries[:50],
+        }
     inputs = [{
         "label": item.label,
         "format": item.source_format,
         "ok": bool(item.ok),
+        # 2BOT-3：ok=false 却不给原因，调用方无从追溯。对象上早就有 error 字段，
+        # 只是没导出——属于出口缺失，不是判定错误。
+        "error": getattr(item, "error", None),
         "transactions": item.transactions,
         "notes": list(item.notes or []),
         "sha256": input_digest(item.path),
@@ -2037,7 +2350,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
     for item in results:
         if not item.ok:
             continue
-        for finding in item.findings:
+        for finding in _visible_findings(item, meta.get("min_severity")):
             # 2.4.4-P0：必须用 effective_action（target-aware），否则明细里还是通用模板值
             action = ac.effective_action(finding)
             findings.append({
@@ -2049,6 +2362,9 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
                 "confirm_key": confirm_key(item, finding),
                 "severity": finding.severity,
                 "category": finding.category,
+                # 标题按 finding 走，不按 spec：`missing-hsts` 有"未声明/无效/被关闭"
+                # 三种形态，用一句静态标题覆盖三态就会在 JSON 里说谎。
+                "title": _r(finding.title),
                 "where": finding.where,
                 "transaction": finding.transaction,
                 "header": _r(finding.header),
@@ -2081,17 +2397,32 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "third_party": _third_party_payload(meta),
         "meta": {key: meta[key] for key in
                  ("title", "time", "version", "ruleset_version", "commit",
-                  "confirm", "https_hint", "min_severity")
+                  "confirm", "https_hint", "min_severity", "redacted",
+                  "redact_scope")
                  if key in meta},
         "summary": meta["summary"],
+        # 4.1：格式清单从 error 文案挪到这里（一次），error 只留一句。
+        "supported_formats": ld.describe_formats(),
+        # P4-5：展开器跳过的条目必须出现在产物顶层，否则只有 JSON 的下游会以为整棵树都分析了。
+        **({"skipped_files": meta["skipped_files"]}
+           if meta.get("skipped_files") else {}),
         # 4 BOT：`coverage` 里的裸字符串 clean 会被下游读成「已确认无风险」。
         # 语义必须机器可读地跟数据一起走，不能指望客户去翻文档。
         **({"coverage_legend": {
             "hit": "判据成立且命中，见 findings[]",
             "clean": "判据前提成立、检查后未命中（确实看过、确实没中）",
             "not-applicable": "看过前提，判定该规则对本输入没意义（不是没看，也不是没问题）",
-            "skipped": "证据不足，想看看不了（原因见 inputs[].notes 与报告 skipped 节）",
+            "not-triggered": "规则已启用，但本次输入没有触发它的判据（不是没问题，是没机会判）",
+            "skipped": "证据不足，想看看不了；也包含判据前提不可知（如传输方式未知）。逐条原因见 skip_reasons[]",
         }} if include_cov else {}),
+        # 4 BOT 第七件：`skipped` 的理由原来只进 Markdown/HTML 的「skipped 原因」节，
+        # JSON 的 coverage 只有一个裸字符串 "skipped" —— 下游（CI、看板、客户脚本）
+        # 问「为什么这条没查」答不出。**答案在渲染层、不在数据层**，属出口缺失，不是判定错误。
+        # 数据源与 md/html 同一处 `_skipped_rows()`，保证三份产物同源、不各造一份。
+        **({"skip_reasons": [
+            {"input": label, "rule_id": rule_id, "reason": _r(reason)}
+            for label, rule_id, reason in _skipped_rows(results)
+        ]} if include_cov else {}),
         "decision": _redact_deep(decision_payload),
         "top_actions": _redact_deep(decision_payload["top_actions"]),
         # 4 BOT：`verdict_default` 与 `findings[].verdict` 平级躺着，任何 `grep verdict`
@@ -2114,6 +2445,7 @@ def build_json_text(results, meta, *, redact: bool = False) -> str:
         "aggregates": aggregate_rows(results),
         "inputs": inputs,
         "findings": findings,
+        **({"exit_gate": _exit_gate_block(results, meta)} if meta.get("fail_on") else {}),
     }
     return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
@@ -2193,6 +2525,14 @@ def main(argv=None) -> int:
         prog="python -m src.report",
         description="CyberMate 报告层：批量分析并输出 Markdown / 单文件 HTML",
     )
+    # 版本号要能被"问"出来，而不是只能翻 src/version.py。
+    # 2026-11-06：被问"我们目前版本号是？"时，工具本身没有这个入口——只有报告出处行里才有，
+    # 而且项目同时存在两套编号（工具 1.6.0 / 阶段文档 2.2–3.1），没有 --version
+    # 就等于把"哪个才是版本号"留给每个人自己猜。
+    parser.add_argument("--version", action="version",
+                        version=f"CyberMate {tool_version()}"
+                                f"（规则集 {ruleset_version()}；阶段文档编号 2.2–3.1 不是版本号）",
+                        help="打印工具版本与规则集版本后退出（不需要输入文件）")
     parser.add_argument("inputs", nargs="+", help="文件或目录（目录递归取报文类文件）")
     parser.add_argument("--format", default=None,
                         choices=("markdown", "html", "json"),
@@ -2200,7 +2540,8 @@ def main(argv=None) -> int:
     parser.add_argument("-o", "--output", default=None, help="输出文件路径（缺省写 stdout）")
     parser.add_argument("--min-severity", default=None,
                         choices=("high", "medium", "low", "info"),
-                        help="只展示不低于该严重度的信号（不改 counters）")
+                        help="只展示不低于该严重度的信号（不改 counters；"
+                             "JSON/md/html 三格式同一份视图）")
     parser.add_argument("--fail-on", default=None,
                         choices=("high", "medium", "low", "info"),
                         help="CI 门禁：存在 >= 该严重度的信号时退出码 1")
@@ -2244,6 +2585,10 @@ def main(argv=None) -> int:
         "commit": git_commit(),
         "https_hint": args.https_hint,
         "min_severity": args.min_severity,
+        # 4BOT-4 / R1：CLI 路径的 meta 原先没有这个键，于是 build_json_text 与
+        # 结论句里的 `if meta.get("fail_on")` 永假 —— `--fail-on` 在产物里
+        # 一个字都不留（库 API 那侧有，CLI 这侧漏了 = 两条路径不同源）。
+        "fail_on": args.fail_on,
         "include_coverage": not args.no_coverage,
         "aggregate": aggregate,
         "summary": summarize(results),
@@ -2288,9 +2633,36 @@ def main(argv=None) -> int:
     elif args.format and inferred and args.format != inferred:
         print(f"提示：--format {args.format} 与输出扩展名不一致，按 {args.format} 写",
               file=sys.stderr)
+    # 1.7 遮罩契约 §1：遮罩在**数据层**、渲染**之前**做。
+    # 容器定界交给渲染器（md 把 `|` 转义成 `\|`、html/json 各自转义），遮罩只管值边界。
+    # 先算 sensitive：它表示"若不遮会有多少处原文"，必须在改写之前取。
+    sensitive = count_sensitive_values(results)
+    # 射程声明必须**同时**进机器可读产物：只拿 JSON 做下游的客户看不到 md/html
+    # 里那几句，于是看不到决策 ①-② 的代价条款（2-bot 实测：json 里值为 True、
+    # 声明为 False）。所以这条常驻 meta，与 `--redact` 开关无关。
+    meta["redact_scope"] = {
+        "cookie_value": "masked" if getattr(args, "redact", False) else "verbatim",
+        "authorization_value": "masked" if getattr(args, "redact", False) else "verbatim",
+        "url_query_param_value": "not-masked",
+        "site_anonymization": "not-done",
+        "note": ("URL 查询参数的值不专门遮（规则判的就是哪个参数带了会话，"
+                 "值本身是证据）；若它出现在 Cookie / Authorization 行里会随该段被替换；"
+                 "URL 里确有真凭据时请自行处理。不做站点匿名化。"),
+    }
+    redacted_count = 0
+    redacted_evidence = 0
+    if getattr(args, "redact", False):
+        redacted_count, redacted_evidence = redact_results(results)
+        meta["redacted"] = {"count": redacted_count,
+                            "evidence_rewritten": redacted_evidence}
+
     if args.format == "json":
-        # JSON 用字段级遮罩（文本级替换会破坏字符串结构）
-        text = build_json_text(results, meta, redact=getattr(args, "redact", False))
+        # 数据层（`redact_results`）已经是**唯一**遮罩来源；
+        # 这里再传 `redact=True` 会让 `build_json_text` 对每个字符串再过一次正则——
+        # 于是 `actions[].how` 这种**静态文案**也被改（`Authorization: Bearer <token>` 被吞成
+        # `Bearer REDACTED`），而那一道**不进 redacted_count**：实测 count=0 却有 3 处差异
+        # （3bot BUG-3bot-07，P1）。所以这里恒传 False。
+        text = build_json_text(results, meta, redact=False)
     elif args.format == "html":
         text = bound_line_lengths(render_html(results, meta=meta))
     else:
@@ -2299,11 +2671,12 @@ def main(argv=None) -> int:
     # 3.0-C：报告是要发出去的，原样带 Cookie 值等于散凭据。
     # 不默认改写（会破坏"证据是输入原样子串"这条铁律），但**默认必须告警**——
     # 静默带出去才是问题，"我知道并选择了"不是。
-    sensitive = count_sensitive_values(results)
     if getattr(args, "redact", False):
-        if args.format != "json":        # JSON 已在 build_json_text 里逐字段遮过
-            text = redact_text(text)
-        print(f"已遮罩 Cookie/凭据值（{sensitive} 处；名字与属性保留）", file=sys.stderr)
+        # 数报**实际替换处数**（旧口径报的是"结果集里有多少敏感值"，与产物对不上）
+        print(f"已遮罩 Cookie/凭据值（{redacted_count} 处；名字与属性保留）", file=sys.stderr)
+        if redacted_evidence:
+            print(f"证据改写：{redacted_evidence} 条 finding 的 evidence 已替换为 REDACTED，"
+                  f"逐字复核会失败（原值属凭据）", file=sys.stderr)
     elif sensitive:
         print(f"提示：本报告含 {sensitive} 处 Cookie/凭据原文。"
               f"对外发送请加 --redact（只遮值，保留名字与属性）", file=sys.stderr)

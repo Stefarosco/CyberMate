@@ -58,9 +58,26 @@ def build() -> str:
         return out.getvalue()
 
 
+USAGE = """用法：
+  python tools/gen_baseline.py            重写 tools/baseline_2.4.txt
+  python tools/gen_baseline.py --check    只比对，不写；有差异返回 1
+
+注意：本工具**没有**其它参数，也没有"只打印不写"的第三种模式。
+传未知参数会直接拒绝（退出码 2），不会静默重写基线——
+曾经有人为了看用法传了 --help，基线被整个重写了。
+"""
+
+
 def main() -> int:
+    args = sys.argv[1:]
+    if args in (["-h"], ["--help"]):
+        print(USAGE)
+        return 0
+    if args not in ([], ["--check"]):
+        sys.stderr.write(f"未知参数：{' '.join(args)}\n\n{USAGE}")
+        return 2                      # 拒绝执行：不许"看不懂参数就当成写文件"
     new = build()
-    check_only = "--check" in sys.argv[1:]
+    check_only = args == ["--check"]
     old = TARGET.read_text(encoding="utf-8") if TARGET.exists() else ""
     if check_only:
         if old == new:

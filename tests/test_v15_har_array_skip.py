@@ -81,7 +81,11 @@ class TestHarCookiesArrayIsSkipped(unittest.TestCase):
                                 f"有 Set-Cookie 头时不该记 skipped：{rule_id}={coverage.get(rule_id)}")
 
     def test_no_real_corpus_input_hits_this_path(self):
-        """三批真实语料都没有这种形态——所以这条只能算"构造样本已验证"。"""
+        """实测：3 批真实语料共 **2** 份输入走到该分支（2026-11-07 现算）。
+
+        这个数字在第三批变了：3BOT-03/04 让「有 Set-Cookie 但解析失败」从
+        not-applicable 变成 skipped，于是原本不可见的 2 份输入变得可见。
+        """
         hits = 0
         for name in ("data/real", "data/wire", "data/wire-tls"):
             proc = subprocess.run(
@@ -92,9 +96,9 @@ class TestHarCookiesArrayIsSkipped(unittest.TestCase):
                 coverage = item.get("coverage") or {}
                 if any(coverage.get(rule) == "skipped" for rule in COOKIE_RULES):
                     hits += 1
-        self.assertEqual(hits, 0,
-                         f"真实语料里有 {hits} 份走到了这个分支——那么它就不只是构造样本验证了，"
-                         "请把这条说明改成实测数字")
+        self.assertEqual(hits, 2,
+                         f"实测应为 2 份，实际 {hits} 份——语料或判定变了，"
+                         "请重算并把上面的说明改成新的实测数字")
 
 
 if __name__ == "__main__":

@@ -50,7 +50,7 @@ SEVERITIES = ("info", "low", "medium", "high")
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 CATEGORIES = ("cookie", "response-header", "request")
 
-# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。按规格独立列一遍（2.3 的 23 条
+# 裁决书 §B-F3：coverage 必须覆盖全部规则 id。按规格独立列一遍（2.3 时期的旧条数
 # + 2.6-规格 §1 新增的 5 条 = 28 条），不从实现里反射取，避免"实现漏了哪条"
 # 被自己的取值方式掩盖。
 ALL_RULE_IDS = frozenset({
@@ -92,7 +92,7 @@ ALL_RULE_IDS = frozenset({
     "header.referrer-policy-unsafe",
 })
 
-COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable"})
+COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable", "not-triggered"})
 
 
 def make_document(*, request_line="GET / HTTP/1.1", request_headers=(),
@@ -638,7 +638,7 @@ class TestCookieSessionOnAuth(BlackboxCase):
 
 
 # ===========================================================================
-# §3.2 响应头安全项（十一条）
+# §3.2 响应头安全项
 # ===========================================================================
 class TestHsts(BlackboxCase):
     """header.missing-hsts / header.hsts-short-max-age。"""
@@ -845,14 +845,17 @@ class TestCors(BlackboxCase):
         report = self.analyze(document, https_hint=True)
         self.assert_absent(report, "header.cors-reflect-origin")
 
-    def test_reflection_without_credentials_is_silent(self):
-        """§3.2：反射必须**同时**有 ACAC: true。"""
+    def test_reflection_without_credentials_is_low(self):
+        """P1-4（1.6.0，替代 §3.2 旧口径）：反射任意来源但无 ACAC → low，不再静默。
+
+        旧断言（assert_absent）等于承认 coverage=clean，读者会读成"检查过、没问题"。
+        """
         document = make_document(
             request_headers=["Host: example.com", "Origin: https://evil.example"],
             response_headers=["Access-Control-Allow-Origin: https://evil.example"],
         )
         report = self.analyze(document, https_hint=True)
-        self.assert_absent(report, "header.cors-reflect-origin")
+        self.assert_single(report, "header.cors-reflect-origin", "low")
 
     def test_null_origin_is_medium(self):
         document = make_document(
@@ -1867,7 +1870,7 @@ class TestF3SkippedAndCoverage(BlackboxCase):
         self.assertIsInstance(report.coverage, dict)
         missing = ALL_RULE_IDS - set(report.coverage)
         self.assertEqual(missing, set(),
-                         f"F3：coverage 必须覆盖全部 23 条规则，缺：{sorted(missing)}")
+                         f"F3：coverage 必须覆盖全部规则，缺：{sorted(missing)}")
         for rule_id, state in report.coverage.items():
             self.assertIn(state, COVERAGE_STATES,
                           f"F3：coverage[{rule_id!r}] 非法状态 {state!r}")
@@ -1981,10 +1984,15 @@ class TestF6WeakCspByDirective(BlackboxCase):
         self.assertIn("style-src", finding.rationale,
                       f"F6 要求 rationale 注明指令名，实际：{finding.rationale!r}")
 
-    def test_uppercase_keyword_is_not_reported(self):
-        """裁决 #19：CSP 关键字大小写敏感，`'UNSAFE-INLINE'` 不报。"""
+    def test_uppercase_keyword_is_reported(self):
+        """P1-6（1.6.0）：**推翻裁决 #19** —— CSP 关键字不区分大小写。
+
+        依据是真 Chrome 126 的实测（`file://` 本地页面）：`'UNSAFE-INLINE'` /
+        `'Unsafe-Inline'` 内联脚本都 RAN，而 `'none'` 被 BLOCKED（证明机制本身有效）。
+        旧断言把这个真实风险写成"不报"，属于"假干净"。
+        """
         report = self._report("default-src 'self' 'UNSAFE-INLINE'")
-        self.assert_absent(report, "header.weak-csp")
+        self.assert_single(report, "header.weak-csp", "medium")
 
     def test_wildcard_subdomain_source_is_not_reported(self):
         report = self._report("default-src 'self'; img-src *.example.com")
@@ -2035,9 +2043,10 @@ class TestF7CorsCrossSite(BlackboxCase):
         self.assert_absent(report, "header.cors-reflect-origin")
         self.skipped_reason(report, "header.cors-reflect-origin")
 
-    def test_cross_site_without_credentials_is_silent(self):
+    def test_cross_site_without_credentials_is_low(self):
+        """P1-4：跨站反射无凭据 → low（不再静默）。"""
         report = self._report(acac=None)
-        self.assert_absent(report, "header.cors-reflect-origin")
+        self.assert_single(report, "header.cors-reflect-origin", "low")
 
 
 # ===========================================================================
@@ -2381,10 +2390,11 @@ class TestXXssProtectionLegacy(XXssCase):
         self.assertEqual(self.coverage_of(report, self.RULE), "clean",
                          "R1：`0` 是查过且正确 -> clean（不是 hit / not-applicable）")
 
-    def test_header_absent_is_not_applicable(self):
+    def test_header_absent_is_not_triggered(self):
         document, report = self.report_with()
         self.assertNotIn("X-XSS-Protection", document, "前置：样本不得含该头")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered",
+                         "头不存在 = 观测对象没出现 → not-triggered（边界统一）")
 
     def test_header_name_is_case_insensitive(self):
         _, report = self.report_with("x-xss-protection: 1")
@@ -2571,7 +2581,7 @@ class TestCspWildcardAllowlist(Rule26Case):
     def test_absent_csp_is_not_applicable(self):
         document, report = self.report_for(HTML)
         self.assertNotIn("Content-Security-Policy", document, "前置：样本无 CSP")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered")
 
 
 # ---------------------------------------------------------------------------
@@ -2605,7 +2615,7 @@ class TestCspReportOnlyOnly(Rule26Case):
     def test_no_report_only_is_not_applicable(self):
         document, report = self.report_for(HTML, "Content-Security-Policy: default-src 'self'")
         self.assertNotIn("Report-Only", document, "前置：样本不得含 Report-Only")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered")
 
     def test_how_does_not_tell_reader_to_add_report_only(self):
         """裁决 §十-1：读者已经有了 Report-Only，how 不能再让他"先加 Report-Only 观察"。"""
@@ -3231,8 +3241,8 @@ class TestCrossDomainPoliciesNotNone(Rule26Case):
         document, report = self.report_for(HTML)
         self.assertNotIn(XCDP_HEADER, document, "前置：样本不得含该头")
         self.assert_absent(report, self.RULE)
-        self.assertEqual(self.coverage_of(report, self.RULE), "not-applicable",
-                         "R4：头不存在时必须 not-applicable")
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered",
+                         "R4：头不存在 = 观测对象没出现 → not-triggered（边界统一）")
 
     def test_non_html_document_is_still_judged(self):
         """D2：前提不限内容类型 —— PDF 上的 `all` 必须报（这正是该头的主场）。"""
@@ -3852,8 +3862,8 @@ class TestReferrerPolicyUnsafe(Rule26Case):
         self.assertNotIn("Referrer-Policy", document, "前置：样本不得含该头")
         self.assert_single(report, REFERRER_MISSING, "info")
         self.assert_absent(report, REFERRER_UNSAFE)
-        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "not-applicable",
-                         "E4：没这个头时新规则应 not-applicable（不是 clean）")
+        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "not-triggered",
+                         "E4：没这个头时新规则应 not-triggered（不是 clean）——观测对象没出现，不是「这份报文不适用」")
 
     def test_unrecognized_value_is_silent(self):
         """E4：无法识别的值不报（与 XFO 不同：XFO 的未知值等于关闭，这里不是）。"""

@@ -4,12 +4,12 @@
 1. 数据模型：Finding（含 transaction）/ AnalysisReport（含 coverage）与导出形状。
 2. 排序：severity 降序 → rule_id → evidence 偏移 → 事务 → 生成顺序；两次分析相同。
 3. 证据铁律：evidence 必须是输入文本子串。
-4. 覆盖率（F3）：23 条规则各一个状态，skipped 只放「证据不足」。
+4. 覆盖率（F3）：每条规则各一个状态，skipped 只放「证据不足」。
 5. 规则开关：None 全开 / [] 零 finding / 白名单 / "!" 排除 / 未知 ID 抛错。
 6. https_hint 三态（含 False = 不适用，不进 skipped）。
 7. F1 会话名两级 + F8 请求侧收窄。
 8. Cookie 解析与 8 条规则（含 F4 Domain 降级、畸形 parse-error）。
-9. 响应头 11 条规则（含 F5 Content-Type 分流、F6 CSP 分级、F7 跨站反射、F8 收窄）。
+9. 响应头规则（含 F5 Content-Type 分流、F6 CSP 分级、F7 跨站反射、F8 收窄；条数不写死）。
 10. F2 逐事务分析。
 11. 渲染与 CLI。
 
@@ -336,16 +336,19 @@ class TestCoverage(unittest.TestCase):
         coverage = analyze_sample("clean.txt").coverage
         self.assertEqual(coverage["request.cookie-over-http"], "skipped")
 
-    def test_not_applicable_state(self):
+    def test_not_triggered_state(self):
+        # 边界统一（第三批）：观测对象（ACAO 头）没出现 = not-triggered，
+        # 与 cookie 无 Set-Cookie、CSP 无头同口径；not-applicable 留给"定义域排除"
+        # （非 HTML / 无正文 / 明文）。
         coverage = analyze_sample("clean.txt").coverage
-        self.assertEqual(coverage["header.cors-null-origin"], "not-applicable")
+        self.assertEqual(coverage["header.cors-null-origin"], "not-triggered")
 
-    def test_no_set_cookie_is_not_applicable_not_skipped(self):
+    def test_no_set_cookie_is_not_triggered_not_skipped(self):
         report = analyze_text(make_doc(), https_hint=True)
         self.assertEqual(report.skipped, [])
         for rule_id in az.RULE_IDS:
             if rule_id.startswith("cookie."):
-                self.assertEqual(report.coverage[rule_id], "not-applicable")
+                self.assertEqual(report.coverage[rule_id], "not-triggered")
 
     def test_no_request_is_not_applicable_not_skipped(self):
         text = RESPONSE_MARKER + "\nHTTP/1.1 200 OK\nContent-Type: text/html\n\n"
@@ -819,11 +822,14 @@ class TestCookieRules(unittest.TestCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0][1], "Set-Cookie 缺少 name=value，不猜")
 
-    def test_malformed_cookie_does_not_touch_cookie_rules(self):
+    def test_malformed_cookie_marks_cookie_rules_skipped(self):
+        # 3BOT-03：畸形 Set-Cookie = 「有判断条件、但解析失败」→ skipped。
+        # 旧断言写 not-applicable，读者会读成「这份报文没机会判」，
+        # 等于把「没判断」伪装成「不适用」——正是本批要消灭的读法。
         report = self.cookie_report([" noequals"])
         for rule_id in az.RULE_IDS:
             if rule_id.startswith("cookie."):
-                self.assertEqual(report.coverage[rule_id], "not-applicable")
+                self.assertEqual(report.coverage[rule_id], "skipped")
 
     def test_valid_and_malformed_mixed(self):
         report = self.cookie_report([" noequals", " theme=dark"])
@@ -1034,10 +1040,18 @@ class TestResponseHeaderRules(unittest.TestCase):
                                     "script-src unsafe-inline")])
         self.assertEqual(only(report, "header.weak-csp")[0].severity, "medium")
 
-    def test_weak_csp_keyword_is_case_sensitive(self):
+    def test_weak_csp_keyword_is_case_insensitive(self):
+        """P1-6（1.6.0）：CSP 关键字按 ASCII 不区分大小写 —— 真 Chrome 实测
+        `'UNSAFE-INLINE'` 照样允许内联脚本。旧断言（`assertNotIn`）是"假干净"，
+        等于替一个真实风险背书。
+        """
         report = self.report_with([("Content-Security-Policy",
                                     "script-src 'UNSAFE-INLINE'")])
-        self.assertNotIn("header.weak-csp", ids_of(report))
+        self.assertIn("header.weak-csp", ids_of(report))
+        # 反向锁：大写与混合写法的档位必须与小写一致
+        for token in ("'unsafe-inline'", "'Unsafe-Inline'"):
+            same = self.report_with([("Content-Security-Policy", f"script-src {token}")])
+            self.assertIn("header.weak-csp", ids_of(same))
 
     def test_weak_csp_subdomain_wildcard_not_counted(self):
         report = self.report_with([("Content-Security-Policy",
@@ -1059,7 +1073,7 @@ class TestResponseHeaderRules(unittest.TestCase):
     def test_csp_absent_is_not_applicable(self):
         report = analyze_text(make_doc(), https_hint=True)
         self.assertEqual(skipped_reasons(report, "header.weak-csp"), [])
-        self.assertEqual(report.coverage["header.weak-csp"], "not-applicable")
+        self.assertEqual(report.coverage["header.weak-csp"], "not-triggered")
 
     # CORS
     def test_cors_wildcard_with_credentials(self):
@@ -1113,12 +1127,30 @@ class TestResponseHeaderRules(unittest.TestCase):
         ))
         self.assertNotIn("header.cors-reflect-origin", ids_of(report))
 
-    def test_cors_reflect_without_credentials_does_not_fire(self):
+    def test_cors_reflect_without_credentials_fires_low(self):
+        """P1-4（1.6.0）：反射任意来源但**不放凭据**不再是静默 —— 跨站时出 low。
+
+        旧断言写的是 `assertNotIn`，那是把 coverage=clean 当正确：读者会理解成
+        "检查过、没问题"，而事实是任何站点都能跨源读这份响应（只是不带 Cookie）。
+        """
         report = analyze_text(make_doc(
             req_headers=[("Origin", "https://a.example"), ("Host", "b.example")],
             resp_headers=[("Access-Control-Allow-Origin", "https://a.example")],
         ))
-        self.assertNotIn("header.cors-reflect-origin", ids_of(report))
+        hits = [f for f in report.findings if f.rule_id == "header.cors-reflect-origin"]
+        self.assertEqual(len(hits), 1, "跨站反射必须出一条信号")
+        self.assertEqual(hits[0].severity, "low")
+        # 反向锁：不许退回"完全静默"
+        self.assertNotEqual(getattr(hits[0], "verdict", None), "ignore")
+
+    def test_cors_reflect_same_origin_without_credentials_is_info(self):
+        """同源反射自身单独看无跨站读取 → info（与跨站的 low 区分开）。"""
+        report = analyze_text(make_doc(
+            req_headers=[("Origin", "https://a.example"), ("Host", "a.example")],
+            resp_headers=[("Access-Control-Allow-Origin", "https://a.example")],
+        ))
+        hits = [f for f in report.findings if f.rule_id == "header.cors-reflect-origin"]
+        self.assertEqual([h.severity for h in hits], ["info"])
 
     def test_cors_missing_origin_skipped(self):
         report = analyze_text(make_doc(
@@ -1148,9 +1180,9 @@ class TestResponseHeaderRules(unittest.TestCase):
             resp_headers=[("Access-Control-Allow-Origin", "null")]))
         self.assertEqual(only(report, "header.cors-null-origin")[0].severity, "medium")
 
-    def test_cors_absent_is_not_applicable(self):
+    def test_cors_absent_is_not_triggered(self):
         report = analyze_text(make_doc())
-        self.assertEqual(report.coverage["header.cors-null-origin"], "not-applicable")
+        self.assertEqual(report.coverage["header.cors-null-origin"], "not-triggered")
         self.assertEqual(skipped_reasons(report, "header.cors-null-origin"), [])
 
     def test_host_parsing_helpers(self):

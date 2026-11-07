@@ -42,19 +42,53 @@ def _inbox_dir(bus_dir: Path, profile: str) -> Path:
     return Path(bus_dir) / profile
 
 
+# ── 协议规则 2：只由主管转呈（见 PROTOCOL.md）──────────────────────────────
+# 主树写者不逐条收报告 —— 每封 DM/消息都是一条待处理项，会在它回合结束时
+# 触发一个新回合。5 个 bot 各报一次，它的队列就 +5，而它自己开 notify 的
+# 跑批每次结束也 +1；队列增长速度 = 全队产出速度，消费速度 = 单线程回合速度。
+# 实测堆到 30+ 条，所以这里做**技术强制**，不再只靠自觉。
+SUPERVISOR = "system-bot-v2"      # 汇总方：bot 的报告先到这里
+MAIN_WRITER = "hermes"            # 主树写者：只接主管转呈的那一条
+
+
+def route(to: str, sender: str, *, force_direct: bool = False):
+    """返回 (实际收件人, 被改投的原收件人或 None)。
+
+    改投是**显式的**：正文里会加〔改投〕抬头，record 里留 rerouted_from，
+    调用方 stdout 也会打印 —— 不做静默改投（静默改投会让人以为消息丢了）。
+    """
+    if to == MAIN_WRITER and sender != SUPERVISOR and not force_direct:
+        return SUPERVISOR, to
+    return to, None
+
+
+
 def make_id(sender: str, body: str) -> str:
     stamp = f"{time.time_ns()}-{os.getpid()}-{sender}-{body}"
     return hashlib.sha256(stamp.encode("utf-8")).hexdigest()[:16]
 
 
-def send(bus_dir: Path, to: str, sender: str, body: str, *, reply_to: str = "") -> str:
-    """一条消息一个文件；写临时名再改名，读的人看不到半个文件。"""
-    inbox = _inbox_dir(bus_dir, to)
+def send(bus_dir: Path, to: str, sender: str, body: str, *, reply_to: str = "",
+         force_direct: bool = False) -> str:
+    """一条消息一个文件；写临时名再改名，读的人看不到半个文件。
+
+    `to` 若为主树写者而发件人不是主管，按协议规则 2 **显式改投**给主管：
+    正文加〔改投〕抬头、record 留 `rerouted_from`、stdout 由 CLI 打印。
+    `force_direct=True` 可绕过（真需要直发时用，须在正文说明理由）。
+    """
+    target, rerouted_from = route(to, sender, force_direct=force_direct)
+    if rerouted_from is not None:
+        body = (f"〔改投〕原定收件人 {rerouted_from}（主树写者）。协议规则 2：bot 不直发主树写者，"
+                f"由主管转呈。发件人 {sender}，以下为原信正文。\n"
+                f"{'-' * 48}\n{body}")
+    inbox = _inbox_dir(bus_dir, target)
     inbox.mkdir(parents=True, exist_ok=True)
     msg_id = make_id(sender, body)
-    record = {"id": msg_id, "ts": time.time(), "from": sender, "to": to, "body": body}
+    record = {"id": msg_id, "ts": time.time(), "from": sender, "to": target, "body": body}
     if reply_to:
         record["reply_to"] = reply_to
+    if rerouted_from is not None:
+        record["rerouted_from"] = rerouted_from
     final = inbox / f"{time.time_ns()}-{msg_id}.json"
     tmp = inbox / f"{final.name}.tmp"
     tmp.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
@@ -116,6 +150,8 @@ def main(argv=None) -> int:
     s.add_argument("--body", default="")
     s.add_argument("--body-file", default="")
     s.add_argument("--reply-to", default="")
+    s.add_argument("--force-direct", action="store_true",
+                   help="绕过协议规则 2，直发主树写者（须在正文说明理由）")
 
     r = sub.add_parser("read", help="读自己信箱里未 ack 的消息")
     r.add_argument("--me", required=True)
@@ -135,8 +171,15 @@ def main(argv=None) -> int:
         if not body.strip():
             print("拒绝投递空消息：空消息在信箱里只会变成噪声")
             return 2
-        msg_id = send(bus_dir, args.to, args.sender, body, reply_to=args.reply_to)
-        print(f"已投递 → {args.to}（id={msg_id}，{len(body)} 字符）")
+        msg_id = send(bus_dir, args.to, args.sender, body,
+                      reply_to=args.reply_to, force_direct=args.force_direct)
+        target, rerouted_from = route(args.to, args.sender, force_direct=args.force_direct)
+        if rerouted_from is not None:
+            print(f"已改投 → {target}（原定 {rerouted_from}）（id={msg_id}，{len(body)} 字符）")
+            print("  协议规则 2：bot 不直发主树写者，由主管转呈。"
+                  "确需直发用 --force-direct，并在正文说明理由。")
+        else:
+            print(f"已投递 → {target}（id={msg_id}，{len(body)} 字符）")
         return 0
 
     if args.cmd == "read":

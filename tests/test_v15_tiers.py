@@ -78,9 +78,14 @@ class TestA2AnalyticsCookieTier(unittest.TestCase):
             self.assertEqual(actions.effective_action(finding).verdict, "should-fix")
 
     def test_session_cookie_secure_stays_must_fix(self):
-        """真会话凭据的 Secure 仍是 must-fix——降档不能降过头。"""
+        """1.6.0 两维规则后：缺 Secure 最高只到 should-fix。
+
+        must-fix 需要 ①暴露面由证据确证（抓到明文链路）**且** ②受影响对象已确证
+        （这枚 Cookie 确是凭据）；本工具对缺 Secure 的 Cookie 只有 ②的一半证据（靠名字）。
+        这条用例改成正向锁住"不许再回到 must-fix"。
+        """
         action = actions.ACTIONS["cookie.missing-secure"]
-        self.assertEqual(action.verdict, "must-fix", "静态默认档不能被改掉")
+        self.assertEqual(action.verdict, "should-fix", "两维缺一，不许挂 must-fix")
 
     def test_tier_gap_within_one_step(self):
         """同一个 cookie 名的**三条属性规则**，档位差不超过一档。

@@ -5,7 +5,10 @@
 `tests/test_provenance.py` 用规则集指纹钉住这件事：指纹变了而版本号没变，用例直接红。
 """
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 # 规则集版本：任何影响判定结果的改动（增删规则、改 default_level、改判据）都要 bump。
-RULESET_VERSION = "2026.12"  # v1.5：新增 header.h2-connection-specific
+RULESET_VERSION = "2026.13"  # v1.6：Set-Cookie 折行改为不判（见 5a270e3）；
+# 注：本文件顶部的指纹守卫只钉「rule_id=default_level」这张表，
+# 钉不住调度逻辑——折行降级改的是 `_rule_cookies` 的分支，指纹不会变，
+# 所以那次 bump 只能靠人判断（2026-11-06 实测）。

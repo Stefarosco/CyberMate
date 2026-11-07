@@ -20,7 +20,8 @@
 边界声明：
 * 「缺失类」信号的证据取**该报文起始行**（``HTTP/1.1 200 OK``），rationale 写明
   "该头整行不存在"，``header`` 字段填那个缺失的头名。
-* 判据按裁决书：23 条规则，不自行扩张；公共后缀表不内置（无网无依赖）。
+* 判据按裁决书，不自行扩张；公共后缀表不内置（无网无依赖）。
+* 规则条数**不写死**：以 `RULE_IDS` 为准（守卫：`tests/test_doc_counts_not_hardcoded.py`）。
 * 排序稳定：severity 降序 → rule_id 升序 → evidence 在输入文本中的首次偏移 →
   事务序号 → 生成顺序。同一输入两次分析结果完全相同。
 * **``where`` 恒等于 ``evidence`` 的来源侧**（裁决 §E-S1），不是"判定对象"的侧。
@@ -62,7 +63,7 @@ SEVERITY_ORDER = {"info": 0, "low": 1, "medium": 2, "high": 3}
 SEVERITY_DISPLAY = ("high", "medium", "low", "info")
 
 # 覆盖率状态（裁决 §B-F3）：每条启用的规则恰好落在其中一个值上
-COVERAGE_STATES = ("hit", "clean", "skipped", "not-applicable")
+COVERAGE_STATES = ("hit", "clean", "skipped", "not-applicable", "not-triggered")
 
 # §B-F1 一级：显式会话名（**精确匹配**，忽略大小写）→ medium
 EXPLICIT_SESSION_NAMES = frozenset({
@@ -119,7 +120,7 @@ SENSITIVE_BODY_KEYWORDS = ("password", "token", "secret")
 # 畸形 Set-Cookie 的统一 skip id（不是规则，只出现在 skipped 里，裁决 §A-8）
 PARSE_ERROR_RULE_ID = "cookie.parse-error"
 
-# meta id 集合：只用于 skipped，不属于 23 条规则（因此不受 rules 白名单约束）
+# meta id 集合：只用于 skipped，不属于 `RULE_IDS` 那批规则（因此不受 rules 白名单约束）
 META_RULE_IDS = frozenset({PARSE_ERROR_RULE_ID})
 
 
@@ -188,7 +189,7 @@ class AnalysisReport:
         }
 
     def to_json(self, *, indent: int = 2) -> str:
-        """导出 JSON 文本；``coverage`` 压成单行以控制行数（23 条规则各占一行太啰嗦）。"""
+        """导出 JSON 文本；``coverage`` 压成单行以控制行数（规则条数会随版本变，逐条一行太啰嗦）。"""
         payload = self.to_dict()
         coverage = payload.pop("coverage", {})
         body = json.dumps(payload, ensure_ascii=False, indent=indent)
@@ -264,7 +265,7 @@ class AnalysisReport:
 
 
 # ---------------------------------------------------------------------------
-# 规则元数据（23 条）
+# 规则元数据（条数以 RULE_IDS 为准，不在这里写死）
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class _RuleSpec:
@@ -301,9 +302,9 @@ _RULE_SPECS = (
     _RuleSpec("cookie.session-cookie-on-auth", "info", "cookie",
               "鉴权相关 Cookie 无持久化属性（会话 Cookie）",
               ("RFC 6265bis §4.1.2",)),
-    # --- §3.2 响应头安全项（11 条） -----------------------------------------
+    # --- §3.2 响应头安全项 -----------------------------------------
     _RuleSpec("header.missing-hsts", "low", "response-header",
-              "HTTPS 响应缺少 Strict-Transport-Security",
+              "HSTS 未声明或已失效",
               ("RFC 6797 §6.1", "OWASP Secure Headers")),
     _RuleSpec("header.hsts-short-max-age", "info", "response-header",
               "HSTS max-age 短于 180 天",
@@ -369,13 +370,13 @@ _RULE_SPECS = (
               ("MDN: Permissions-Policy",)),
     # --- §2.7 新增（4 条，跨域策略） -----------------------------------------
     _RuleSpec("header.missing-coop", "low", "response-header",
-              "HTML 响应缺少 Cross-Origin-Opener-Policy",
+              "COOP 缺失或被显式关闭",
               ("MDN: Cross-Origin-Opener-Policy",)),
     _RuleSpec("header.missing-coep", "info", "response-header",
-              "HTML 响应缺少 Cross-Origin-Embedder-Policy",
+              "COEP 缺失或被显式关闭",
               ("MDN: Cross-Origin-Embedder-Policy",)),
     _RuleSpec("header.missing-corp", "info", "response-header",
-              "HTML 响应缺少 Cross-Origin-Resource-Policy",
+              "非 HTML 资源未声明 Cross-Origin-Resource-Policy",
               ("MDN: Cross-Origin-Resource-Policy",)),
     _RuleSpec("header.referrer-policy-unsafe", "low", "response-header",
               "Referrer-Policy 的取值比不写更差（unsafe-url 等）",
@@ -412,6 +413,9 @@ class Cookie:
     attributes: tuple[tuple[str, str | None], ...]   # 属性名小写；None = 裸属性
     raw_line: str
     malformed: bool = False
+    # 2BOT-2：属性名缺失的段（如 `=HttpOnly`）。原先被静默丢弃，导致
+    # 「缺少 HttpOnly」的结论与 evidence 里明明写着的 =HttpOnly 互相矛盾。
+    malformed_attributes: tuple[str, ...] = ()
 
     def has(self, attribute: str) -> bool:
         """是否出现某属性（属性名大小写不敏感，调用方传小写）。"""
@@ -445,6 +449,7 @@ def parse_set_cookie(raw_name: str, raw_value: str) -> Cookie:
         return Cookie("", value.strip(), (), raw_line, malformed=True)
 
     attributes = []
+    malformed_attributes = []
     for segment in segments[1:]:
         segment = segment.strip()
         if not segment:
@@ -452,11 +457,14 @@ def parse_set_cookie(raw_name: str, raw_value: str) -> Cookie:
         attribute_name, has_value, attribute_value = segment.partition("=")
         attribute_name = attribute_name.strip().lower()
         if not attribute_name:
+            # 2BOT-2：不静默丢弃——记下来，交给判定层决定「不猜」。
+            malformed_attributes.append(segment)
             continue
         attributes.append(
             (attribute_name, attribute_value.strip() if has_value else None)
         )
-    return Cookie(name, value.strip(), tuple(attributes), raw_line)
+    return Cookie(name, value.strip(), tuple(attributes), raw_line,
+                  False, tuple(malformed_attributes))
 
 
 # ---------------------------------------------------------------------------
@@ -516,6 +524,44 @@ def session_name_tier(name: str) -> str:
     return "plain"
 
 
+# URL 查询串里常见的凭据参数名（P2-8）。
+# **不能复用 Cookie 名表**：Cookie 里叫 `session` / `sid` / `csrf`，URL 参数里叫
+# `api_key` / `sig` / `password` —— 两个命名空间不同，复用会同时造成
+# "该报的不报"（api_key 静默）与"不该报的报"（csrf_token 按长期凭据报 must-fix）。
+_URL_CREDENTIAL_PARAMS = frozenset({
+    "api_key", "apikey", "api-key", "access_key", "accesskey", "app_key", "access_token",
+    "refresh_token", "password", "passwd", "pwd", "secret", "client_secret",
+    "authorization", "bearer", "sig", "signature", "ticket", "private_key",
+    "auth_token", "session_id", "sessionid", "jsessionid", "phpsessid",
+    # 原先经 Cookie 名表命中的那几个（`token` / `auth` / `jwt` …）必须保留：
+    # 换表不是"收紧"，换掉会静默丢命中（实测三批各丢 9 / 1 / 1 条）。
+    "token", "auth", "jwt", "session", "sid", "login",
+})
+# 短期、一次性的值：会出现在 URL 里是常态，报出来是噪声（P2-8 明确要求降档）
+_URL_SHORT_LIVED_PARAMS = frozenset({"csrf_token", "csrftoken", "xsrf", "xsrf_token", "code"})
+
+
+def url_param_tier(name: str) -> str:
+    """URL 查询串键名的档位：``"credential"`` / ``"short-lived"`` / ``"plain"``。
+
+    与 :func:`session_name_tier` 分开的理由见 :data:`_URL_CREDENTIAL_PARAMS` 上的注释；
+    这条判据的适用范围只有 URL，不许拿去判 Cookie 名。
+    """
+    key = str(name).strip().lower().replace("-", "_")
+    if key in _URL_CREDENTIAL_PARAMS:
+        return "credential"
+    if key in _URL_SHORT_LIVED_PARAMS:
+        return "short-lived"
+    # 专表没收录时仍按"段名命中"分两档（既有的语义，不能因为换表丢掉）：
+    #   `jwt_token` 命中 2 个名单词 → multi（medium）；`token_type` 只命中 1 个 → segment（low）。
+    hits = matched_session_words(name)
+    if len(hits) >= 2:
+        return "multi"
+    if len(hits) == 1:
+        return "segment"
+    return "plain"
+
+
 def session_name_severity(tier: str) -> str:
     """档位 → 严重度：显式 / 多词 → medium，其余 → low。"""
     return "medium" if tier in ("explicit", "multi") else "low"
@@ -526,6 +572,42 @@ def is_explicit_session_name(name: str) -> bool:
     return session_name_tier(name) == "explicit"
 
 
+# CSRF 令牌类 cookie 名 / 统计类 cookie 名 —— 词表与 actions 的同名判据**必须一致**，
+# 由 tests/test_v16_cookie_name_vocab_agree.py 逐名对账守着（不靠 import 强绑：
+# 脚本入口 `python src/report.py` 里 `from src.actions import ...` 会 ModuleNotFoundError）。
+CSRF_NAME_MARKERS = ("csrf", "xsrf")
+_ANALYTICS_PREFIX_MARKERS = ("cfz_", "kndctr_")
+_ANALYTICS_EXACT_NAMES = ("_ga", "_gid", "_fbp", "_zap", "nid", "aec", "wmf-uniq", "gvc")
+
+
+def _is_csrf_token_cookie_name(name: str) -> bool:
+    """CSRF 令牌类 cookie 名（`_xsrf` / `csrftoken` / `__Host-js_csrf`）。
+
+    词表与 `actions.CSRF_NAME_SUBSTRINGS` / `CSRF_COOKIE_MARKERS` **必须一致**，
+    由 `tests/test_v16_cookie_name_vocab_agree.py` 逐名对账守着。
+
+    为什么不直接 import actions：`python src/report.py`（脚本入口）里 `sys.path[0]` 是
+    `src/`，`from src.actions import ...` 会 ModuleNotFoundError —— 实测 25 份语料里
+    13 份解析失败，而 `-m` 方式全绿，**同一个程序两种入口两种结果**。
+    所以词表列在这里，靠用例对账，而不是靠 import 强绑。
+    """
+    lowered = str(name).strip().lower()
+    return any(marker in lowered for marker in CSRF_NAME_MARKERS)
+
+
+def _is_analytics_cookie_name(name: str) -> bool:
+    """统计/追踪类 cookie 名判定（前缀型 + 精确型两条判据）。
+
+    精确型**不能退化成子串**：`nid` 是 `jsessionid` 的尾段，子串匹配会把 Java/Spring
+    最常见的会话 cookie 判成"分析类、不影响安全" —— 与 `actions._analytics_name_hit`
+    同一条判据，同样由上面那个对账用例守着。
+    """
+    lowered = str(name).strip().lower()
+    if any(lowered.startswith(m) for m in _ANALYTICS_PREFIX_MARKERS):
+        return True
+    return lowered in _ANALYTICS_EXACT_NAMES
+
+
 def is_session_name(name: str) -> bool:
     """是否任一级命中（保留给旧调用方；一级/二级都算）。"""
     return session_name_tier(name) != "plain"
@@ -534,6 +616,43 @@ def is_session_name(name: str) -> bool:
 # ---------------------------------------------------------------------------
 # 分析上下文：规则实现全部通过它产出信号（证据校验 + 覆盖率也在这里）
 # ---------------------------------------------------------------------------
+def _transaction_scope_text(request, response) -> str:
+    """本事务的可定位文本：起始行 + 全部头行（含被忽略的续行/尾行/控制字符行）+ 正文。
+
+    为什么不能是整份文件：`_Context._locatable` 原判据是 `evidence in self.text`，
+    `self.text` 是**整份输入文件**——这等于把铁律「证据必须是输入子串」放宽成
+    「证据在本文件任意位置出现过即可」。若某条规则误用了别的事务的文本，它照样能通过
+    定位检查：不崩、不红、安静地错。4-bot 把这个记为 6-1，V2 定性为**潜在风险**。
+
+    2026-11-06 实测（128 份语料 / 1021 条 finding，脚本 audit_tx_scope.py）：
+    按本事务判定，**严格通过 1021 条 = 100.00%**，仅整文件可定位 **0 条**。
+    所以收紧不改变任何现有结论，只是删掉一条本不该有的宽容。
+
+    只判**行结构**（这份文本里有没有这一串），不做值推断，也不参与任何判定语义。
+    """
+    parts = []
+    for message in (request, response):
+        if message is None:
+            continue
+        start = getattr(message, "start_line", None)
+        if start:
+            parts.append(start)
+        headers = getattr(message, "headers", None)
+        if headers is not None:
+            for attr in ("raw_lines", "invalid_lines", "trailing_lines",
+                         "control_char_lines"):
+                try:
+                    lines = getattr(headers, attr)
+                except AttributeError:
+                    continue
+                if lines:
+                    parts.extend(lines)
+        body = getattr(message, "body", "")
+        if body:
+            parts.append(body)
+    return "\n".join(parts)
+
+
 class _Context:
     """承载**一个事务**的分析输入、开关与产出。"""
 
@@ -560,6 +679,9 @@ class _Context:
             text = raw.decode(encoding, errors="surrogateescape")
         self.text = text
         self.text_alt = text[1:] if text.startswith("\ufeff") else text
+        # 判据收紧（6-1）：证据必须落在**本事务**范围内，不是整份文件任意位置。
+        # self.text / text_alt 仍然保留——`sorted_findings()` 用它在整份文件里定偏移做稳定排序。
+        self.tx_text = _transaction_scope_text(self.request, self.response)
 
     # -- 覆盖率 -------------------------------------------------------------
     def _mark(self, rule_id, key):
@@ -570,6 +692,16 @@ class _Context:
     def checked(self, rule_id):
         """标记该规则在本事务里**判过了**（无 finding 即为 clean）。"""
         self._mark(rule_id, "checked")
+
+    def na(self, rule_id):
+        """标记该规则的前提**被主动判定为不满足** → ``not-applicable``。
+
+        与"没标记"（``not-triggered``）必须分开：前者是"看过了，这条规则对这份报文
+        没意义"；后者是"判据压根没机会出现"。把后者写成前者，读者会以为检查覆盖到了。
+        """
+        if rule_id not in self.enabled:
+            return
+        self._mark(rule_id, "na")
 
     def status(self) -> dict:
         """rule_id -> ``hit`` / ``clean`` / ``skipped``（未判的不出现）。"""
@@ -585,10 +717,15 @@ class _Context:
 
     # -- 产出 ---------------------------------------------------------------
     def _locatable(self, evidence) -> bool:
-        """证据是否能在这份输入文本里逐字找到（§6 铁律）。"""
+        """证据是否能在这份输入文本里逐字找到（§6 铁律）。
+
+        2026-11-06 收紧（4-bot 6-1）：判的是**本事务**范围（`tx_text`），不再是整份文件。
+        整份文件级判定的问题不是"抓不到错"，而是"永远放过"——同一份 .raw 里第 2 个事务的
+        文本会让第 1 个事务的规则通过定位检查，于是"证据来自哪一笔"这件事没人检查。
+        """
         if not evidence:
             return False
-        return evidence in self.text or evidence in self.text_alt
+        return evidence in self.tx_text
 
     def emit(self, rule_id, *, evidence, where, header=None, rationale,
              severity=None, title=None):
@@ -683,10 +820,48 @@ _COOKIE_RULES = (
 )
 
 
+_FOLDED_SET_COOKIE_REASON = (
+    "Set-Cookie 存在续行（obs-fold，行首为空白）：属性可能被拆到下一行，"
+    "而本工具按「续行不并入上一个头」解析（防篡改证据），因此看不到那部分属性。"
+    "无法区分「真没写」与「写在续行上」，这批 Cookie 规则一律不判"
+)
+
+
+def _has_folded_set_cookie(response) -> bool:
+    """这条响应里是否存在**紧跟 Set-Cookie 的 obs-fold 续行**。
+
+    背景（2026-11-06 修的真实误报）：obs-fold 是 RFC 7230 §3.2.4 已废弃但现实中仍存在的
+    形态——长头被折成多行，续行以 SP/HTAB 开头。parser 有意**不并入**上一个头的值
+    （避免篡改证据，见 ``tests/test_http_parser.py`` 的 obs-fold 用例），续行因此解析失败、
+    进 ``headers.invalid_lines``，`Set-Cookie` 的 `raw_value` 只剩首行（如 ``sid=abc;``）。
+
+    后果不是漏报而是**猜报**：属性明明写在续行上，三条「缺 HttpOnly / 缺 Secure /
+    缺 SameSite」照样产出，客户拿到的是一条他没犯的错。loader 其实已经在 notes 里写了
+    「头属性判定可能不完整」，但结论层没有据此降级 —— 知道不确定却照下结论，
+    正好违反项目铁律「宁可漏报不许猜报」。
+
+    判据只看行结构，不做任何值推断：续行（行首空白）紧跟在某个 ``Set-Cookie`` 之后即为真。
+    """
+    lines = getattr(getattr(response, "headers", None), "raw_lines", None) or ()
+    last_name = None
+    for line in lines:
+        if not line or not line.strip():
+            continue
+        if line[:1] in (" ", "\t"):
+            if last_name == "set-cookie":
+                return True
+            continue
+        name, sep, _value = line.partition(":")
+        last_name = name.strip().lower() if sep else None
+    return False
+
+
 def _rule_cookies(ctx):
     """§3.1 八条 Cookie 规则：逐条独立判定，多值不合并。"""
     response = ctx.response
     if response is None:
+        for rule_id in _COOKIE_RULES:
+            ctx.na(rule_id)
         return                      # 不适用，不进 skipped（裁决 §B-F3）
 
     pairs = response.headers.get_all_raw("Set-Cookie")
@@ -703,12 +878,24 @@ def _rule_cookies(ctx):
             return
         return                      # 不适用
 
+    # 2026-11-06：Set-Cookie 有续行（obs-fold）时属性可能被拆到下一行，
+    # 此时任何「属性缺失」结论都不可靠 —— 整族 cookie 规则逐条记 skipped，
+    # 与上面 HAR 分支同构：既不说「没问题」，也不猜「有问题」。
+    if _has_folded_set_cookie(response):
+        for rule_id in _COOKIE_RULES:
+            ctx.skip(rule_id, _FOLDED_SET_COOKIE_REASON)
+        return
+
     valid = []
     for raw_name, raw_value in pairs:
         cookie = parse_set_cookie(raw_name, raw_value)
         if cookie.malformed:
             # 裁决 §A-8：畸形统一记一条 meta 记录，8 条规则不再各记一遍
             ctx.skip(PARSE_ERROR_RULE_ID, "Set-Cookie 缺少 name=value，不猜")
+            # 3BOT-03：只记 meta id 会让覆盖率看到 not-triggered，读成"没机会判"；
+            # 事实是"有 Set-Cookie 却解析失败"→ 逐条记 skipped。
+            for rule_id in _COOKIE_RULES:
+                ctx.skip(rule_id, "Set-Cookie 缺少 name=value，属性无法判定")
             continue
         valid.append(cookie)
 
@@ -716,8 +903,54 @@ def _rule_cookies(ctx):
         _judge_cookie(ctx, cookie)
 
 
+def _is_deletion_cookie(cookie: Cookie, as_of) -> bool:
+    """这条 Set-Cookie 是不是**删除指令**（`Max-Age=0` 或 `Expires` 已过期且值为空）。
+
+    1.6.0 F11：删除型 Cookie 没有可保护的对象——它让浏览器把已有的同名 Cookie 删掉。
+    对一条删除指令报「缺 HttpOnly / 缺 Secure / 缺 SameSite」是纯误报：
+    这条 Cookie 不会被存下来，也就没有可被脚本读取或明文发送的东西。
+
+    时间基准必须用 `ctx.as_of`（固定基准），不读当前时刻——否则同一份抓包隔天重跑
+    结论可能不一样。
+    """
+    # 值的部分**不参与**判定：RFC 6265 §5.3 第 11 步写得很清楚——
+    # Max-Age ≤ 0 或 Expires 已过 → 立即过期，与 value 是什么无关
+    # （`sid=x; Max-Age=0` 同样是删除指令，浏览器照删不误）。
+    max_age = cookie.get("max-age")
+    if max_age is not None:
+        try:
+            seconds = int(str(max_age).strip())
+        except (TypeError, ValueError):
+            # RFC 6265 §5.2.2：Max-Age 不是整数 → 该属性被忽略，落到 Expires。
+            seconds = None
+        if seconds is not None:
+            # RFC 6265 §5.3：**Max-Age 优先**——两个属性同时出现时只看 Max-Age，
+            # 完全不看 Expires。所以 `Max-Age=3600; Expires=1970` 这枚 cookie
+            # 还活 1 小时，**不是**删除指令（按"或"关系判会把它误当删除、四条都不报）。
+            return seconds <= 0
+    expires = cookie.get("expires")
+    if expires:
+        try:
+            moment = parsedate_to_datetime(expires.strip())
+        except (TypeError, ValueError, IndexError):
+            return False
+        if moment is None:
+            return False
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment <= as_of
+    return False
+
+
 def _judge_cookie(ctx, cookie: Cookie):
     """对一条 Set-Cookie 跑完全部 8 条判据（先统一标 checked，出信号再覆盖）。"""
+    # F11：删除指令没有可保护的对象 → 四条判定**一条都不标 checked**（覆盖率会记
+    # not-applicable）。不许记 clean：clean 读作"这枚 cookie 合规"，而它根本不会被存。
+    if _is_deletion_cookie(cookie, ctx.as_of):
+        for rule_id in _COOKIE_RULES:
+            ctx.na(rule_id)
+        return
+
     tier = session_name_tier(cookie.name)
     severity = session_name_severity(tier)
     who = {
@@ -730,20 +963,73 @@ def _judge_cookie(ctx, cookie: Cookie):
     for rule_id in _COOKIE_RULES:
         ctx.checked(rule_id)
 
+    # 2BOT-2：`Set-Cookie: sid=abc; =HttpOnly; Secure` 里 `=HttpOnly` 是畸形属性。
+    # 不能据此报「缺少 HttpOnly」（证据里明明有），也不能假装它存在（浏览器会忽略）。
+    # 受影响的那条规则记 skipped：既不与证据矛盾，也不下无依据的结论。
+    _bad_attrs = getattr(cookie, "malformed_attributes", ())
+    _unknown_attrs = set()
+    _attr_rule = {"httponly": "cookie.missing-httponly",
+                  "secure": "cookie.missing-secure",
+                  "samesite": "cookie.missing-samesite"}
+    for _token in _bad_attrs:
+        # 4-bot P4-4：一个畸形段里可能带多个词或引号（`=HttpOnly Secure`、
+        # `="HttpOnly"`）。只按整段比对会漏，落回"没声明"分支就与证据矛盾。
+        # 所以切词后逐个比对，任一词命中属性名就记 skip。
+        _words = [w.strip("'\"=;").lower() for w in _token.replace("'", " ").replace('"', " ").split()]
+        _hits = [w for w in _words if w in _attr_rule]
+        if not _hits:
+            _single = _token.lstrip("=").strip().strip("'\"").lower()
+            _hits = [_single] if _single in _attr_rule else []
+        for _candidate in _hits:
+            _unknown_attrs.add(_candidate)
+            ctx.skip(_attr_rule[_candidate],
+                     f"Set-Cookie 属性写法畸形（{_token}）：无法判定是否声明了 "
+                     f"{_candidate}，不猜")
+
     # cookie.missing-httponly
-    if not cookie.has("httponly"):
-        ctx.emit(
-            "cookie.missing-httponly", evidence=evidence, where="response",
-            header="Set-Cookie", severity=severity,
-            rationale=(
+    # 1.6.0 P0-2：文案分三类，因为**同一个"缺 HttpOnly"在三种 cookie 上处置完全不同**：
+    #   · CSRF 令牌（`_xsrf` / `csrftoken`）→ 前端必须用 JS 读出它回填请求头，
+    #     加 HttpOnly 会直接打断登录/提交。写"影响相对较低"会引导客户去补，
+    #     补完就坏 —— 这是最容易造成真实故障的一句误导。
+    #   · 统计/追踪类（`_ga` / `_fbp`…）→ 不是凭据，缺 HttpOnly 的收益取决于是否有 XSS，
+    #     属可选加固；档位由 actions.effective_action 按 severity=info 降 optional。
+    #   · 其余 → 保留原判，但把"名字不像会话凭据"标明是**按名字推断、未确认**。
+    #     E0：抓包里没有用途证据，不能把推断写成事实。
+    if "httponly" not in _unknown_attrs and not cookie.has("httponly"):
+        if _is_csrf_token_cookie_name(cookie.name):
+            # 只改文案，**不动 severity**：这类 cookie 的档位由 ignore 处置承载
+            # （IGNORE_REASONS["cookie.missing-httponly"] 写的就是这批），
+            # 名字仍是会话凭据级（medium）——"它是凭据，所以不能加 HttpOnly"，
+            # 而不是"它不重要"。降 severity 会让摘要里的凭据级信号凭空变少。
+            _httponly_severity = severity
+            _httponly_rationale = (
+                f"「{cookie.name}」是 CSRF 令牌 Cookie：前端必须用 JS 读出它再回填到请求头或表单，"
+                "**不能加 HttpOnly** —— 加了前端读不到 token，登录与提交会直接失败。"
+                "所以这条不是漏配，是有意不加；该防的是 CSRF 本身（SameSite + 服务端 token 校验）。"
+            )
+        elif _is_analytics_cookie_name(cookie.name):
+            _httponly_severity = "info"
+            _httponly_rationale = (
+                f"「{cookie.name}」按名字属统计/追踪类（名字推断，抓包未证实其用途），"
+                "不是登录态；缺 HttpOnly 的可利用面取决于该页面是否存在 XSS。"
+                "加 HttpOnly 无实际收益、也不影响统计上报，属可选加固。"
+            )
+        else:
+            _httponly_severity = severity
+            _httponly_rationale = (
                 f"{who}「{cookie.name}」没有 HttpOnly 属性，脚本可读"
                 + ("；名字属会话凭据，一旦被脚本读取影响更大。"
-                   if severity == "medium" else "；名字不像会话凭据，影响相对较低。")
-            ),
+                   if severity == "medium"
+                   else "；名字不像会话凭据（按名字推断，未确认），影响相对较低。")
+            )
+        ctx.emit(
+            "cookie.missing-httponly", evidence=evidence, where="response",
+            header="Set-Cookie", severity=_httponly_severity,
+            rationale=_httponly_rationale,
         )
 
     # cookie.missing-secure
-    if not cookie.has("secure"):
+    if "secure" not in _unknown_attrs and not cookie.has("secure"):
         ctx.emit(
             "cookie.missing-secure", evidence=evidence, where="response",
             header="Set-Cookie", severity=severity,
@@ -760,7 +1046,7 @@ def _judge_cookie(ctx, cookie: Cookie):
     # 而不是安静地当成"配过了"。两种处境的判法必须一致，否则同一份风险两套口径。
     _same_site_raw = cookie.get("samesite")
     _same_site = (_same_site_raw or "").strip().lower()
-    if _same_site not in ("strict", "lax", "none"):
+    if "samesite" not in _unknown_attrs and _same_site not in ("strict", "lax", "none"):
         _shown = (_same_site_raw or "").strip() or "（空值）"
         _why = (f"「{cookie.name}」的 SameSite 取值「{_shown}」无法识别，"
                 "浏览器会忽略该属性（等同于未设置）；现代浏览器默认按 Lax 处理，"
@@ -768,15 +1054,26 @@ def _judge_cookie(ctx, cookie: Cookie):
                 if _same_site_raw is not None else
                 f"「{cookie.name}」没有 SameSite 属性，跨站请求可能带上它"
                 "（浏览器默认策略因版本而异，不能当作已设置）。")
+        # 2-bot P2：属性存在但取值不可识别时，仍报「缺少 SameSite 属性」会与同一份
+        # 产物里的 skip_reason（「取值无法识别」）互斥——客户会去补一个已经写了的属性。
+        # 状态不变（浏览器忽略该属性 = 等同没有保护，仍是隐患），只把标题改成与事实一致。
         ctx.emit(
             "cookie.missing-samesite", evidence=evidence, where="response",
-            header="Set-Cookie", rationale=_why,
+            header="Set-Cookie",
+            title=("Set-Cookie 的 SameSite 取值无效（浏览器会忽略该属性）"
+                   if _same_site_raw is not None else None),
+            rationale=_why,
         )
 
     # cookie.samesite-none-without-secure
     same_site = cookie.get("samesite")
-    if same_site is not None and same_site.strip().lower() == "none" \
-            and not cookie.has("secure"):
+    if same_site is not None and same_site.strip().lower() not in ("strict", "lax", "none"):
+        # 3BOT-04：`SameSite="None"` 解析不出。旧实现什么都不做，规则落成 clean——
+        # 读起来像"这条 cookie 的 SameSite 没问题"，实际是"没解析出来"。
+        ctx.skip("cookie.samesite-none-without-secure",
+                 f"SameSite 取值「{same_site.strip()}」无法识别，无法判定跨站策略")
+    elif (same_site is not None and same_site.strip().lower() == "none"
+          and not cookie.has("secure")):
         ctx.emit(
             "cookie.samesite-none-without-secure", evidence=evidence,
             where="response", header="Set-Cookie",
@@ -939,7 +1236,7 @@ _RESPONSE_HEADER_RULES = (
 
 
 def _rule_response_headers(ctx):
-    """§3.2 十一条响应头规则。响应缺失 → 全部不适用（不进 skipped）。"""
+    """§3.2 响应头安全项规则。响应缺失 → 全部不适用（不进 skipped）。"""
     if ctx.response is None:
         return
     _rule_hsts(ctx)
@@ -968,6 +1265,8 @@ def _rule_hsts(ctx):
     """
     response = ctx.response
     if ctx.https_hint is False:
+        ctx.na("header.missing-hsts")
+        ctx.na("header.hsts-short-max-age")
         return                      # 明文：两条都 not-applicable，不标 checked
     if ctx.https_hint is None:
         # X1：未知 ≠ 检查过。clean 会让覆盖审计把没查过的算成查过了
@@ -981,6 +1280,7 @@ def _rule_hsts(ctx):
             ctx.emit(
                 "header.missing-hsts", evidence=response.start_line,
                 where="response", header="Strict-Transport-Security",
+                title="HSTS 未声明（响应里没有这个头）",
                 rationale=(
                     "已知是 HTTPS 响应，该头整行不存在（Strict-Transport-Security）："
                     "无法告诉浏览器后续强制走 HTTPS。证据取本响应起始行。"
@@ -997,6 +1297,20 @@ def _rule_hsts(ctx):
     value, _, line = found
     match = _HSTS_MAX_AGE_RE.search(value)
     if not match:
+        # P0-3：头存在但**无法解析出 max-age**（空值 / `max-age=abc` / 只写
+        # includeSubDomains）时，浏览器按 RFC 6797 §6.1 把它当"不存在"处理——
+        # 也就是 HSTS 保护没生效。原来这里只 skip 兄弟规则就 return，
+        # missing-hsts 停在 checked → 覆盖率读成 clean（"检查过、没问题"）。
+        ctx.emit(
+            "header.missing-hsts", evidence=line, where="response",
+            header="Strict-Transport-Security", severity="low",
+            title="HSTS 已声明但无效（无可解析的 max-age）",
+            rationale=(
+                "Strict-Transport-Security 存在，但里面没有可解析的 max-age："
+                "RFC 6797 §6.1 要求 UA 忽略不合规的策略头，等同没有下发 HSTS。"
+                "要生效必须写成 `max-age=<秒数>`（例如 `max-age=31536000`）。"
+            ),
+        )
         ctx.skip("header.hsts-short-max-age", "HSTS 缺少可解析的 max-age")
         return
     ctx.checked("header.hsts-short-max-age")
@@ -1006,6 +1320,7 @@ def _rule_hsts(ctx):
         ctx.emit(
             "header.missing-hsts", evidence=line, where="response",
             header="Strict-Transport-Security", severity="low",
+            title="HSTS 被显式关闭（max-age=0）",
             rationale=(
                 "Strict-Transport-Security 的 max-age=0：这等于**删除**已下发的策略，"
                 "与不设该头等价（显式关闭不是配置正确）。"
@@ -1231,6 +1546,7 @@ def _rule_xss_protection(ctx):
     response = ctx.response
     pairs = response.headers.get_all_raw("X-XSS-Protection")
     if not pairs:
+        # 观测对象（该头）没出现 → not-triggered，与 cookie/CSP 同口径。
         return                      # 缺它不算问题 → 不适用，不进 skipped
     ctx.checked("header.x-xss-protection-legacy")
     raw_name, raw_value = pairs[0]
@@ -1269,6 +1585,7 @@ def _rule_h2_connection_specific(ctx):
     response = ctx.response
     version = (getattr(response, "version", "") or "").upper()
     if not version.startswith("HTTP/2"):
+        ctx.na("header.h2-connection-specific")
         return                      # 不是 h2 → 本条不适用（不标 checked）
     ctx.checked("header.h2-connection-specific")
     for name in H2_FORBIDDEN_HEADERS:
@@ -1290,11 +1607,47 @@ def _rule_h2_connection_specific(ctx):
             )
 
 
+_CSP_DIRECTIVES = frozenset({
+    "default-src", "script-src", "script-src-elem", "script-src-attr",
+    "style-src", "style-src-elem", "style-src-attr", "img-src", "font-src",
+    "connect-src", "media-src", "object-src", "frame-src", "child-src",
+    "worker-src", "manifest-src", "prefetch-src", "fenced-frame-src",
+    "navigate-to", "form-action", "frame-ancestors", "base-uri", "sandbox",
+    "report-uri", "report-to", "upgrade-insecure-requests",
+    "block-all-mixed-content", "require-sri-for", "plugin-types",
+    "trusted-types", "require-trusted-types-for",
+})
+
+# 4-bot A1：只写上报指令的 CSP 不产生任何限制，不能算"有可用策略"。
+_CSP_REPORTING_ONLY = frozenset({"report-uri", "report-to"})
+_CSP_ENFORCING_DIRECTIVES = _CSP_DIRECTIVES - _CSP_REPORTING_ONLY
+
+
+def _csp_has_valid_directive(value: str) -> bool:
+    """这条 CSP 值里是否**至少有一条能真正限制来源的指令**（3BOT-r2b + 4-bot A1）。
+
+    `Content-Security-Policy: not-a-directive` 在旧实现里算"有头"→ 判 clean，
+    可浏览器解析不出任何指令，等于拿到空策略。头存在不等于策略生效。
+
+    4-bot A1：`report-uri` / `report-to` 是**上报指令**，不限制任何来源。
+    整条 CSP 只写 `report-uri /csp-report` 时浏览器照样不拦脚本 →
+    拿得到指令 ≠ 有策略。所以只有 ENFORCING 集合里的指令才算可用。
+    """
+    for part in (value or "").split(";"):
+        words = part.split()
+        if words and words[0].lower() in _CSP_ENFORCING_DIRECTIVES:
+            return True
+    return False
+
+
 def _rule_csp_gap(ctx):
     """§2.6-R2/R4（G2/G3/G8/G9）：没有强制 CSP 的三种情形。"""
     response = ctx.response
     applicable, note = _csp_applicable(response)
     if not applicable:
+        for rule_id in ("header.csp-missing", "header.csp-report-only-only",
+                        "header.csp-wildcard-allowlist"):
+            ctx.na(rule_id)
         return                      # 不适用 → not-applicable，不进 skipped
     enforced_values = _csp_values(response.headers, ctx.line_of)
     report_only_values = [
@@ -1303,6 +1656,8 @@ def _rule_csp_gap(ctx):
         response.headers.get_all_raw("Content-Security-Policy-Report-Only")
     ]
     has_nonempty = any(value != "" for value, _, _ in enforced_values)
+    has_usable = any(_csp_has_valid_directive(value)
+                     for value, _, _ in enforced_values if value)
     if not enforced_values and report_only_values:
         # G2：CSP 完全不存在 + 有 RO → 只报 R4（R2 留给「完全没有任何 CSP」）
         ctx.checked("header.csp-missing")
@@ -1316,11 +1671,19 @@ def _rule_csp_gap(ctx):
             ),
         )
         return
-    if has_nonempty:
+    if has_usable:
         ctx.checked("header.csp-missing")
+        # 4-bot A2：有可用 CSP 时 RO 规则也必须给结论，否则「有 RO 头」与
+        # 「没有 RO 头」两份事实相反的输入会落到同一个状态（都是 not-triggered）。
+        #   有 RO 头 → 判过（clean）；没有 RO 头 → 保持 not-triggered（观测对象没出现）。
+        if report_only_values:
+            ctx.checked("header.csp-report-only-only")
         return
     ctx.checked("header.csp-missing")
-    empty_note = ("头存在但值为空，等效于没有策略。" if enforced_values else "")
+    empty_note = (
+        "头存在但值为空，等效于没有策略。" if enforced_values and not has_nonempty else
+        "头存在但没有一条浏览器能识别的指令，整条策略会被忽略，等效于没有策略。"
+        if enforced_values else "")
     ctx.emit(
         "header.csp-missing", evidence=response.start_line, where="response",
         header="Content-Security-Policy",
@@ -1362,6 +1725,7 @@ def _rule_csp_wildcard(ctx):
     severe, mild = [], []
     evidence_line = None
     hit_from_report = False
+    hit_header = "Content-Security-Policy"
     for value, _raw_name, line in list(values) + list(report_values):
         is_report_value = (value, _raw_name, line) in list(report_values)
         for directive in value.split(";"):
@@ -1379,13 +1743,15 @@ def _rule_csp_wildcard(ctx):
                     mild.append(mark)
                 if evidence_line is None:
                     evidence_line = line
+                    # P2-7：header 跟随命中值（Report-Only 里的弱来源不许记到强制头上）
+                    hit_header = _raw_name
                     hit_from_report = is_report_value
     if not severe and not mild:
         return
     hits = severe + mild
     ctx.emit(
         "header.csp-wildcard-allowlist", evidence=evidence_line, where="response",
-        header="Content-Security-Policy",
+        header=hit_header,
         severity="info" if (hit_from_report or not severe) else "medium",
         rationale=(
             "CSP 里出现通配来源：" + "、".join(hits)
@@ -1404,6 +1770,7 @@ def _rule_permissions_policy(ctx):
     response = ctx.response
     applicable, note = _csp_applicable(response)
     if not applicable:
+        ctx.na("header.missing-permissions-policy")
         return
     pairs = response.headers.get_all_raw("Permissions-Policy")
     ctx.checked("header.missing-permissions-policy")
@@ -1436,6 +1803,18 @@ _SAFE_CROSS_ORIGIN = ("same-origin", "same-origin-allow-popups", "require-corp",
                       "credentialless", "same-site", "cross-origin")
 
 
+# 1.6.0 §7.13：标题里的"形态断言"必须与本规则的前提同源。
+# 三条跨域头共用同一个 emit helper，但门槛不同：COOP / COEP 只判 HTML 文档，
+# CORP 只判「非 HTML 的 2xx 资源」。形态词集中放这里，由调用点显式传入 ——
+# helper 不承担"猜自己是谁"的责任，测试也从这张表取"门"，两边不会各写一份。
+# 值 = (门, 形态词)：门给守卫判据用（html / non-html），形态词给 title 用。
+CROSS_ORIGIN_TITLE_TYPE = {
+    "header.missing-coop": ("html", "HTML 响应未声明"),
+    "header.missing-coep": ("html", "HTML 响应未声明"),
+    "header.missing-corp": ("non-html", "非 HTML 资源未声明"),
+}
+
+
 def _first_value_segment(value: str) -> str:
     """U1：按 ``;`` 切出第一段（参数段不进判定），照抄 _rule_xss_protection 的写法。"""
     return (value or "").split(";", 1)[0].strip().lower()
@@ -1463,7 +1842,26 @@ def _coep_requires_corp(pairs) -> bool:
     return False
 
 
-def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity):
+def _why_without_absence_prefix(why):
+    """去掉 `why` 开头那句「COOP 缺失：」——头在包里时它是假话。
+
+    这套 why 文案是给「头不存在」写的首句；头存在但无效（unsafe-none / 空值）时，
+    正文后面会说明「该头写的是 X」，但**首句仍然在说缺失**，就是今晚抓了一整轮的
+    「首句假话、更正留在后面」。
+    """
+    for prefix in ("COOP 缺失：", "COEP 缺失：", "CORP 缺失："):
+        if why.startswith(prefix):
+            return why[len(prefix):]
+    return why
+
+
+def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, severity,
+                               type_word):
+    """`type_word` = 本规则前提允许的形态词（`HTML 响应` / `非 HTML 资源`），由调用点传入。
+
+    1.6.0 §7.13：CORP 的门是 `is_2xx and not is_html`，写死「HTML 响应」与自家前提互斥；
+    形态词必须跟着门槛走，所以由调用点声明，helper 不再自己拼。
+    """
     pairs = response.headers.get_all_raw(header_name)
     off_pair = None
     for name, value in pairs or ():
@@ -1471,20 +1869,41 @@ def _emit_cross_origin_missing(ctx, response, header_name, rule_id, why, note, s
             off_pair = (name, value)
             break
     if off_pair is not None:
+        # 1.6.0：title 必须分形态。头就在包里却写「响应缺少…」，是报告里最容易被单独
+        # 截取的一句假话（目录、JSON 的 title 字段、客户转发截图取的都是它）。
         ctx.emit(
             rule_id, evidence=ctx.line_of(off_pair[0], off_pair[1]),
             where="response", header=off_pair[0], severity=severity,
-            rationale=(why + f"该头写的是 {off_pair[1].strip()}：它是非空值，"
-                      "但语义上等于关闭这项保护（与不设这个头等价）。"
-                      "只按头名与值匹配，未做完整语义解析。"),
+            title=f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
+                  "（等价于关闭）",
+            # 1.6.0：这句原来的写法是「存在但未生效：+ 缺 COOP 的理由」——
+            # 把"没配"的理由套到"配了但关掉"的头上。最坏的一句是"缺 COOP 会让
+            # 跨源隔离白配"：这个头**就在包里**，报告却说他缺，客户一查就是假话。
+            # 现在按形态重写：先承认已声明，再讲值等价于关闭；有 COEP 时把
+            # "两个头必须成对"这个真实理由单列，不用"缺"来表述。
+            rationale=(
+                f"{header_name} 已声明为 {_first_value_segment(off_pair[1])}"
+                "（等价于关闭），当前未生效。"
+                + ("理由 2 条：①该值是非空值，但语义上等于关闭这项保护"
+                   "（与不设这个头等价）；"
+                   "②本响应同时配置了 COEP，而跨源隔离要求两个头成对生效 —— "
+                   "COOP 这一侧未生效，隔离白配。"
+                   if severity == "medium" else
+                   "该值是非空值，但语义上等于关闭这项保护（与不设这个头等价）。")
+                + "只按头名与值匹配，未做完整语义解析。"
+            ),
         )
         return
     empty_note = ("该头存在但值为空，等效于未设置。" if pairs else "")
     ctx.emit(
         rule_id, evidence=response.start_line, where="response",
         header=header_name, severity=severity,
-        rationale=why + empty_note + "证据取本响应起始行。" + note
-        + "只按头名与值匹配，未做完整语义解析。",
+        title=(f"{header_name} 存在但值为空（等效于未声明）" if pairs
+               else f"{type_word} {header_name}"),
+        rationale=((why if not pairs else
+                    f"{header_name} 存在但值为空：" + _why_without_absence_prefix(why))
+                   + empty_note + "证据取本响应起始行。" + note
+                   + "只按头名与值匹配，未做完整语义解析。"),
     )
 
 
@@ -1502,6 +1921,10 @@ def _rule_cross_origin(ctx):
     is_html = _response_is_html(response.headers)
     applicable, note = _csp_applicable(response)
 
+    if not applicable:
+        # 非 HTML / 无正文响应：COOP、COEP 两条前提不成立 → 主动判定的不适用。
+        ctx.na("header.missing-coop")
+        ctx.na("header.missing-coep")
     if applicable:
         coep_effective = _header_is_effective(
             response, "Cross-Origin-Embedder-Policy")
@@ -1518,9 +1941,12 @@ def _rule_cross_origin(ctx):
                 reason = why + ("本响应已经配置了 COEP：缺 COOP 会让跨源隔离白配"
                                 "（两个头必须成对才生效），因此这一条按 medium 处理。")
             _emit_cross_origin_missing(ctx, response, header_name, rule_id, reason,
-                                       note, severity)
+                                       note, severity,
+                                       CROSS_ORIGIN_TITLE_TYPE[rule_id][1])
 
     # CORP：非 HTML 的 2xx 资源才判；HTML → not-applicable
+    if not (is_2xx and not is_html):
+        ctx.na("header.missing-corp")
     if is_2xx and not is_html:
         header_name, rule_id, why = _CROSS_ORIGIN_HEADERS[2]
         ctx.checked(rule_id)
@@ -1535,7 +1961,8 @@ def _rule_cross_origin(ctx):
                          "会被浏览器直接拒绝加载（页面会缺图、缺脚本）——这不是"
                          "「少一层加固」，而是会立刻暴露的功能故障。")
             _emit_cross_origin_missing(ctx, response, header_name, rule_id, why,
-                                       extra, "info")
+                                       extra, "info",
+                                       CROSS_ORIGIN_TITLE_TYPE[rule_id][1])
 
 
 _XCDP_BLACKLIST = ("all", "by-content-type", "by-ftp-filename")
@@ -1552,6 +1979,7 @@ def _rule_cross_domain_policies(ctx):
     value_pairs = response.headers.get_all_raw(
         "X-Permitted-Cross-Domain-Policies")
     if not value_pairs:
+        # 观测对象没出现 → not-triggered。
         return                      # not-applicable，不报
     raw_name, raw_value = value_pairs[0]
     line = ctx.line_of(raw_name, raw_value)
@@ -1586,7 +2014,8 @@ def _rule_csp(ctx):
     raw_pairs = [(name, value, False) for name, value in enforced_pairs] + [
         (name, value, True) for name, value in report_pairs]
     if not raw_pairs:
-        return                      # 不适用，不进 skipped
+        # 没有任何 CSP 头 = 该规则的观察对象没出现 → not-triggered（不是"不适用"）。
+        return                      # 观察对象未出现，不标 checked
     ctx.checked("header.weak-csp")
     severe_hits = []
     mild_hits = []
@@ -1602,7 +2031,9 @@ def _rule_csp(ctx):
                 continue
             directive_name = tokens[0].lower()
             for token in tokens[1:]:
-                bare = token.strip().strip("'\"")
+                # P1-6：CSP 关键字按 ASCII 不区分大小写（真浏览器实测：
+                # `'UNSAFE-INLINE'` 照样允许内联脚本）。不 lower() 就是假干净。
+                bare = token.strip().strip("'\"").lower()
                 if bare not in WEAK_CSP_KEYWORDS:
                     continue
                 mark = f"{directive_name}:{bare}"
@@ -1611,7 +2042,10 @@ def _rule_csp(ctx):
                 else:
                     mild_hits.append(mark)
                 if hit_line is None:
+                    # P2-7：header 必须跟着**命中的那一行**走。弱策略在
+                    # `-Report-Only` 里时，记到强制头上会让客户去改错地方。
                     hit_line = ctx.line_of(pair_name, pair_value)
+                    raw_name = pair_name
                 if not from_report_only:
                     hit_from_report = False
 
@@ -1665,7 +2099,8 @@ def _rule_cors(ctx):
     response = ctx.response
     pairs = response.headers.get_all_raw("Access-Control-Allow-Origin")
     if not pairs:
-        return                      # 三条都不适用，不进 skipped
+        # 观测对象（ACAO 头）没出现 → not-triggered，与 cookie/CSP 同口径。
+        return                      # 观测对象未出现，不标 checked
     acao, acao_name, acao_line = ctx.first_value(
         response.headers, "Access-Control-Allow-Origin",
         "header.cors-wildcard-with-credentials",
@@ -1694,12 +2129,19 @@ def _rule_cors(ctx):
         )
 
     if acao.strip() == "null":
+        # P1-5：`null` + 允许凭据时，任意页面可用 sandbox iframe（Origin 为 null）
+        # 携带 Cookie 读取该响应 —— 与「跨站反射 + 凭据」同一量级，不能与
+        # 「不带凭据的 null」同档。
         ctx.emit(
             "header.cors-null-origin", evidence=acao_line, where="response",
-            header=acao_name,
+            header=acao_name, severity="high" if allows_credentials else "medium",
             rationale=(
                 "Access-Control-Allow-Origin: null 会放行 sandbox iframe / "
                 "本地文件等 null 来源。"
+                + ("并同时允许凭据（Access-Control-Allow-Credentials: true）："
+                   "任意页面都能用 sandbox iframe 让受害者浏览器带上 Cookie 读取该响应。"
+                   if allows_credentials
+                   else "未允许凭据，攻击者读不到带凭据的响应。")
             ),
         )
 
@@ -1716,9 +2158,26 @@ def _rule_cors(ctx):
         return
 
     ctx.checked("header.cors-reflect-origin")
-    if acao.strip() != origin.strip() or not allows_credentials:
+    if acao.strip() != origin.strip():
         return
     cross_site = origin_host != request_host
+    if not allows_credentials:
+        # P1-4：反射任意来源但**不放凭据**时，浏览器仍会把该响应交给发起页读取
+        # （只是不带 Cookie）→ 任何站点都可跨源读这份响应。原实现直接 return，
+        # coverage 还记成 clean，等于"看过、没问题"，与事实相反。
+        # 读不到用户专属数据，所以是 low（跨站）/ info（同源反射自身）。
+        ctx.emit(
+            "header.cors-reflect-origin", evidence=acao_line, where="response",
+            header=acao_name, severity="low" if cross_site else "info",
+            rationale=(
+                f"ACAO 值等于请求 Origin「{origin.strip()}」，但未允许凭据："
+                + ("其他站点可以让受害者的浏览器读取这份响应（不含 Cookie），"
+                   "内容若与用户无关则影响有限；一旦加上 "
+                   "Access-Control-Allow-Credentials: true 会升级为跨站读凭据。"
+                   if cross_site else "同源反射自身，单独看无跨站读取。")
+            ),
+        )
+        return
     ctx.emit(
         "header.cors-reflect-origin", evidence=acao_line, where="response",
         header=acao_name, severity="high" if cross_site else "info",
@@ -1809,6 +2268,8 @@ def _rule_referrer_policy(ctx):
     """
     response = ctx.response
     if not _response_is_html(response.headers):
+        # D11：JSON / 纯文本等非 HTML 响应不需要 Referrer-Policy → 主动判定的不适用。
+        ctx.na("header.missing-referrer-policy")
         return
     found = ctx.first_value(response.headers, "Referrer-Policy",
                             "header.missing-referrer-policy")
@@ -1878,13 +2339,30 @@ def _decompress_body(response):
     return out.decode("utf-8", "replace"), None
 
 
-def _raw_header_line(response, name):
-    """取**输入里那一行**原文（evidence 必须是输入子串）。"""
+def _raw_header_line(carrier, name, value=None):
+    """取**输入里那一行**原文（evidence 必须是输入子串）。
+
+    ``carrier`` 可以是 response/request，也可以是 headers 对象本身。
+    给了 ``value`` 时按"值相同（忽略首尾空白）"挑那一条——同名头出现多次时
+    （例如两条 ``Cookie``），只有这样才能取到**真正命中的那一行**，
+    而不是文件里第一条同名头。返回的行保留原始空格（``Cookie:   sid=abc``）。
+    """
+    headers = getattr(carrier, "headers", carrier)
     lowered = name.lower()
-    for line in response.headers.raw_lines:
-        if line.split(":", 1)[0].strip().lower() == lowered:
+    wanted = None if value is None else value.strip()
+    fallback = None
+    for line in headers.raw_lines:
+        head, _, tail = line.partition(":")
+        if head.strip().lower() != lowered:
+            continue
+        if wanted is None:
             return line
-    return response.start_line
+        if tail.strip() == wanted:
+            return line
+        fallback = fallback or line
+    if fallback is not None:
+        return fallback
+    return getattr(carrier, "start_line", "")
 
 
 def _secret_in_text(text):
@@ -1981,6 +2459,9 @@ def _rule_cache_on_sensitive(ctx):
     explicit_cookies = [
         cookie for cookie in explicit_cookies
         if not cookie.malformed and is_explicit_session_name(cookie.name)
+        # F11：删除指令不是"下发了会话 Cookie"，它让浏览器把同名 Cookie 删掉。
+        # 把它算进来就会对一条不会被存下来的 Cookie 报"可能被缓存留存"。
+        and not _is_deletion_cookie(cookie, ctx.as_of)
     ]
     body_line = _sensitive_body_line(response)
 
@@ -2050,13 +2531,19 @@ def _rule_cache_on_sensitive(ctx):
     if not _response_has_body(response):
         return
     # X5：只有会话类 Cookie 才算「已认证」——分析类（_ga/_gid/_fbp/cfz_*）每个请求都有，
-    # 认了就会把规则稀释成背景噪声
-    raw_name, raw_value = cookie_pairs[0]
+    # 认了就会把规则稀释成背景噪声。
+    # P2-9①：**遍历全部 Cookie 头**，不再只看第一条 —— 会话 Cookie 在第二条时
+    # 原实现零命中、coverage 还记成 clean（"看过、没问题"）。
     session_cookie = None
-    for pair in re.split(r";\s*", raw_value):
-        name = pair.split("=", 1)[0].strip()
-        if name and is_explicit_session_name(name):
-            session_cookie = name
+    hit_pair = None
+    for raw_name, raw_value in cookie_pairs:
+        for pair in re.split(r";\s*", raw_value):
+            name = pair.split("=", 1)[0].strip()
+            if name and is_explicit_session_name(name):
+                session_cookie = name
+                hit_pair = (raw_name, raw_value)
+                break
+        if session_cookie:
             break
     if session_cookie is None:
         return
@@ -2066,8 +2553,11 @@ def _rule_cache_on_sensitive(ctx):
     ctx.emit(
         # 裁决 §E-S1：where = evidence 的来源侧。这条的判定对象是响应（缺 no-store），
         # 但证据取自请求的 Cookie 行，所以 where="request"，并在 rationale 里说清两者关系。
-        "header.cache-on-sensitive", evidence=f"{raw_name}:{raw_value}",
-        where="request", header=raw_name, severity=("low" if user_data else "info"),
+        # P2-9②：证据必须取**原始那一行**（`Cookie:   sid=abc` 三个空格也要保留），
+        # 拼 `f"{name}:{value}"` 会让客户在文件里搜不到。
+        "header.cache-on-sensitive",
+        evidence=_raw_header_line(request, hit_pair[0], hit_pair[1]),
+        where="request", header=hit_pair[0], severity=("low" if user_data else "info"),
         rationale=(
             f"带会话类 Cookie「{session_cookie}」的 GET 未禁缓存："
             "判定针对响应缺 Cache-Control: no-store，"
@@ -2095,6 +2585,10 @@ def _rule_request_side(ctx):
     """§3.3 四条请求侧规则。请求缺失 → 全部不适用（不进 skipped）。"""
     request = ctx.request
     if request is None:
+        # 没有请求 = 规则定义域不含这份输入 → 主动判定的不适用（不是"没触发"）。
+        for rule_id in ("request.get-with-body", "request.cookie-over-http",
+                        "request.sensitive-param-in-url"):
+            ctx.na(rule_id)
         return
 
     target = request.target
@@ -2146,6 +2640,7 @@ def _rule_request_side(ctx):
     cookie_found = ctx.first_value(request.headers, "Cookie",
                                    "request.cookie-over-http")
     if cookie_found is None:
+        ctx.na("request.cookie-over-http")
         return                      # 不适用
     if ctx.https_hint is None:
         ctx.skip("request.cookie-over-http", "未知是否 HTTPS")
@@ -2166,20 +2661,19 @@ def _rule_sensitive_param(ctx, target):
     for key, value, has_equal in target.query_pairs:
         if not key or not value:
             continue
-        tier = session_name_tier(key)
+        tier = url_param_tier(key)
         if tier == "plain":
             continue
         evidence = f"{key}={value}" if has_equal else key
         ctx.emit(
             "request.sensitive-param-in-url", evidence=evidence, where="request",
-            severity=session_name_severity(tier),
+            severity="medium" if tier in ("credential", "multi") else "low",
             rationale=(
                 f"查询串键名「{key}」命中"
-                + {
-                    "explicit": "显式会话名单",
-                    "multi": "多个会话名单词（段名命中 ≥2）",
-                    "segment": "会话名单词（段名命中 1 个）",
-                }[tier]
+                + {"credential": "URL 里的凭据类参数名（与 Cookie 名表分开，两套命名习惯不同）",
+                   "short-lived": "短生命周期参数（CSRF/XSRF/code），出现在 URL 里属常态，档位降为 low",
+                   "multi": "多个会话名单词（段名命中 ≥2）",
+                   "segment": "会话名单词（段名命中 1 个，非显式凭据名）"}[tier]
                 + "且值非空：此类值会进浏览器历史、代理日志与 Referer。"
             ),
         )
@@ -2403,7 +2897,14 @@ def _counters(findings) -> dict:
 def _coverage(status, enabled) -> dict:
     """覆盖率：每条**启用**的规则恰好一个状态（裁决 §B-F3）。
 
-    未在状态表里出现的启用规则 = 本份报文的任何事务都没触发它的判据 → ``not-applicable``。
+    未在状态表里出现的启用规则，分两种**不能混**的情况：
+
+    - ``not-triggered``：本次输入**根本没有触发该规则的判据**
+      （例如整份报文没有 Set-Cookie，cookie 规则就没机会判）。
+    - ``not-applicable``：规则的前提被**主动判定为不满足**
+      （例如非 HTML 响应上的 CSP 规则）。必须由判据显式调 ``ctx.na(rule_id)``。
+
+    两者都不等于 ``clean``——把"没机会判"或"确认不适用"读成"没问题"正是本次要堵的洞。
     """
     coverage = {}
     for rule_id in RULE_IDS:
@@ -2415,9 +2916,13 @@ def _coverage(status, enabled) -> dict:
         elif "skipped" in marks:
             coverage[rule_id] = "skipped"
         elif "checked" in marks:
+            # clean 优先于 na：同一批里既有"判过且无问题"又有"不适用"时，
+            # 不能把"判过"降级成"没判"。
             coverage[rule_id] = "clean"
-        else:
+        elif "na" in marks:
             coverage[rule_id] = "not-applicable"
+        else:
+            coverage[rule_id] = "not-triggered"
     return coverage
 
 

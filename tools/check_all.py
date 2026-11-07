@@ -62,6 +62,110 @@ INLINE_LABELS = (
 # 其中 `--skip-slow` 时允许不跑的（只有全量用例）
 INLINE_SLOW = ("全量用例",)
 
+# ── HERMES-01（P0）修法：期望项必须是**静态字面表** ──────────────────────────
+# 原实现把 `discover_gates()` 的结果当期望集，于是"把登记项和执行项一起删掉"
+# （删掉一个 gate 脚本、或抹掉它的 GATE_LABEL）会让 declared 与 executed
+# **同时缩水**，差集为空 → 全绿。**门禁自己给自己出题**，这正是 P0。
+# 现在：期望集是人维护的字面表，被测对象（tools/*.py 的 GATE_LABEL）不能证明它。
+EXPECTED_GATES = (
+    "渲染基线 --check",
+    "四节守恒探针",
+    "结论与聚合探针",
+    "发布件一致性",
+    "PDF 可导出（Chrome 可用）",
+    "独立验收探针",
+)
+# 慢项：`--skip-slow` 时这两项都不跑（全量用例是 inline，独立验收探针是 gate）
+EXPECTED_SLOW = ("全量用例", "独立验收探针")
+
+# 指纹 = 对**静态期望集**排序后取 sha256。它不是从 discover_gates() 算出来的：
+# 想改期望集，必须同时改这个常量 —— 一处改动变成两处，评审看得见。
+EXPECTED_FINGERPRINT = (
+    "d9c1af98e27be51e7602899985fd75c03578693d07b61a1f2bb64ce282990ac0"
+)
+
+# ── 门禁目录重定向必须**显式授权**（4-bot E1 / 2-bot 逃逸③，P1）────────────
+# 只靠 `CYBERMATE_TOOLS_DIR` 一个环境变量就能把 6 个门禁全换成空壳脚本，
+# 而门禁照样打印「全部通过（10 项）」——指纹按设计不覆盖 tools/*.py，挡不住。
+# 现在：重定向到非默认目录必须**同时**给 `--allow-stub-tools`，否则直接红。
+DEFAULT_TOOLS = (ROOT / "tools")
+
+# 项数下限：**按 flag 组合写死的字典**，不从期望表派生（4-bot E2）。
+# 派生的问题：改期望表时下限跟着降，于是"删两项 + 同步指纹"能静默通过。
+# 字典是独立字面量——少一项就与字典对不上，与指纹互为第二意见。
+MIN_ITEMS_BY_FLAGS = {
+    (False, False): 11,   # 无 flag
+    (True, False): 10,    # --skip-tests
+    (False, True): 9,     # --skip-slow
+    (True, True): 9,      # 两者
+}
+
+
+def expected_labels(*, skip_slow=False, skip_tests=False):
+    """按 flags 算出**应该跑**的项（来自静态表，不看被测目录）。"""
+    skip = set()
+    if skip_slow:
+        skip.update(EXPECTED_SLOW)
+    if skip_tests:
+        skip.add("全量用例")          # --skip-tests 只跳全量用例
+    return {label for label in list(INLINE_LABELS) + list(EXPECTED_GATES)
+            if label not in skip}
+
+
+def verify_registry(executed, *, skip_slow=False, skip_tests=False):
+    """登记自检：返回 ``(ok, 明细列表)``。
+
+    三条独立判据，任一不成立即红：
+      ① 期望的每一项都执行过（少了 → 红）
+      ② 执行过的每一项都在期望表里（多了 → 红，新增门禁必须登记）
+      ③ 期望集指纹与常量一致 + 执行项数不低于 MIN_ITEMS（第二意见，防"两张表一起改"）
+    """
+    import hashlib
+
+    executed_list = list(executed)
+    executed_set = set(executed_list)
+    expected = expected_labels(skip_slow=skip_slow, skip_tests=skip_tests)
+    problems = []
+
+    missing = sorted(expected - executed_set)
+    if missing:
+        problems.append(f"登记了但没执行：{missing}")
+    extra = sorted(executed_set - expected)
+    if extra:
+        problems.append(f"执行了但没登记：{extra}（新增门禁必须写进 EXPECTED_GATES）")
+    if len(executed_list) != len(executed_set):
+        problems.append("同名检查出现两次（会掩盖其中一项失败）")
+
+    fingerprint = hashlib.sha256(
+        "\n".join(sorted(list(INLINE_LABELS) + list(EXPECTED_GATES))).encode("utf-8")
+    ).hexdigest()
+    if fingerprint != EXPECTED_FINGERPRINT:
+        problems.append(
+            f"期望集指纹不符（算得 {fingerprint[:12]}…，常量 {EXPECTED_FINGERPRINT[:12]}…）"
+            "：有人改了期望表却没同步常量，或改了常量没说明理由")
+    floor = MIN_ITEMS_BY_FLAGS[(bool(skip_tests), bool(skip_slow))]
+    if len(executed_list) != floor:
+        problems.append(
+            f"执行项数 {len(executed_list)} != 该 flag 组合的下限 {floor}"
+            "（少跑或多跑都要说明，不许静默变数字）")
+    return (not problems), problems
+
+
+def registry_problems(executed, discovered, *, skip_slow=False, skip_tests=False):
+    """把登记自检的全部判据集中到一处（main 与 `CYBERMATE_REGISTRY_ONLY` 共用）。"""
+    _, problems = verify_registry(
+        list(executed), skip_slow=skip_slow, skip_tests=skip_tests)
+    # 第二意见：自动发现的 gate 必须全部在静态表里，静态表里的也必须都能被发现。
+    # 删掉一个 gate 脚本时 executed 与 discovered 会一起缩水，只有这条抓得住。
+    unregistered = sorted(set(discovered) - set(EXPECTED_GATES))
+    if unregistered:
+        problems.append(f"发现到未登记的门禁：{unregistered}")
+    # **不按 flag 剔除慢项**——"这一项本轮不跑"和"这一项的文件没了"是两件事。
+    missing_scripts = sorted(set(EXPECTED_GATES) - set(discovered))
+    if missing_scripts:
+        problems.append(f"期望的门禁在 tools/ 里找不到（被删或改名）：{missing_scripts}")
+    return problems
+
 
 def discover_gates():
     """扫描 tools/*.py 里带 `GATE_LABEL` 的脚本，返回执行计划（按 GATE_ORDER 排序）。
@@ -131,10 +235,36 @@ def check_inline_items(self_path=None):
     return problems
 
 
-def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
+def failure_lines(text: str) -> list:
+    """从子进程输出里提取失败用例名（`FAIL:` / `ERROR:` 行）。
+
+    HERMES-10：判红时只回显末两行会把失败用例名截掉，下一个人只能重跑一遍全量。
+    """
+    names = []
+    for line in (text or "").splitlines():
+        stripped = line.strip()
+        if stripped.startswith("FAIL: ") or stripped.startswith("ERROR: "):
+            head = stripped.split(":", 1)[1].strip()
+            names.append(head.split(" (")[0].strip() or head)
+    return names
+
+
+def run(name, cmd, *, cwd=ROOT, ok_codes=(0,), scan_fail_lines=False):
     proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
     ok = proc.returncode in ok_codes
+    # 守卫的失败表达方式原先只有退出码，但**从没写进契约**：实测一个只
+    # `print("[FAIL]")` 却 `exit 0` 的 gate 会被记成 PASS（2-bot 打穿，P1）。
+    # 这里两种表达都认：退出码非零 **或** 自己 stdout 里出现 `[FAIL]` 行，都算失败。
+    #
+    # **但只对 gate 生效**（`scan_fail_lines=True`）：测试套件会把门禁的 `[FAIL]`
+    # 输出原样回显进自己的 stdout（我们自己的用例就这么干），若也扫，
+    # 全量用例会被判成失败 —— 实测踩过：单跑 `Ran 2223 tests — OK`，门禁里却红。
+    gate_printed_fail = scan_fail_lines and any(
+        line.lstrip().startswith("[FAIL]")
+        for line in (proc.stdout or "").splitlines())
+    if gate_printed_fail:
+        ok = False
     RESULTS.append((name, ok, proc))
     tail = (proc.stdout or proc.stderr or "").strip().splitlines()
     line = f"[{'PASS' if ok else 'FAIL'}] {name}"
@@ -145,6 +275,19 @@ def run(name, cmd, *, cwd=ROOT, ok_codes=(0,)):
         PRINTED_FAILURES.append(name)
     for line in tail[-2:]:
         print(f"        {line}")
+    if not ok:
+        # HERMES-10：末两行常常只剩进度点或最后一句话，失败用例名被截掉。
+        # 判红时必须把「红在哪」直接写出来，否则下一个人只能重跑一遍全量。
+        names = failure_lines(f"{proc.stdout or ''}\n{proc.stderr or ''}")
+        if names:
+            shown = names[:10]
+            print(f"        失败项（{len(names)} 条）：")
+            for nm in shown:
+                print(f"          · {nm}")
+            if len(names) > len(shown):
+                print(f"          …另有 {len(names) - len(shown)} 条")
+        else:
+            print("        未从输出中提取到失败用例名（该守卫的输出格式不是 unittest 形态）")
     return proc
 
 
@@ -191,9 +334,57 @@ def recount_corpus(_declared_detail=None):
 RECOUNT_MAP["真实语料 failed==0"] = recount_corpus      # 需要独立复算的检查在此登记
 
 
+def tools_dir_problems():
+    """门禁目录被重定向却没有显式授权 → 红（4-bot E1 / 2-bot 逃逸③，P1）。"""
+    if TOOLS.resolve() == DEFAULT_TOOLS.resolve():
+        return []
+    if "--allow-stub-tools" in sys.argv:
+        return []
+    return [
+        f"门禁目录被重定向到 {TOOLS}，但没有给 --allow-stub-tools："
+        "一个环境变量就能让整套门禁变成空壳，而输出照样写「全部通过」"
+    ]
+
+
+def _registry_only():
+    """只跑登记自检（`CYBERMATE_REGISTRY_ONLY=1`），给测试用，零副作用。
+
+    为什么需要这个模式：端到端验证"删掉一个 gate 脚本必须红"必须用**真实的**
+    `check_all.py`，但如果它跑完整流程，就会在 `unittest` 里再启动一次门禁
+    （门禁套门禁），并发争用 `docs/` / PDF / 站点同步 —— 实测把 `发布件一致性`
+    弄红过。这个模式只做「发现 + 登记判据」，不执行任何检查。
+    """
+    skip_slow = "--skip-slow" in sys.argv
+    skip_tests = "--skip-tests" in sys.argv
+    gates = discover_gates()
+    skipped = [g["label"] for g in gates if skip_slow and g["slow"]]
+    executed = [label for label in INLINE_LABELS
+                if not ((skip_slow or skip_tests) and label in INLINE_SLOW)]
+    executed += [g["label"] for g in gates if g["label"] not in skipped]
+    problems = tools_dir_problems() + registry_problems(executed, {g["label"] for g in gates},
+                                 skip_slow=skip_slow, skip_tests=skip_tests)
+    # `[EXEC]` 而不是 `[PASS]`：这些项**本轮并没有真跑**，只是"按计划会跑"。
+    # 必须**先于**判据打印：判据红的时候，"本轮本来打算跑什么"同样是定位所需的信息。
+    for label in executed:
+        print(f"[EXEC] {label}")
+    if problems:
+        print("[FAIL] 门禁登记自检")
+        for problem in problems:
+            print(f"        {problem}")
+        print("\n未通过 1 项：门禁登记自检")
+        return 1
+    print("[PASS] 门禁登记自检")
+    print(f"\n全部通过（{len(executed)} 项）")
+    return 0
+
+
 def main():
+    if os.environ.get("CYBERMATE_REGISTRY_ONLY"):
+        return _registry_only()
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-slow", action="store_true", help="跳过标了 GATE_SLOW 的项")
+    ap.add_argument("--allow-stub-tools", action="store_true",
+                    help="允许 CYBERMATE_TOOLS_DIR 指向非 tools/ 目录（只给测试/演示用）")
     ap.add_argument("--skip-tests", action="store_true",
                     help="只跳过全量用例（测试里递归调门禁时用，避免自己跑自己）")
     args = ap.parse_args()
@@ -313,7 +504,8 @@ def main():
             print(f"        脚本在发现后消失：{script}")
             skipped.append(gate["label"])
             continue
-        run(gate["label"], [sys.executable, str(script), *gate["args"]])
+        run(gate["label"], [sys.executable, str(script), *gate["args"]],
+            scan_fail_lines=True)
 
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:
@@ -361,16 +553,15 @@ def main():
         record("独立复核发生过", False,
                "本轮没有任何检查被独立复算：登记表被删或口径漂移")
 
-    # 7. 登记自检：跑过的 == 登记过的。少跑一项（被注释、被改名、被 assert 掉）立刻红。
+    # 7. 登记自检：期望集是**静态表**，不是自动发现的结果（HERMES-01，P0）。
+    #    原实现用 discover_gates() 当期望集：把登记项与执行项一起删掉，两边同时缩水、
+    #    差集为空 → 全绿。现在三条独立判据（缺/多/指纹+下限）任一不成立就红。
     executed = [name for name, _, _ in RESULTS]
-    declared = {label for label in INLINE_LABELS
-                if not ((args.skip_slow or args.skip_tests) and label in INLINE_SLOW)}
-    declared |= {gate["label"] for gate in gates if gate["label"] not in skipped}
-    missing = sorted(declared - set(executed))
-    if missing:
-        record("门禁登记自检", False, f"登记了但没执行：{missing}")
-    elif len(executed) != len(set(executed)):
-        record("门禁登记自检", False, "同名检查出现两次（会掩盖其中一项失败）")
+    problems = tools_dir_problems() + registry_problems(
+        executed, {gate["label"] for gate in gates},
+        skip_slow=args.skip_slow, skip_tests=args.skip_tests)
+    if problems:
+        record("门禁登记自检", False, "；".join(problems))
 
     bad = sorted({name for name, ok, _ in RESULTS if not ok} | set(PRINTED_FAILURES))
     print()

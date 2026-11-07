@@ -2,7 +2,7 @@
 
 设计原则：
 
-* **不改分析层**：本模块只读 `analyzer.RULE_SPECS` 的 rule_id 做对账，23 条规则一条不许缺
+* **不改分析层**：本模块只读 `analyzer.RULE_SPECS` 的 rule_id 做对账，规则一条不许缺（条数以 RULE_IDS 为准）
   （缺了就由测试拦下）。verdict / who / how / verify / impact 全部在这里维护。
 * `how` 必须具体到**头名或属性名 + 目标值**，不许写"建议加固"这类空话；
 * `verify` 必须**可直接照抄执行**（curl / grep 之类），不是"检查一下"；
@@ -105,22 +105,34 @@ ACTIONS = {
         how="在 Set-Cookie 里补 HttpOnly 属性，例如 "
             "`Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax`",
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i httponly",
-        impact="脚本能读到这枚 Cookie，一次 XSS 就能把登录态带走。",
+        impact="若本站存在可被利用的注入点（XSS）或第三方脚本，脚本可读到这枚 Cookie，进而带走登录态；抓包本身证不出是否存在这类注入点。",
     ),
     "cookie.missing-secure": Action(
-        verdict="must-fix", who="后端",
+        # 1.6.0：这条规则**不逐条判两维**，而是把整条规则的最高档位定死在 should-fix。
+        # 理由：must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证；而本工具对缺 Secure
+        # 的 Cookie 拿不到 ② 的独立证据（是不是登录态只能靠名字推断，E0），① 也常常只有
+        # 一半（不知道站点是否还有明文入口）。没有逐条分支不是因为懒，是因为**没有可算的
+        # 第二维**：写成 `if 名字像会话: must-fix` 就是把 E0 当证据，正是要清理的东西。
+        # 哪天有了第二维证据（例如抓到该 Cookie 参与登录响应），再改成逐条判。
+        verdict="should-fix", who="后端",
         how=("第一步：先把站点切到 HTTPS 并下发 HSTS——否则这条改不了："
              "Strict Secure Cookies 下，非安全源上带 Secure 的 Cookie 会被浏览器拒绝，"
              "照做会直接丢登录态；第二步：切到 HTTPS 之后再加 Secure 属性，"
              "例如 Set-Cookie: sid=...; Secure; HttpOnly; SameSite=Lax"),
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i secure",
-        impact="Cookie 会在明文链路上被发送，同网段任何人都能直接读走登录态。",
+        impact="若站点仍存在明文入口：这枚 Cookie 会随明文请求发出，同网段可旁听；"
+               "若它承载登录态，后果等同泄露会话。本工具不验证这两件事是否成立。",
     ),
     "cookie.missing-samesite": Action(
         verdict="should-fix", who="后端",
         how="在 Set-Cookie 里补 `SameSite=Lax`（需要跨站携带时用 `SameSite=None; Secure`）",
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -i samesite",
-        impact="别的站点发起请求时浏览器会自动带上这枚 Cookie，可被用于跨站请求伪造。",
+        impact=("未声明 SameSite 时浏览器按各自的默认值处理：若浏览器按现代默认"
+                "（Chrome 80+ / Safari 13.1+ / Firefox 96+ 均为 Lax）处理，"
+                "跨站顶层 GET 导航仍会带上这枚 Cookie（取决于浏览器基线），但跨站的子请求"
+                "（表单 POST、img/script/fetch）不会带；"
+                "若内核较旧或未更新、按「不设」处理，则可能随任意跨站请求发出。"
+                "实际影响取决于你的浏览器基线与该接口是否只接受跨站顶层跳转。"),
     ),
     "cookie.samesite-none-without-secure": Action(
         verdict="must-fix", who="后端",
@@ -156,7 +168,7 @@ ACTIONS = {
         verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE 'max-age|expires'",
         impact="关掉浏览器就要重新登录；若被他人拿到这枚 Cookie，在有效期内可直接冒用。",
     ),
-    # ---------------- response header（11 条） ----------------
+    # ---------------- response header ----------------
     "header.missing-hsts": Action(
         verdict="should-fix", who="运维",
         how="HTTPS 响应加 `Strict-Transport-Security: max-age=31536000`"
@@ -235,11 +247,17 @@ ACTIONS = {
     ),
     # ---------------- request（4 条） ----------------
     "request.sensitive-param-in-url": Action(
-        verdict="must-fix", who="前端",
+        # 1.6.0：同样**不逐条判两维**，整条规则最高定在 should-fix。
+        # must-fix 需 ①暴露面由证据确证 + ②受影响对象已确证：本条 ① 成立（参数逐字在
+        # URL 里），② 拿不到——本工具只能判断"参数名与值形态像凭据"，不验证它是不是
+        # 一条活凭据（要证明这一点得真的拿它发请求，那是红线以外的事）。
+        # 所以这里没有 `if 值看起来像真 token: must-fix` 的分支：那会把启发式当证据。
+        verdict="should-fix", who="前端",
         how="把会话类参数从查询串移到请求头或 POST 表单"
             "（Cookie / `Authorization: Bearer <token>`），URL 只保留业务参数",
         verify="grep -oE '(sid|token|session|access_token)=[^&]*' <抓包文件>",
-        impact="token 会进浏览器历史、Referer 头和代理日志，等于长期公开散发凭据。",
+        impact="若该值是活凭据：它会进浏览器历史、Referer 头和代理日志，等于长期公开散发。"
+               "本工具只判断「参数名与值形态像凭据」，不验证其是否有效。",
     ),
     "request.get-with-body": Action(
         # v1.5：severity 是 info（提示），verdict 却是 must-fix —— 又是一对"提示却要立刻动手"。
@@ -334,7 +352,15 @@ ACTIONS = {
              "都会切断回传）——此时正确的做法是拆分独立子域或改用 postMessage 传值，"
              "而不是退回 unsafe-none"),
         verify="curl -sI https://<域名>/ | grep -i '^cross-origin-opener-policy'",
-        impact="同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。",
+        # 4 BOT 提出、V2 采纳：unsafe-none 是浏览器缺省值，所以"没配"在将来浏览器
+        # 收紧默认值时能自动受益，"显式写死 unsafe-none"不能。这是**将来的收益**、
+        # 不是当下的额外暴露面 —— 所以只进 impact，不据此抬高档位。
+        # 口径：档位按「是否可观测功能故障」分裂，不按「显式 vs 缺省」分裂。
+        # 这一句是给客户看的，**不写内部过程**（谁提的、哪一轮定的都不进报告）。
+        impact=("同源打开的窗口之间仍共享浏览上下文，window.opener 可被用来做跨站脚本注入。"
+                "另外：`unsafe-none` 本来就是浏览器的缺省值，所以「没配」在将来浏览器"
+                "收紧默认值时能自动受益；把 `unsafe-none` 显式写死的站点则不会。"
+                "这一点属于将来的收益，不是当下的额外暴露面。"),
     ),
     "header.missing-coep": Action(
         # 3.0-C（3BOT 判档）：**代价 > 收益 → 降 optional**。
@@ -492,6 +518,14 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
     optional = len(groups.get("optional", ()))
     ignore = len(groups.get("ignore", ()))
     hardening = max(0, min(optional_hardening, optional))
+    # 1.6.0：must=0 且 total>0 时，结论句原来只印「0 条要立刻处理」——
+    # 那个 0 的成因（两维证据缺一）没写，读者会读成"没事"。
+    zero_note = ""
+    if must == 0:
+        zero_note = ("「0 条要立刻处理」只说明抓包里没有同时满足两项的证据——"
+                     "① 暴露面由证据确证、② 受影响对象已确证；"
+                     "缺口在哪一条都写在每条 rationale 里。"
+                     f"这不代表站点安全：下面 {should} 条仍建议按优先级处理。")
     if hardening:
         # 五段必须是一次完整切分：optional 拆成「可选加固」（名单内）+「有空再修」
         fine = optional - hardening
@@ -500,11 +534,11 @@ def summary_line(findings, *, inputs: int, optional_hardening: int = 0, failed: 
                  f"{ignore} 条可忽略"]
         return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
                 + f"。五项相加等于总数（{hardening} + {fine} = {optional} 条 optional）；"
-                  "下面按影响排序列出该动手的部分。" + tail)
+                  "下面按影响排序列出该动手的部分。" + zero_note + tail)
     parts = [f"{must} 条要立刻处理", f"{should} 条尽快修",
              f"{optional} 条有空再修或可选加固", f"{ignore} 条可忽略"]
     return (f"{inputs} 份报文共 {total} 条信号：" + "、".join(parts)
-            + "。四项相加等于总数；下面按影响排序列出该动手的部分。" + tail)
+            + "。四项相加等于总数；下面按影响排序列出该动手的部分。" + zero_note + tail)
 
 
 def top_actions(findings, *, limit: int = 10):
@@ -530,7 +564,7 @@ def top_actions(findings, *, limit: int = 10):
             action = effective_action(finding) or ACTIONS[finding.rule_id]
             grouped[finding.rule_id] = {
                 "rule_id": finding.rule_id,
-                "verdict": action.verdict,
+                "verdict_representative": action.verdict,
                 "who": action.who,
                 "how": action.how,
                 "verify": action.verify,
@@ -544,14 +578,14 @@ def top_actions(findings, *, limit: int = 10):
             # must-fix，分析类 cookie 的是 should-fix）。分组时取**最高档**，
             # 否则"这条规则急不急"取决于先扫到哪一条。
             better = effective_action(finding) or ACTIONS[finding.rule_id]
-            if VERDICT_WEIGHT[better.verdict] > VERDICT_WEIGHT[entry["verdict"]]:
-                entry.update({"verdict": better.verdict, "who": better.who,
+            if VERDICT_WEIGHT[better.verdict] > VERDICT_WEIGHT[entry["verdict_representative"]]:
+                entry.update({"verdict_representative": better.verdict, "who": better.who,
                               "how": better.how, "verify": better.verify,
                               "impact": better.impact})
     # 排序读**这一行自己的**档位，不回头读静态表：静态表说 must-fix 而逐条已降
     # should-fix 时，会出现"列表先排 should-fix、后排 must-fix"的倒挂（本次实测）。
     items = sorted(grouped.values(), key=lambda item: (
-        -VERDICT_WEIGHT[item["verdict"]],
+        -VERDICT_WEIGHT[item["verdict_representative"]],
         WHO_ORDER.index(item["who"]) if item["who"] in WHO_ORDER else 9,
         item["rule_id"]))
     return items[:limit]
@@ -606,8 +640,14 @@ def aggregate_target(finding) -> str:
 def aggregate(findings, *, files_by_rule=None):
     """按 ``(rule_id, 目标)`` 聚合，返回按影响排序的行列表。
 
-    每行：``rule_id`` / ``target`` / ``count`` / ``files`` / ``severity`` / ``verdict``
-    / ``who`` / ``how``。**只做聚合展示，不消费 findings**——调用方仍要渲染明细。
+    每行：``rule_id`` / ``target`` / ``count`` / ``files`` / ``severity``
+    / ``verdict_representative`` / ``verdicts`` / ``who`` / ``how``。
+    **只做聚合展示，不消费 findings**——调用方仍要渲染明细。
+
+    ``verdict_representative`` 是**组内代表值**（条数最多的那一档），**不能相加**：
+    把这行的值当计数加起来只会得到"组数"。要分桶请用 ``verdicts``（真正的档位构成）。
+    字段名必须让人一眼看出它不可加——早先叫 ``verdict``，下游
+    ``sum(a["verdict"] for a in aggregates)`` 会静默算出错误分桶，而总数仍然自洽。
     """
     files_by_rule = files_by_rule or {}
     buckets = {}
@@ -622,7 +662,7 @@ def aggregate(findings, *, files_by_rule=None):
                 "target": target,
                 "count": 1,
                 "severity": finding.severity,
-                "verdict": action.verdict if action else "optional",
+                "verdict_representative": action.verdict if action else "optional",
                 # 3.0-B.5：聚合行必须带档位构成（混档不许塌成单值）
                 "verdicts": {(action.verdict if action else "optional"): 1},
                 "who": action.who if action else "—",
@@ -643,8 +683,9 @@ def aggregate(findings, *, files_by_rule=None):
         # 3.0-B.5：主档位必须与构成一致——取条数最多的那个，同级按 must>should>optional>ignore。
         # 先到先得会把"1 条 optional + 3 条 should-fix"标成 optional（渲染与语义都错）。
         if row.get("verdicts"):
-            row["verdict"] = max(row["verdicts"].items(),
-                                 key=lambda kv: (kv[1], -rank.get(kv[0], 9)))[0]
+            row["verdict_representative"] = max(
+                row["verdicts"].items(),
+                key=lambda kv: (kv[1], -rank.get(kv[0], 9)))[0]
     rows.sort(key=lambda item: (sort_key(item["rule_id"]),
                                 -SEVERITY_RANK[item["severity"]],
                                 -item["count"], item["target"]))
@@ -684,12 +725,35 @@ _ANALYTICS_COOKIE_NAMES = ("_ga", "_gid", "_fbp", "cfz_", "kndctr_", "_zap",
                            "nid", "aec", "wmf-uniq", "gvc")
 _SESSION_COOKIE_NAMES = ("logged_in", "_octo", "session", "sid", "host-ss", "secure-")
 
+
+def _analytics_name_hit(name: str) -> bool:
+    """统计/分析类 Cookie 名判定（P0-2）。
+
+    **不能一刀切用子串**：`nid` 出现在 `jsessionid` / `sessionid` 的尾部，
+    而那两个是会话 Cookie——子串匹配会把 Java/Spring 最常见的会话 Cookie
+    判成"分析类、长期有效不影响安全"（verdict=ignore），是最坏的一种错。
+
+    两条判据：
+    * 以 `_` 结尾的标记（`cfz_`、`kndctr_`）是**前缀型**，用 `startswith`；
+    * 其余是**精确型**（`_ga`、`nid`、`gvc`…），必须 `==`。
+    """
+    for marker in _ANALYTICS_COOKIE_NAMES:
+        if marker.endswith("_"):
+            if name.startswith(marker):
+                return True
+        elif name == marker:
+            return True
+    return False
+
 _EXPIRES_ANALYTICS = Action(
-    verdict="ignore", who="产品或运营",
+    # 口径 2（管理员批准）：名字表只能把档降到 optional，**不可降到 ignore**。
+    # 原来的 ignore 会让客户读成"这条不用管"，而依据只是 Cookie 名字（E0，非抓包证据）。
+    verdict="optional", who="产品或运营",
     how="统计/分析类 cookie 保留长期有效期即可，无需调整",
     verify="curl -sI https://<域名>/ | grep -i '^set-cookie' | grep -iE '_ga|_gid|_fbp'",
-    impact="统计/分析/广告类 Cookie 长期有效是常态（例如 _ga、_gcid、NID），不影响安全；"
-            "若这是业务 Cookie（如登录态、购物车），请按上方「会话 Cookie」那条处理。",
+    impact="名字像统计/分析类 Cookie（名字推断，本工具未从抓包证实其用途）。"
+           "若确为统计类，长期有效期是常态、无需调整；若这枚 Cookie 承载登录态，"
+           "长期有效会放大被窃取后的窗口，建议按会话 Cookie 处理。",
 )
 
 _EXPIRES_SESSION = Action(
@@ -716,12 +780,17 @@ def _cookie_name_of(finding) -> str:
 
 
 def _expires_action(finding) -> Action:
-    """2.4.8：过期时间按目标分档（统计类 ignore / 会话类 optional / 未命中 neutral）。"""
+    """2.4.8：过期时间按目标分档（统计类 optional（名字推断，非判据）/ 会话类 optional / 未命中 neutral）。
+
+    P0-2：**会话表优先**。两张表都命中时（`jsessionid` 命中会话子串 `session`，
+    同时名字尾部又像分析类标记 `nid`），按会话处理——宁可让客户多看一眼，
+    也不许把会话 Cookie 长期有效写成"不影响安全、无需调整"。
+    """
     name = _cookie_name_of(finding)
-    if any(marker in name for marker in _ANALYTICS_COOKIE_NAMES):
-        return _EXPIRES_ANALYTICS
     if any(marker in name for marker in _SESSION_COOKIE_NAMES):
         return _EXPIRES_SESSION
+    if _analytics_name_hit(name):
+        return _EXPIRES_ANALYTICS
     return _EXPIRES_UNKNOWN
 
 
@@ -772,11 +841,14 @@ def effective_action(finding) -> Action | None:
     action = ACTIONS.get(finding.rule_id)
     if action is None:
         return None
-    # C3-a：个别条目被环境判据提档（如 COEP: require-corp 下的 missing-corp），
-    # 由 analyzer 写在 finding.force_verdict 上——判定函数管"这一条进不进"，
-    # 常量表仍只负责"谁能进来"，两边不混。
-    forced = getattr(finding, "force_verdict", None)
-    if not forced and finding.rule_id == "header.missing-corp"             and "COEP: require-corp" in (finding.rationale or ""):
+    # C3-a：个别条目被环境判据提档（如 COEP: require-corp 下的 missing-corp）。
+    # 1.6.0 清理：这里原本还有一条 `getattr(finding, "force_verdict", None)`，
+    # 注释声称"由 analyzer 写在 finding.force_verdict 上"——**全库没有任何写入点**，
+    # 读侧永远是 None，是一条只在注释里存在的机制（"读 1 写 0"）。
+    # 提档只有下面这一个真实来源；将来要加通用提档，必须同时落下写侧与用例。
+    forced = None
+    if (finding.rule_id == "header.missing-corp"
+            and "COEP: require-corp" in (finding.rationale or "")):
         forced = "should-fix"      # C3-a：require-corp 下缺 CORP 是功能故障，不是加固建议
     if forced and forced != action.verdict:
         action = replace(action, verdict=forced)
@@ -785,12 +857,19 @@ def effective_action(finding) -> Action | None:
     # 客户会去给 JSON 接口加 X-Frame-Options——白干一次。
     if finding.rule_id == "header.missing-frame-options" and finding.severity == "info":
         return replace(action, verdict="optional")
-    # A2（v1.5）：分析类 cookie 的 Secure 从 must-fix 降 should-fix。
-    # 理由与 X5 一致：它不是会话凭据；同一条 cookie 的 httponly / samesite 本来就是
-    # should-fix，三条属性规则档位差了一档，客户会问"到底急不急"。
-    if finding.rule_id == "cookie.missing-secure" and any(
-            marker in (finding.evidence or "") for marker in ANALYTICS_COOKIE_MARKERS):
-        return replace(action, verdict="should-fix")
+    # 1.6.0 P0-2：统计/追踪类 cookie 缺 HttpOnly → 可选加固。
+    # analyzer 已把 severity 降到 info（"按名字推断、抓包未证实用途"），档位必须跟着降：
+    # 否则「尽快修」表里 _ga 排在会话 cookie 前面，客户先去给统计 cookie 加 HttpOnly ——
+    # 白干一次，真正该补的会话 cookie 反而被挤到后面。
+    # 必须排除 CSRF 令牌（name 匹配）：那类也走 severity=info，但处置是"不能加"，
+    # 由下面的 CSRF 覆盖返回专用 Action —— 这条只是不抢它的活。
+    if (finding.rule_id == "cookie.missing-httponly"
+            and finding.severity == "info"
+            and csrf_cookie_name(finding) is None):
+        return replace(action, verdict="optional")
+    # A2（v1.5）已删除（1.6.0）：基档已按两维规则降到 should-fix，
+    # 这条分支变成"把 should-fix 再改成 should-fix"的空转，却仍替换一次文案 ——
+    # 一条规则两个档位来源，下次改基档立刻分叉。名字信息只进 rationale。
     # A3（v1.5）：CSP 只在**非脚本类指令**上命中（severity 已降 info）时降 optional。
     # 3 BOT：这类 13 条（weak-csp 8 + csp-wildcard-allowlist 5）原本进「尽快修」，
     # 而同一条规则的 Report-Only 版本却是 optional——同一份报告里两个口径。

@@ -52,7 +52,7 @@ python -m src.ingest humble humble.json --input 抓包/ -o agree.json
 python -m src.ingest zap    zap.json    --input 抓包/ -o zap_agree.json
 python -m src.report 抓包/ --third-party agree.json -o report.md
 
-# 改完代码先跑这个（八项验收，一条命令）
+# 改完代码先跑这个（九项门禁，一条命令）
 python tools/check_all.py
 ```
 
@@ -65,23 +65,39 @@ Report    findings / skipped / counters / coverage / message_warnings
 ```
 
 - **evidence 铁律**：必须是输入文本（或规范化文本）的子串，拿不到可复核证据就不报
-- **coverage 四态**：`hit` 跑了且命中 / `clean` 跑了且干净 / `not-applicable` 规则不适用 / `skipped` 适用但条件不足
+- **coverage 五态**：`hit` 跑了且命中 / `clean` 跑了且干净 / `not-applicable` 规则的定义域不含这份输入 / `not-triggered` 规则启用但本次输入没触发它的判据（**没机会判 ≠ 没问题**）/ `skipped` 有判断条件但证据不足或前提不可知
 - **message_warnings**：正文截断、chunked 不可解、头冲突等取证完整性问题，逐条传播到报告层
 
 **服务说明页（已发布）**：https://stefarosco.github.io/cybermate-site/
 
 ## 当前状态
 
-**3.0 结项**（封存点 = `tag v3.0`，见 `docs/3.0-结项.md` 开头「封存点」一节）：
+**版本号 = `1.6.0`（规则集 `2026.13`）。** 它出现在报告出处行、JSON 的 `meta.version`，
+也可以直接问出来（不需要输入文件）：
 
-- 用例 **1800+ 条 OK**（以 `Ran N tests` 末行为准，不写死）；冻结面（解析器 228 条）删除行 0；渲染基线 `--check` = 0
-- 规则 **34 条**；真实语料 **190 条信号 / `failed=0`**
+```bash
+python -m src.report --version
+# CyberMate 1.6.0（规则集 2026.13；阶段文档编号 2.2–3.1 不是版本号）
+```
+
+> **为什么不是 3.x**：`docs/` 里的 `2.2 / 2.3 / 2.5 / 3.0 / 3.1` 是**开发阶段编号**
+> （每期的规格、裁决与结项记录），不是版本号。工具从 `1.0` 起步，版本按 1.0 → 1.6 这条线记，
+> 所以当前 = **1.6.0**。两套编号并存是历史原因；**对外只说 1.6.0**，
+> 阶段编号只在讨论"哪一期的文档"时才用。
+
+- 用例 **以 `Ran N tests` 末行为准，不写死**（1.6.0 实测 `Ran 2156 / OK`）；渲染基线 `--check` = 0
+- 规则 **34 条**（Cookie 8 / 响应头 22 / 请求侧 4）；真实语料 **190 条信号 / `failed=0`**
 - 三批语料：`data/real` 25 份（真实站点）+ `data/wire` 50 份 + `data/wire-tls` 16 份（受控真实往返）
-- 八条验收：真实 HAR 直通 / 报告可交付 / 可行动性 137/137 / 行动正确性例外 0 /
-  零假信号 / 零静默丢失 / 回归干净 / 使用手册
+- 门禁 **9 项**（`python tools/check_all.py`），产物必须在**干净树**上生成
+- 双轨跑法：迭代用 `python tools/run_tests.py --parallel 6`（134.60s），
+  定锚/交付用 `--serial`（441.780s）——**串行是唯一权威口径**，两个入口必须同数才可引用并行结果
 - 第三方接入：humble 与 ZAP 均按**同一主机 + 同一规则**对账（`docs/3.1-ZAP-结项.md`）
 
 已知边界见 `docs/3.0-结项.md` §五（不联网不扫描、不解压正文、不支持 HTTP/2、无公共后缀表）。
+**哪些规则在你的抓包里可能一直是 0**（以及 `clean` / `not-applicable` / `skipped` 三种 0 的区别）
+见 `docs/使用手册.md` §七点一——`data/real` 25 份里有 3 条规则结构性触发不了：请求侧 `Cookie` 0 份、
+`HTTP/2` 0 份、`Origin` 0 份。
+现状数字的权威来源是 `docs/PROJECT_BASELINE.md`（§10 = 1.6.0 冻结锚）。
 
 ## 复检（改完后对比）
 
@@ -93,6 +109,10 @@ python -m src.diff 改前.json 改后.json --allow-rename    # 文件名变了�
 ```
 
 ## 文档索引
+
+> 下表按**阶段编号**排列（`2.2` → `3.1`），里面的数字是**各期的当时口径**，不代表现状。
+> 版本号是 `1.6.0`；现状数字以 `docs/PROJECT_BASELINE.md` 为准。
+> 例：`2.3-规格.md` 写的「23 条规则」是 **2.3 期的口径**，现行是 **34 条**。
 
 | 文档 | 内容 |
 |---|---|

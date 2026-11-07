@@ -823,14 +823,22 @@ class TestEvidenceBasis(LoaderCase):
 # §0/§2.1 认不出与指定错格式
 # ===========================================================================
 class TestUnknownFormatAndErrors(LoaderCase):
-    def test_unknown_format_message_lists_five_formats(self):
+    def test_unknown_format_message_is_short_and_formats_are_elsewhere(self):
+        """4.1：error 只留一句；格式清单走 describe_formats()（产物顶层 supported_formats）。
+
+        原断言要求 error 里列出五种格式 —— 25 份全坏时同一段 332 字符要重复 25 遍，
+        所以清单改由 describe_formats() 提供一次，error 只保留可追溯的一句。
+        """
+        import src.loader as _ld
         path = self.write_text("weird.bin", "not any supported format\nplain text\n")
         with self.assertRaises(UnknownFormatError) as ctx:
             load_exchange(path)
-        message = str(ctx.exception).lower()
+        message = str(ctx.exception)
+        self.assertIn("无法识别输入格式", message)
+        self.assertLess(len(message), 120, f"error 过长（{len(message)} 字符）：{message!r}")
+        formats = _ld.describe_formats().lower()
         for token in ("har", "curl", "burp", "raw", "legacy"):
-            self.assertIn(token, message, f"UnknownFormatError 消息必须列出 {token}")
-        self.assertIn(path.name, str(ctx.exception) + path.name, "消息应带文件名")
+            self.assertIn(token, formats, f"describe_formats 必须列出 {token}")
 
     def test_wrong_explicit_format_raises_adapter_error(self):
         legacy = (f"{REQUEST_MARKER}\n\nGET /x HTTP/1.1\nHost: example.com\n\n"

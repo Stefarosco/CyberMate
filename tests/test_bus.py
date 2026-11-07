@@ -109,5 +109,82 @@ class TestBus(unittest.TestCase):
         self.assertEqual(out.returncode, 2, "空消息应拒绝，不许往信箱里塞噪声")
 
 
+class TestRoutingRule(unittest.TestCase):
+    """协议规则 2：bot 不直发主树写者，由主管转呈。
+
+    为什么要在代码里强制：每封消息都是一条待处理项，会在对方回合结束时触发
+    一个新回合。5 个 bot 各报一次，主树写者的队列 +5；它自己开 notify 的跑批
+    每次结束也 +1。实测堆到 30+ 条，收工时排队排不完。只靠"大家记得别直发"
+    不够，所以在投递层拦。
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_route_matrix(self):
+        cases = [
+            # (收件人, 发件人, force_direct) → (实际收件人, 是否改投)
+            (bus.MAIN_WRITER, "4-bot", False, bus.SUPERVISOR, True),
+            (bus.MAIN_WRITER, "2-bot", False, bus.SUPERVISOR, True),
+            (bus.MAIN_WRITER, bus.SUPERVISOR, False, bus.MAIN_WRITER, False),
+            (bus.MAIN_WRITER, "4-bot", True, bus.MAIN_WRITER, False),
+            ("2-bot", "4-bot", False, "2-bot", False),
+            ("4-bot", bus.MAIN_WRITER, False, "4-bot", False),
+        ]
+        for to, sender, force, want_target, want_reroute in cases:
+            target, rerouted = bus.route(to, sender, force_direct=force)
+            self.assertEqual((target, rerouted is not None),
+                             (want_target, want_reroute),
+                             f"route({to!r},{sender!r},force={force}) 结果不对")
+
+    def test_bot_report_is_rerouted_and_content_preserved(self):
+        body = "【4 BOT】十件 205／19／4 红｜锚 dde9188"
+        msg_id = bus.send(self.dir, bus.MAIN_WRITER, "4-bot", body)
+        self.assertEqual(bus.pending(self.dir, bus.MAIN_WRITER), [],
+                         "bot 的报告不该落进主树写者的信箱")
+        rows = bus.pending(self.dir, bus.SUPERVISOR)
+        self.assertEqual(len(rows), 1)
+        rec = rows[0]
+        self.assertEqual(rec["id"], msg_id)
+        self.assertEqual(rec["to"], bus.SUPERVISOR)
+        self.assertEqual(rec["rerouted_from"], bus.MAIN_WRITER)
+        self.assertIn("〔改投〕", rec["body"], "改投必须显式标注，不许静默")
+        self.assertIn(body, rec["body"], "原信正文必须逐字保留，改投不许丢内容")
+
+    def test_supervisor_sends_directly(self):
+        body = "【V2 汇总】三件已落，剩 coop 6 / cookies 9"
+        bus.send(self.dir, bus.MAIN_WRITER, bus.SUPERVISOR, body)
+        rows = bus.pending(self.dir, bus.MAIN_WRITER)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["body"], body, "主管转呈的信不该被加抬头")
+        self.assertNotIn("rerouted_from", rows[0])
+
+    def test_force_direct_bypasses_rule(self):
+        bus.send(self.dir, bus.MAIN_WRITER, "4-bot", "紧急：主树被写坏了",
+                 force_direct=True)
+        rows = bus.pending(self.dir, bus.MAIN_WRITER)
+        self.assertEqual(len(rows), 1, "force_direct 应允许直发")
+        self.assertNotIn("〔改投〕", rows[0]["body"])
+
+    def test_other_recipients_unaffected(self):
+        bus.send(self.dir, "2-bot", "4-bot", "普通消息")
+        self.assertEqual(len(bus.pending(self.dir, "2-bot")), 1)
+        self.assertEqual(bus.pending(self.dir, bus.SUPERVISOR), [],
+                         "非主树写者为收件人时不该触发改投")
+
+    def test_cli_prints_reroute_notice(self):
+        out = subprocess.run(
+            [sys.executable, str(PROJECT_ROOT / "tools" / "bus.py"), "--bus-dir", str(self.dir),
+             "send", "--to", bus.MAIN_WRITER, "--from", "4-bot", "--body", "CLI 直发试试"],
+            capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("已改投", out.stdout, "CLI 必须把改投这件事打到 stdout 上")
+        self.assertIn(bus.SUPERVISOR, out.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

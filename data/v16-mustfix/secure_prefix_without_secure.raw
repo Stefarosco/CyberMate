@@ -1,0 +1,10 @@
+# curl_url: https://a.test/
+GET / HTTP/1.1
+Host: a.test
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: __Secure-sid=s3cr3t; Path=/; HttpOnly
+Content-Length: 2
+
+ok
