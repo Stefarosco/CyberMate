@@ -45,7 +45,7 @@ from src.report import build_report, write_report   # noqa: E402
 CRLF = chr(13) + chr(10)
 SEVERITIES = ("high", "medium", "low", "info")
 SEVERITY_RANK = {name: index for index, name in enumerate(SEVERITIES)}
-COVERAGE_STATES = ("hit", "clean", "not-applicable", "skipped")
+COVERAGE_STATES = ("hit", "clean", "not-applicable", "skipped", "not-triggered")
 
 
 # ---------------------------------------------------------------------------
@@ -805,7 +805,7 @@ class TestCoverageSection(ReportCase):
                              f"实际 {coverage.get(state)!r}")
         self.assertEqual(sum(to_int(coverage.get(state)) or 0 for state in COVERAGE_STATES),
                          len(report.coverage),
-                         "四态之和必须等于规则总数")
+                         "五态之和必须等于规则总数")
 
     def test_include_coverage_false_omits_section(self):
         path = self.write("cov3.raw", raw_document(

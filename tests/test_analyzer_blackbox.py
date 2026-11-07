@@ -92,7 +92,7 @@ ALL_RULE_IDS = frozenset({
     "header.referrer-policy-unsafe",
 })
 
-COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable"})
+COVERAGE_STATES = frozenset({"hit", "clean", "skipped", "not-applicable", "not-triggered"})
 
 
 def make_document(*, request_line="GET / HTTP/1.1", request_headers=(),
@@ -2390,10 +2390,11 @@ class TestXXssProtectionLegacy(XXssCase):
         self.assertEqual(self.coverage_of(report, self.RULE), "clean",
                          "R1：`0` 是查过且正确 -> clean（不是 hit / not-applicable）")
 
-    def test_header_absent_is_not_applicable(self):
+    def test_header_absent_is_not_triggered(self):
         document, report = self.report_with()
         self.assertNotIn("X-XSS-Protection", document, "前置：样本不得含该头")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered",
+                         "头不存在 = 观测对象没出现 → not-triggered（边界统一）")
 
     def test_header_name_is_case_insensitive(self):
         _, report = self.report_with("x-xss-protection: 1")
@@ -2580,7 +2581,7 @@ class TestCspWildcardAllowlist(Rule26Case):
     def test_absent_csp_is_not_applicable(self):
         document, report = self.report_for(HTML)
         self.assertNotIn("Content-Security-Policy", document, "前置：样本无 CSP")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered")
 
 
 # ---------------------------------------------------------------------------
@@ -2614,7 +2615,7 @@ class TestCspReportOnlyOnly(Rule26Case):
     def test_no_report_only_is_not_applicable(self):
         document, report = self.report_for(HTML, "Content-Security-Policy: default-src 'self'")
         self.assertNotIn("Report-Only", document, "前置：样本不得含 Report-Only")
-        self.assert_not_applicable(report, self.RULE)
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered")
 
     def test_how_does_not_tell_reader_to_add_report_only(self):
         """裁决 §十-1：读者已经有了 Report-Only，how 不能再让他"先加 Report-Only 观察"。"""
@@ -3240,8 +3241,8 @@ class TestCrossDomainPoliciesNotNone(Rule26Case):
         document, report = self.report_for(HTML)
         self.assertNotIn(XCDP_HEADER, document, "前置：样本不得含该头")
         self.assert_absent(report, self.RULE)
-        self.assertEqual(self.coverage_of(report, self.RULE), "not-applicable",
-                         "R4：头不存在时必须 not-applicable")
+        self.assertEqual(self.coverage_of(report, self.RULE), "not-triggered",
+                         "R4：头不存在 = 观测对象没出现 → not-triggered（边界统一）")
 
     def test_non_html_document_is_still_judged(self):
         """D2：前提不限内容类型 —— PDF 上的 `all` 必须报（这正是该头的主场）。"""
@@ -3861,8 +3862,8 @@ class TestReferrerPolicyUnsafe(Rule26Case):
         self.assertNotIn("Referrer-Policy", document, "前置：样本不得含该头")
         self.assert_single(report, REFERRER_MISSING, "info")
         self.assert_absent(report, REFERRER_UNSAFE)
-        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "not-applicable",
-                         "E4：没这个头时新规则应 not-applicable（不是 clean）")
+        self.assertEqual(self.coverage_of(report, REFERRER_UNSAFE), "not-triggered",
+                         "E4：没这个头时新规则应 not-triggered（不是 clean）——观测对象没出现，不是「这份报文不适用」")
 
     def test_unrecognized_value_is_silent(self):
         """E4：无法识别的值不报（与 XFO 不同：XFO 的未知值等于关闭，这里不是）。"""

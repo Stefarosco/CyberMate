@@ -336,16 +336,19 @@ class TestCoverage(unittest.TestCase):
         coverage = analyze_sample("clean.txt").coverage
         self.assertEqual(coverage["request.cookie-over-http"], "skipped")
 
-    def test_not_applicable_state(self):
+    def test_not_triggered_state(self):
+        # 边界统一（第三批）：观测对象（ACAO 头）没出现 = not-triggered，
+        # 与 cookie 无 Set-Cookie、CSP 无头同口径；not-applicable 留给"定义域排除"
+        # （非 HTML / 无正文 / 明文）。
         coverage = analyze_sample("clean.txt").coverage
-        self.assertEqual(coverage["header.cors-null-origin"], "not-applicable")
+        self.assertEqual(coverage["header.cors-null-origin"], "not-triggered")
 
-    def test_no_set_cookie_is_not_applicable_not_skipped(self):
+    def test_no_set_cookie_is_not_triggered_not_skipped(self):
         report = analyze_text(make_doc(), https_hint=True)
         self.assertEqual(report.skipped, [])
         for rule_id in az.RULE_IDS:
             if rule_id.startswith("cookie."):
-                self.assertEqual(report.coverage[rule_id], "not-applicable")
+                self.assertEqual(report.coverage[rule_id], "not-triggered")
 
     def test_no_request_is_not_applicable_not_skipped(self):
         text = RESPONSE_MARKER + "\nHTTP/1.1 200 OK\nContent-Type: text/html\n\n"
@@ -819,11 +822,14 @@ class TestCookieRules(unittest.TestCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0][1], "Set-Cookie 缺少 name=value，不猜")
 
-    def test_malformed_cookie_does_not_touch_cookie_rules(self):
+    def test_malformed_cookie_marks_cookie_rules_skipped(self):
+        # 3BOT-03：畸形 Set-Cookie = 「有判断条件、但解析失败」→ skipped。
+        # 旧断言写 not-applicable，读者会读成「这份报文没机会判」，
+        # 等于把「没判断」伪装成「不适用」——正是本批要消灭的读法。
         report = self.cookie_report([" noequals"])
         for rule_id in az.RULE_IDS:
             if rule_id.startswith("cookie."):
-                self.assertEqual(report.coverage[rule_id], "not-applicable")
+                self.assertEqual(report.coverage[rule_id], "skipped")
 
     def test_valid_and_malformed_mixed(self):
         report = self.cookie_report([" noequals", " theme=dark"])
@@ -1067,7 +1073,7 @@ class TestResponseHeaderRules(unittest.TestCase):
     def test_csp_absent_is_not_applicable(self):
         report = analyze_text(make_doc(), https_hint=True)
         self.assertEqual(skipped_reasons(report, "header.weak-csp"), [])
-        self.assertEqual(report.coverage["header.weak-csp"], "not-applicable")
+        self.assertEqual(report.coverage["header.weak-csp"], "not-triggered")
 
     # CORS
     def test_cors_wildcard_with_credentials(self):
@@ -1174,9 +1180,9 @@ class TestResponseHeaderRules(unittest.TestCase):
             resp_headers=[("Access-Control-Allow-Origin", "null")]))
         self.assertEqual(only(report, "header.cors-null-origin")[0].severity, "medium")
 
-    def test_cors_absent_is_not_applicable(self):
+    def test_cors_absent_is_not_triggered(self):
         report = analyze_text(make_doc())
-        self.assertEqual(report.coverage["header.cors-null-origin"], "not-applicable")
+        self.assertEqual(report.coverage["header.cors-null-origin"], "not-triggered")
         self.assertEqual(skipped_reasons(report, "header.cors-null-origin"), [])
 
     def test_host_parsing_helpers(self):

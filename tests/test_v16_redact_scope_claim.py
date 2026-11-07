@@ -2,8 +2,9 @@
 
 为什么需要这条
 --------------
-`--redact` 存在的意义是"这份报告可以对外发"。但它只做了**一半**：
-遮蔽 Cookie / 凭据 / 敏感 URL 参数的**值**，不做站点匿名化。
+`--redact` 存在的意义是"这份报告可以对外发"。但它只做了**一部分**：
+遮蔽 Cookie / `Authorization` 凭据的**值**，**不做站点匿名化**，
+也**不遮 URL 查询参数的值**（决策 ①-②：那是证据主体，遮了不可复核）。
 读者拿到的第一份报告若没有这句，会把"已遮蔽"读成"已匿名化"，
 然后带着域名和完整 URL 直接转发出去。
 
@@ -99,12 +100,24 @@ class TestRedactScopeClaim(unittest.TestCase):
         self.assertIn(CLAIM, text)
 
     # ── 2. 承诺与行为一致 ─────────────────────────────────────────────
-    def test_redact_masks_value_but_keeps_name(self):
+    def test_redact_masks_cookie_value_but_keeps_name(self):
         """遮值不遮名：属性与名字正是规则判的东西，遮了报告就成废纸。"""
         text = self._render("markdown", redact=True)
-        self.assertNotIn(SECRET, text, "值没被遮住")
-        self.assertIn("token=REDACTED", text,
-                      "参数名必须留着，否则读者不知道被遮的是哪个参数")
+        self.assertNotIn("sess=" + SECRET, text, "Cookie 值没被遮住")
+        self.assertIn("sess=REDACTED", text,
+                      "Cookie 名必须留着，否则读者不知道被遮的是哪个 Cookie")
+
+    def test_url_param_value_deliberately_unmasked_and_declared(self):
+        """决策 ①-②：URL 查询参数的值**不遮**，且必须写明。
+
+        这条与上一条方向相反，两条必须同时在：只留"该遮的遮了"，
+        一个"见值就遮"的改法会全绿，而它把 URL 里的证据也擦掉了。
+        """
+        text = self._render("markdown", redact=True)
+        self.assertIn("token=" + SECRET, text,
+                      "URL 参数值被遮了 —— 与决策 ①-② 相反，证据将不可复核")
+        self.assertIn("URL 查询参数的值不专门遮", text,
+                      "行为是「不遮」，却没在产物里说明")
 
     def test_redact_does_not_anonymize_filenames(self):
         """「不做站点匿名化」的行为侧证据：文件名仍是原文。

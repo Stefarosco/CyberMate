@@ -85,7 +85,13 @@ class TestOutputPathSafety(unittest.TestCase):
 
 
 class TestUrlQueryRedaction(unittest.TestCase):
-    """URL 查询串里的凭据也要遮——客户把报告发出去时，URL 会一起发出去。"""
+    """URL 查询串里的值**按决策 ①-② 不遮**；Cookie / Authorization 照遮。
+
+    1.6 这套用例钉的是「URL 参数值必须被遮」。1.7 用户批准了选项②（URL 参数值
+    是证据主体，遮了不可复核），所以断言方向必须翻转——但**防护强度不能降**：
+    同一个夹具里必须同时钉住「Cookie / Authorization 的值仍然被遮」，
+    否则一个"什么都不遮"的实现也能让这一组全绿。
+    """
 
     def setUp(self):
         import sys
@@ -93,16 +99,31 @@ class TestUrlQueryRedaction(unittest.TestCase):
         import report as rp
         self.rp = rp
 
-    def test_sensitive_params_are_masked(self):
+    def test_url_param_values_preserved_by_policy(self):
+        """决策 ①-②：URL 参数值原样保留（它是证据主体，遮了不可复核）。"""
         for url in ("/p?token=SECRET123&page=2",
                     "/p?api_key=AKIA1234&x=1",
                     "https://a.test/cb?code=ABC123&state=xyz",
                     "?sessionid=999&lang=zh"):
-            masked = self.rp.redact_text(url)
-            self.assertIn("REDACTED", masked, f"{url} 的敏感参数值没被遮")
-            self.assertEqual(masked.count("REDACTED"), 1, f"{url} 只应遮敏感那一项")
-            name = url.split("?")[-1].split("=")[0]
-            self.assertIn(name + "=", masked, "参数名必须保留，才能核对是哪一项")
+            self.assertEqual(self.rp.redact_text(url), url,
+                             f"{url} 被改了 —— 与决策 ①-② 相反")
+
+    def test_cookie_and_authorization_still_masked(self):
+        """同一组夹具的**防护侧**：Cookie / Authorization 的值必须仍然被遮。
+
+        这条是上一条的对重。只留「URL 不遮」的话，把 redact_text 改成恒等函数
+        也能全绿；有了这条，那种实现会立刻红。
+        """
+        cases = [
+            ("Set-Cookie: sess=SECRET123; Path=/", "SECRET123"),
+            ("Cookie: sid=SECRET123", "SECRET123"),
+            ("Authorization: Bearer SECRET123", "SECRET123"),
+            ("Proxy-Authorization: Basic SECRET123", "SECRET123"),
+        ]
+        for line, secret in cases:
+            got = self.rp.redact_text(line)
+            self.assertNotIn(secret, got, f"凭据没被遮：{line} → {got}")
+            self.assertIn("REDACTED", got)
 
     def test_benign_params_untouched(self):
         url = "/p?page=2&q=hello&utm_source=x"
@@ -112,10 +133,11 @@ class TestUrlQueryRedaction(unittest.TestCase):
         self.assertEqual(self.rp.redact_text("/p?token=..."), "/p?token=...",
                          "示例里的占位符 `...` 不是真凭据，遮了会毁掉可照抄的示例")
 
-    def test_url_in_evidence_is_masked_end_to_end(self):
-        """走完整渲染链：JSON 仍合法、值不残留、参数名还在。"""
+    def test_end_to_end_url_value_kept_and_cookie_masked(self):
+        """走完整渲染链：JSON 仍合法、URL 值仍在、**Cookie 值不残留**。"""
         raw = (CRLF.join(["GET /p?token=SECRETTOKEN42&page=1 HTTP/1.1",
                           "Host: a.example",
+                          "Cookie: sid=SESSIONSECRET99",
                           "",
                           "HTTP/1.1 200 OK",
                           "Content-Type: text/html",
@@ -128,8 +150,12 @@ class TestUrlQueryRedaction(unittest.TestCase):
             self.assertEqual(self.rp.main([str(src), "--no-timestamp", "--redact",
                                            "--format", "json", "-o", str(out)]), 0)
             text = out.read_text(encoding="utf-8")
-        json.loads(text)
-        self.assertNotIn("SECRETTOKEN42", text, "URL 里的 token 值不许出现在交付 JSON 里")
+        doc = json.loads(text)
+        self.assertIn("SECRETTOKEN42", text,
+                      "URL 参数值被遮了 —— 与决策 ①-② 相反")
+        self.assertNotIn("SESSIONSECRET99", text,
+                         "Cookie 值不许出现在交付 JSON 里")
+        self.assertIn("redacted", doc["meta"])
 
 
 class TestRedactedOutputStaysWellFormed(unittest.TestCase):

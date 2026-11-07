@@ -197,12 +197,18 @@ class TestDetection(TempDirMixin):
         with self.assertRaises(ld.UnknownFormatError):
             self.detect(b"nothing to see here\nsecond line\n")
 
-    def test_unknown_message_lists_five_formats(self):
+    def test_unknown_message_is_short_and_formats_come_from_describe(self):
+        """4.1：error 只留一句，格式清单改由 describe_formats() 提供（产物顶层 supported_formats）。
+
+        旧断言要求 error 里列出五种格式；25 份全坏时同一段 332 字符会重复 25 遍。
+        """
         with self.assertRaises(ld.UnknownFormatError) as ctx:
             self.detect(b"garbage\n")
         message = str(ctx.exception)
+        self.assertLess(len(message), 120, f"error 过长（{len(message)} 字符）：{message!r}")
+        listed = ld.describe_formats()
         for fmt in ld.FORMATS:
-            self.assertIn(fmt, message)
+            self.assertIn(fmt, listed, f"describe_formats 必须列出 {fmt}")
 
     def test_empty_file_raises_unknown(self):
         with self.assertRaises(ld.UnknownFormatError):

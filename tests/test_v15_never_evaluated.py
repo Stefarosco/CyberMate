@@ -114,8 +114,8 @@ class TestNeverEvaluated(unittest.TestCase):
 
     def test_zero_hit_is_explained(self):
         for text, name in ((self.markdown, "Markdown"), (self.html, "HTML")):
-            self.assertIn("0 命中要分三种读法", text, f"{name} 里缺 0 命中的口径说明")
-            for state in ("clean", "not-applicable", "skipped"):
+            self.assertIn("0 命中要分四种读法", text, f"{name} 里缺 0 命中的口径说明")
+            for state in ("clean", "not-applicable", "not-triggered", "skipped"):
                 self.assertIn(state, text, f"{name} 的口径没有说到 {state}")
 
 

@@ -111,23 +111,6 @@ class TestGateSelfRegistration(unittest.TestCase):
         self.assertEqual(sorted(fast - set(self.executed)), [],
                          f"没标 GATE_SLOW 的项被跳过了：{sorted(fast - set(self.executed))}")
 
-    def test_gate_slow_semantics_with_a_probe(self):
-        """当前树没有 GATE_SLOW=True 的项，所以"跳过语义"必须用探针自证，不能靠现状。"""
-        sandbox = tempfile.TemporaryDirectory()
-        self.addCleanup(sandbox.cleanup)
-        slow = Path(sandbox.name) / "zz_slow_probe.py"
-        slow.write_text("GATE_LABEL = '慢探针（测试用）'\nGATE_ORDER = 9\nGATE_SLOW = True\n",
-                        encoding="utf-8")
-        env = {"CYBERMATE_TOOLS_DIR": sandbox.name}
-        rc_skip, out_skip = run_gate("--skip-slow", env=env)
-        rc_full, out_full = run_gate("--skip-tests", env=env)
-        self.assertEqual(rc_skip, 0, out_skip[-300:])
-        self.assertNotIn("慢探针（测试用）", executed_labels(out_skip),
-                         "标了 GATE_SLOW 的项在 --skip-slow 下不许执行")
-        self.assertIn("慢探针（测试用）", executed_labels(out_full),
-                      "不带 --skip-slow 时必须执行")
-        self.assertEqual(rc_full, 0, out_full[-300:])
-
     def test_publish_check_is_never_skipped(self):
         """发布件检查是发布前唯一闸门，`--skip-slow` 不许跳过它。"""
         publish = [gate for gate in self.gates if gate["script"] == "publish_site.py"]
@@ -341,44 +324,97 @@ class TestGateSelfRegistration(unittest.TestCase):
         self.assertIn(recounted, self.output,
                       f"复算结果「{recounted}」没出现在门禁输出里——钩子会误报")
 
-    def test_new_guard_is_picked_up_without_editing_check_all(self):
-        """变异验证：放一个只写 GATE_LABEL 的脚本进去，不改 check_all 也必须被跑到。"""
+    def _sandbox_with_all_gates(self):
+        """沙盒里**先放齐期望表中的全部 gate**。
+
+        新契约下"缺一个脚本"就会红，若沙盒只有探针，测到的永远是"找不到"，
+        测不出我们真正要验的那件事。
+        """
+        sys.path.insert(0, str(TOOLS))
+        import check_all as gate_mod
         sandbox = tempfile.TemporaryDirectory()
         self.addCleanup(sandbox.cleanup)
-        probe = Path(sandbox.name) / "zz_selfreg_probe.py"
+        root = Path(sandbox.name)
+        for idx, label in enumerate(gate_mod.EXPECTED_GATES, start=1):
+            slow = label in gate_mod.EXPECTED_SLOW
+            (root / f"g{idx}.py").write_text(
+                "import sys\n"
+                f"GATE_LABEL = {label!r}\nGATE_ORDER = {idx}\nGATE_SLOW = {slow!r}\n"
+                "sys.exit(0)\n", encoding="utf-8")
+        return root
+
+    @staticmethod
+    def _gate_env(root):
+        return {"CYBERMATE_TOOLS_DIR": str(root),
+                "CYBERMATE_REGISTRY_ONLY": "1",   # 零副作用：只验登记判据
+                "PYTHONDONTWRITEBYTECODE": "1"}
+
+    @staticmethod
+    def _planned_labels(output):
+        """`[EXEC]` 行 = 本轮按计划会跑的项（**不是** PASS，那些项根本没跑）。"""
+        return re.findall(r"^\[EXEC\] (.+)$", output, re.M)
+
+    def test_new_guard_must_be_registered_even_though_it_is_discovered(self):
+        """1.7-批次02 契约变更：守卫仍会被自动发现，但**必须显式登记**。
+
+        旧契约是"放进 `tools/` 就生效"。那等于把**期望集交给被测对象自己提供**——
+        删掉登记项与执行项会同时缩水、差集恒空，于是"少跑一项"永远发现不了
+        （HERMES-01，P0）。新契约：发现归发现，未登记就红，并点名要改哪张表。
+        """
+        root = self._sandbox_with_all_gates()
+        probe = root / "zz_selfreg_probe.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "自注册探针（测试用）"\n'
-            "GATE_ORDER = 9\n"
-            "sys.exit(0)\n",
+            "GATE_ORDER = 99\n"
+            "sys.exit(0)\n", encoding="utf-8")
+
+        rc, out = run_gate("--skip-slow", "--allow-stub-tools", env=self._gate_env(root))
+        self.assertNotEqual(rc, 0, "未登记的新守卫被直接接受 —— 期望集又交回给被测对象了")
+        self.assertIn("自注册探针（测试用）", out, "新守卫根本没被发现（自注册退化成了清单）")
+        self.assertIn("没登记", out)
+        self.assertIn("EXPECTED_GATES", out, "报错必须告诉人该改哪张表")
+
+    def test_gate_slow_semantics_with_a_probe(self):
+        """`--skip-slow` 的语义：标了 `GATE_SLOW` 的项不执行，其余照跑。"""
+        root = self._sandbox_with_all_gates()
+        (root / "zz_slow_probe.py").write_text(
+            "GATE_LABEL = '慢探针（测试用）'\nGATE_ORDER = 98\nGATE_SLOW = True\n",
             encoding="utf-8")
-        try:
-            rc, output = run_gate("--skip-slow", env={"CYBERMATE_TOOLS_DIR": sandbox.name})
-            labels = executed_labels(output)
-            self.assertEqual(rc, 0, f"探针脚本让门禁变红了：{output[-400:]}")
-            self.assertIn("自注册探针（测试用）", labels,
-                          "新守卫没被自动发现——自注册又退化成清单了")
-        finally:
-            probe.unlink()
+        env = self._gate_env(root)
+
+        _, out_skip = run_gate("--skip-slow", "--allow-stub-tools", env=env)
+        _, out_full = run_gate("--skip-tests", "--allow-stub-tools", env=env)
+        self.assertNotIn("慢探针（测试用）", self._planned_labels(out_skip),
+                         "标了 GATE_SLOW 的项在 --skip-slow 下不许执行")
+        self.assertIn("慢探针（测试用）", self._planned_labels(out_full),
+                      "不带 --skip-slow 时必须执行")
+        # 两轮都会因"登记"判据红——这条只验 skip 语义，所以断言红在对的地方
+        # （两种文案都存在：「发现到未登记的门禁」与「执行了但没登记」，故用共同子串）
+        self.assertIn("登记", out_skip)
+        self.assertIn("登记", out_full)
 
     def test_failing_guard_turns_gate_red(self):
-        """变异验证：自注册项失败时门禁必须红（不能"调用了但忽略退出码"）。"""
-        sandbox = tempfile.TemporaryDirectory()
-        self.addCleanup(sandbox.cleanup)
-        probe = Path(sandbox.name) / "zz_failing_probe.py"
+        """变异验证：守卫失败时门禁必须红，且**红在它自己身上**。
+
+        注意：只断言 `rc != 0` 是不够的——新契约下"未登记"也会让门禁红，
+        那样这条会因错误的原因通过。所以必须跑真模式并断言该守卫被判 `[FAIL]`。
+        """
+        root = self._sandbox_with_all_gates()
+        probe = root / "zz_failing_probe.py"
         probe.write_text(
             "import sys\n"
             'GATE_LABEL = "故意失败的探针（测试用）"\n'
-            "GATE_ORDER = 9\n"
+            "GATE_ORDER = 97\n"
             "sys.exit(3)\n",
             encoding="utf-8")
-        try:
-            rc, output = run_gate("--skip-slow", env={"CYBERMATE_TOOLS_DIR": sandbox.name})
-            self.assertEqual(rc, 1, "守卫返回非 0 时门禁必须失败")
-            self.assertIn("[FAIL] 故意失败的探针（测试用）", output)
-            self.assertIn("未通过", output)
-        finally:
-            probe.unlink()
+        # 真模式（不设 REGISTRY_ONLY）：要让守卫真的被执行
+        rc, out = run_gate("--skip-slow", "--allow-stub-tools",
+                           env={"CYBERMATE_TOOLS_DIR": str(root),
+                                "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertNotEqual(rc, 0, "守卫退出码 3 却全绿")
+        self.assertIn("[FAIL] 故意失败的探针（测试用）", out,
+                      "门禁红是红了，但不是红在这个守卫上")
 
 
 if __name__ == "__main__":                      # pragma: no cover

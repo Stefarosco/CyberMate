@@ -65,7 +65,7 @@ Report    findings / skipped / counters / coverage / message_warnings
 ```
 
 - **evidence 铁律**：必须是输入文本（或规范化文本）的子串，拿不到可复核证据就不报
-- **coverage 四态**：`hit` 跑了且命中 / `clean` 跑了且干净 / `not-applicable` 规则不适用 / `skipped` 适用但条件不足
+- **coverage 五态**：`hit` 跑了且命中 / `clean` 跑了且干净 / `not-applicable` 规则的定义域不含这份输入 / `not-triggered` 规则启用但本次输入没触发它的判据（**没机会判 ≠ 没问题**）/ `skipped` 有判断条件但证据不足或前提不可知
 - **message_warnings**：正文截断、chunked 不可解、头冲突等取证完整性问题，逐条传播到报告层
 
 **服务说明页（已发布）**：https://stefarosco.github.io/cybermate-site/

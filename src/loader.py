@@ -65,7 +65,24 @@ FORMAT_HINTS = {
 
 # 方法名（raw 首行判据）
 _METHODS = "GET|POST|PUT|DELETE|HEAD|OPTIONS|PATCH|TRACE|CONNECT"
-_RAW_REQUEST_LINE_RE = re.compile(rf"^({_METHODS})[ \t]+\S+[ \t]+HTTP/\d")
+# P4-3：格式识别按 RFC 9110 token 语法（原先只认九个白名单方法，
+# 导致 `M-SEARCH` 这类合法请求行整份文件被判「无法识别」）。
+# 冒号不在 token 集内，`NOTE: xxx HTTP/1.1` 这类文本不会被误判成裸报文。
+# Q1：目标位只认四种有形态的值（origin-form / asterisk / absolute-form / authority）。
+# 原先是 `\S+`，于是 `HELLO WORLD HTTP/1.1` 这类「词 + 词 + HTTP/x」的文档行
+# 会被整份当成裸报文分析，产出一份「只识别到请求」的报告而不是「无法识别格式」。
+_RAW_REQUEST_LINE_RE = re.compile(
+    r"^[A-Z][A-Z0-9!#$%&'*+.^_`|~-]*[ \t]+(?:/[^ \t]*|\*|https?://[^ \t]+|[A-Za-z0-9.-]+:[0-9]+)[ \t]+HTTP/\d"
+)
+# P4-3：方法名按 RFC 9110 token 语法校验（允许 `-`、超长、非白名单方法）。
+# 与上面**分开**：上面用于格式识别（宁可严），这里用于首行合法性（应当宽）。
+_REQUEST_LINE_TOKEN_RE = re.compile(
+    r"^[A-Z][A-Z0-9!#$%&'*+.^_`|~-]*[ \t]+\S+[ \t]+HTTP/\d"
+)
+# HTTP/2 连接前言（h2c）：后面是二进制帧，本工具不解析，要给出明确原因。
+# Q3：只认 HTTP/2。`PRI * HTTP/1.1` 是一条语法合法的 HTTP/1.1 请求行（PRI 在
+# RFC 9110 里是合法 token），原来被当成 h2 前言拒、且理由与事实不符。
+_H2_PREFACE_RE = re.compile(r"^PRI[ \t]+\*[ \t]+HTTP/2")
 _HTTP_STATUS_LINE_RE = re.compile(r"^HTTP/\d(?:\.\d)?(?:[ \t]|$)")
 _HTTP_VERSION_IN_CURL_RE = re.compile(r"HTTP/\d(?:\.\d)?[ \t]*$")
 
@@ -350,6 +367,10 @@ _META_LINE = re.compile(rb"(?i)^[ \t]*#[ \t]*(?:curl_)?url[ \t]*:[ \t]*https?://
 
 def _strip_leading_meta(data: bytes) -> bytes:
     """剥掉开头连续的 `# curl_url:` 元数据行（逐行做，免得被换行符转义坑到）。"""
+    # Q2：Windows 记事本 / PowerShell 重定向会带 UTF-8 BOM，`strip()` 不去它，
+    # 于是一条合法报文因为 `^[A-Z]` 失败被整份拒（前导空格却能被容忍）。
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]
     lines = data.splitlines(keepends=True)
     index = 0
     while index < len(lines) and _META_LINE.match(lines[index]):
@@ -402,7 +423,9 @@ def detect_format(data: bytes) -> str:
             hint += ("（这一行像元数据但缺少开头的 `#`：正确写法是 "
                      "`# curl_url: <完整 URL>`）")
             break
-    raise UnknownFormatError(f"无法识别输入格式；支持：{describe_formats()}{hint}")
+    # 4.1：error 只留一句，格式清单移到报告的 meta.supported_formats，
+    # 否则 25 份全坏时同一段 332 字符会重复 25 遍。
+    raise UnknownFormatError(f"无法识别输入格式（不是五种支持格式之一）{hint}")
 
 
 # ---------------------------------------------------------------------------
@@ -950,12 +973,22 @@ def adapt_burp(data: bytes, path: Path, notes: list):
 # 适配器：裸报文
 # ---------------------------------------------------------------------------
 def _head_end(text: str):
-    """请求头块的结束位置（空行之后），找不到返回 ``None``。"""
-    for separator in ("\r\n\r\n", "\n\n", "\r\r"):
+    """请求头块的结束位置（空行之后），找不到返回 ``None``。
+
+    判据必须是**最早出现**的那个分隔符，不能按类型顺序取第一个命中的：
+    2BOT-4 实测——请求用 LF、响应用 CRLF 时，双 CRLF 出现在响应头末尾（更靠后），
+    按顺序找会跳过请求自己的双 LF，把整段响应头当成请求头，
+    于是状态行被当成「无法解析的头行已忽略」，而它根本没丢。
+    """
+    cr, lf = chr(13), chr(10)
+    separators = (cr + lf + cr + lf, lf + lf, cr + cr)
+    best_index = None
+    best_len = 0
+    for separator in separators:
         index = text.find(separator)
-        if index != -1:
-            return index + len(separator)
-    return None
+        if index != -1 and (best_index is None or index < best_index):
+            best_index, best_len = index, len(separator)
+    return None if best_index is None else best_index + best_len
 
 
 def _consume_chunked_text(text: str, start: int):
@@ -1099,6 +1132,54 @@ def _raw_message(text: str, *, kind: str, notes: list, label: str):
                     raw_header_lines=list(raw_header_lines))
 
 
+def _declared_body_end(message_text, base=0):
+    """按 Content-Length / chunked 算出正文结束的绝对偏移；算不出返回 None。
+
+    O1 的核心：只报**算得出来**的事实，不猜。
+    """
+    head_end = _head_end(message_text)
+    if head_end is None:
+        return None
+    try:
+        _, pairs = _parse_start_line_and_headers(message_text[:head_end], label="响应", notes=[])
+    except AdapterError:
+        return None
+    content_length = _header_value(pairs, "Content-Length")
+    transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
+    if content_length and str(content_length).strip().isdigit():
+        finish = head_end + int(str(content_length).strip())
+        return base + finish if finish <= len(message_text) else None
+    if transfer_encoding.split(",")[-1].strip().lower() == "chunked":
+        finish = _consume_chunked_text(message_text, head_end)
+        return base + finish if finish is not None else None
+    return None
+
+
+def _announce_parse_scope(text, notes, path, parsed_end=None):
+    """O1（用户裁决）：只陈述本次解析到哪，不猜「还有几段」。
+
+    无条件说明「一份文件 = 一笔事务」，同文件里的其它报文不会被静默当成已分析；
+    **只在 Content-Length / chunked 能算出正文结束时**，报告其后还有多少字节没被消费。
+
+    不再数状态行：3bot 用「CL 声明的正文里含状态行」打穿过（假警告），
+    2bot 用「响应紧跟响应」打穿过（漏报）。靠形态猜，两头必漏。
+    """
+    notes.append(
+        "解析范围：本工具按「一份文件 = 一笔事务」解析，本份解析了 1 笔（请求 + 响应）。"
+        "同一文件里的其它报文不会被分析——如需逐笔分析，请用 legacy 标记，或把报文拆成多个文件。"
+    )
+    if parsed_end is None:
+        return
+    leftover = text[parsed_end:]
+    if not leftover.strip():
+        return
+    notes.append(
+        f"解析范围：按 Content-Length / chunked 只消费到第 {parsed_end} 字节，"
+        f"其后还有 {len(leftover)} 字节未被消费"
+        f"（可能是额外报文，也可能是未声明的正文）。"
+    )
+
+
 def adapt_raw(data: bytes, path: Path, notes: list):
     """裸报文 → 标记文本；请求在前、响应在后，靠「以 HTTP/ 开头的行」分界。"""
     text = _decode_source(data, notes)
@@ -1107,29 +1188,49 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         raise AdapterError(f"{path.name}: 空文件")
 
     first_line = stripped_lines[0].strip()
+    if _H2_PREFACE_RE.match(first_line):
+        raise AdapterError(
+            f"{path.name}: 这是 HTTP/2 连接前言（PRI * HTTP/1.1），其后是二进制帧，"
+            "本工具不支持 h2 帧层解析；请改用 curl -v 或 HAR 采集。"
+        )
     if first_line.startswith("HTTP/"):
         notes.append("只识别到响应（文件以状态行开头），无请求侧")
         response = _raw_message(text, kind="response", notes=notes, label=path.name)
+        _announce_parse_scope(text, notes, path, _declared_body_end(text, base=0))
         return _build_canonical([_Transaction(response=response)], notes)
 
     offset, remaining = find_response_offset(text, notes=notes)
     if offset is None:
         if remaining > 0:
             # D8 禁止静默吞掉响应侧：既没按声明切开、也没找到状态行，就报错
+            _rest = text[len(text) - remaining:].lstrip()
+            # P4-5/P4-3 衍生：剩余内容以请求行开头时，问题在**请求**侧，
+            # 报「疑似响应」会把排查方向指反。
+            _which = "请求" if (_REQUEST_LINE_TOKEN_RE.match(_rest)
+                                or _RAW_REQUEST_LINE_RE.match(_rest)) else "响应"
             raise AdapterError(
-                f"{path.name}: 疑似响应未解析：剩余 {remaining} 字节"
+                f"{path.name}: 疑似{_which}未解析：剩余 {remaining} 字节"
                 f"（既未按 Content-Length/chunked 切开，也没有以 HTTP/ 开头的行）"
             )
         notes.append("只识别到请求（未找到以 HTTP/ 开头的状态行），无响应侧")
         request = _raw_message(text, kind="request", notes=notes, label=path.name)
+        _announce_parse_scope(text, notes, path, None)
         return _build_canonical([_Transaction(request=request)], notes)
 
     request_text = text[:offset]
     response_text = text[offset:]
     request = _raw_message(request_text, kind="request", notes=notes, label=path.name)
     response = _raw_message(response_text, kind="response", notes=notes, label=path.name)
-    if request is not None and not _RAW_REQUEST_LINE_RE.match(request.start_line):
+    if request is not None and _H2_PREFACE_RE.match(request.start_line):
+        raise AdapterError(
+            f"{path.name}: 这是 HTTP/2 连接前言（PRI * HTTP/1.1），"
+            "其后是二进制帧，本工具不支持 h2 帧层解析；"
+            "请改用 curl -v 或 HAR 采集。"
+        )
+    if request is not None and not _REQUEST_LINE_TOKEN_RE.match(request.start_line):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
+    _announce_parse_scope(text, notes, path,
+                          _declared_body_end(response_text, base=offset))
     return _build_canonical([_Transaction(request=request, response=response)], notes)
 
 
