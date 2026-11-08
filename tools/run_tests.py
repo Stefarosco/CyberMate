@@ -91,7 +91,7 @@ def collect_unittest_ids():
         "print('\\n'.join(sorted(w(s))))"
     )
     proc = subprocess.run([PY, "-c", code], cwd=str(ROOT), capture_output=True,
-                          text=True, encoding="utf-8", errors="replace")
+                          text=True, encoding="utf-8", errors="replace", timeout=300)
     ids = set()
     for line in (proc.stdout or "").splitlines():
         line = line.strip()
@@ -104,10 +104,16 @@ def collect_unittest_ids():
 
 def collect_pytest_ids():
     """pytest 收集到的 item id 集合（需 pytest-xdist 环境里的 pytest）。"""
-    proc = subprocess.run(
-        ["uvx", "--with", "pytest-xdist", "python", "-m", "pytest", "tests/", "-q",
-         "-p", "no:cacheprovider", "--collect-only", "-o", "addopts="],
-        cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        proc = subprocess.run(
+            ["uvx", "--with", "pytest-xdist", "python", "-m", "pytest", "tests/", "-q",
+             "-p", "no:cacheprovider", "--collect-only", "-o", "addopts="],
+            cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=600)
+    except subprocess.TimeoutExpired:
+        # uvx 首次运行要下载依赖，可能很慢；超时按"收集失败"处理，绝不静默当成空集
+        print("  ! pytest 收集超时（600s）——收集结果不可用，不引用并行数字", flush=True)
+        return set()
     return {line.strip() for line in (proc.stdout or "").splitlines() if "::" in line}
 
 
@@ -144,16 +150,28 @@ def serial():
 
 
 def clean_writes():
-    """并行与串行之间清掉写盘残留，避免互相污染（只在 git 工作树干净时安全）。"""
+    """并行与串行之间清掉写盘残留，避免互相污染（只在 git 工作树干净时安全）。
+
+    E10：三处 git 调用加超时。**判不了就不清**——"查不到状态"必须按"可能脏"处理，
+    否则清理会把未提交的改动删掉。
+    """
     git = shutil.which("git") or "git"
-    st = subprocess.run([git, "status", "--porcelain"], cwd=str(ROOT),
-                        capture_output=True, text=True)
+    try:
+        st = subprocess.run([git, "status", "--porcelain"], cwd=str(ROOT),
+                            capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        print("\n  跳过清理：git status 超过 120s 未返回（判不了是否干净，按「可能脏」处理）")
+        return False
     dirty = [line for line in st.stdout.splitlines() if line.strip()]
     if dirty:
         print(f"\n  跳过清理：工作树有 {len(dirty)} 处改动，清理会误删。请先提交或 stash。")
         return False
-    subprocess.run([git, "checkout", "--", "."], cwd=str(ROOT))
-    subprocess.run([git, "clean", "-fdq", "-e", ".serena"], cwd=str(ROOT))
+    try:
+        subprocess.run([git, "checkout", "--", "."], cwd=str(ROOT), timeout=120)
+        subprocess.run([git, "clean", "-fdq", "-e", ".serena"], cwd=str(ROOT), timeout=120)
+    except subprocess.TimeoutExpired:
+        print("\n  ✘ 清理超时（git checkout/clean 超过 120s）——工作树可能处于中间状态，请人工检查")
+        return False
     print("\n  已清理并行写盘残留")
     return True
 

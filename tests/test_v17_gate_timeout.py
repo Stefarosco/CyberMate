@@ -113,6 +113,31 @@ class TestGateHasTimeout(unittest.TestCase):
                          f"check_all.py 里有 {occurrences} 处 subprocess.run，"
                          "应只剩 subprocess_capture 内部那一处（其余都要带超时）")
 
+    def test_every_subprocess_run_in_run_tests_has_timeout(self):
+        """E10：`tools/run_tests.py` 每处 subprocess.run 都必须在邻近几行内给出 timeout。"""
+        path = PROJECT_ROOT / "tools" / "run_tests.py"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        missing = []
+        for i, line in enumerate(lines):
+            if "subprocess.run(" not in line:
+                continue
+            # 调用可能跨行：往后看 6 行
+            window = "\n".join(lines[i:i + 6])
+            if "timeout=" not in window:
+                missing.append((i + 1, line.strip()[:70]))
+        self.assertEqual(missing, [],
+                         "run_tests.py 里这些 subprocess.run 没有 timeout：\n"
+                         + "\n".join(f"  :{n} {s}" for n, s in missing))
+
+    def test_git_calls_fail_safe_when_status_times_out(self):
+        """清理函数在「判不了状态」时必须不清（否则会删掉未提交的改动）。"""
+        src = (PROJECT_ROOT / "tools" / "run_tests.py").read_text(encoding="utf-8")
+        body = src[src.index("def clean_writes"):]
+        body = body[:body.index("\ndef ", 10)] if "\ndef " in body[10:] else body
+        self.assertIn("except subprocess.TimeoutExpired", body,
+                      "clean_writes 没有处理 git status 超时")
+        self.assertIn("return False", body, "clean_writes 超时后没有按「可能脏」返回 False")
+
 
 if __name__ == "__main__":
     unittest.main()
