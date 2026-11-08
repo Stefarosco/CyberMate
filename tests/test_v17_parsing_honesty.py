@@ -206,11 +206,16 @@ class TestScopeCounterDoesNotCountBodyLines(unittest.TestCase):
 
 
 class TestScopeStatementIsFactual(unittest.TestCase):
-    """O1（用户裁决）：不再声称数出几段，只陈述事实。
+    """O1（用户裁决）：不靠形态数段，只陈述能算出来的事实。
 
     历史：靠形态数状态行被两次打穿 —— 3bot（CL 声明的正文里含状态行 → 假警告）、
     2bot（响应紧跟响应 → 漏报）。所以改为无条件陈述范围，
     另外只在 Content-Length / chunked 能算出正文结束时，报「其后还有 N 字节未被消费」。
+
+    **D1-B（2026-11-08 用户批准）改了后半句**：允许再报一句「还能完整切出 N 笔报文」，
+    但判据必须是**用与首笔相同的解析器真切出边界**（`_declared_body_end` 返回正数）。
+    切不出边界就只报字节数；两个历史反例（正文含状态行、尾部是垃圾）都不得计数。
+    换句话说：**禁的是"猜出来的数"，不是"算出来的数"。**
     """
 
     def test_every_input_states_its_scope(self):
@@ -219,11 +224,29 @@ class TestScopeStatementIsFactual(unittest.TestCase):
         self.assertIn("不会被分析", text)
 
     def test_no_fabricated_segment_count(self):
-        """不得再出现「其余 N 段/笔未解析」这种数出来的数。"""
+        """无 CL/chunked 时不得给出笔数——那种数只能靠形态猜。"""
         payload = (b"GET /a HTTP/1.1\nHost: a\n\nHTTP/1.1 200 OK\nContent-Type: text/html\n\nx\n"
                    b"GET /b HTTP/1.1\nHost: b\n\nHTTP/1.1 200 OK\nContent-Type: text/html\n\ny\n")
         text = _notes(_run_bytes(payload)["inputs"][0])
-        self.assertNotIn("未解析", text, f"仍在声称解析侧计数：{text!r}")
+        self.assertNotIn("完整切出", text, f"无 CL 却声称切出了笔数：{text!r}")
+
+    def test_parsable_extra_messages_are_counted(self):
+        """D1-B 正向：CL 能定界时，必须报出「还能完整切出 N 笔」。"""
+        payload = (b"GET /a HTTP/1.1\nHost: a\n\n"
+                   b"HTTP/1.1 200 OK\nContent-Length: 2\n\nhi"
+                   b"HTTP/1.1 200 OK\nContent-Length: 2\n\nhi2")
+        text = _notes(_run_bytes(payload)["inputs"][0])
+        self.assertIn("完整切出", text, f"能切出却没报（2bot 那种漏报会复现）：{text!r}")
+        self.assertIn("1 笔", text)
+
+    def test_unparsable_leftover_is_not_counted(self):
+        """D1-B 反向：尾部切不出边界时，只报字节数，不得给笔数。"""
+        payload = (b"GET /a HTTP/1.1\nHost: a\n\n"
+                   b"HTTP/1.1 200 OK\nContent-Length: 2\n\nhi"
+                   b"\nGARBAGE-NOT-A-MESSAGE")
+        text = _notes(_run_bytes(payload)["inputs"][0])
+        self.assertIn("未被消费", text, "字节数仍要报")
+        self.assertNotIn("完整切出", text, f"切不出来却给了笔数：{text!r}")
 
     def test_leftover_after_declared_length_is_reported(self):
         """反向锚：CL 之外确实还有内容时必须报出来（2-bot 的多响应形态）。"""

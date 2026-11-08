@@ -1173,6 +1173,11 @@ def _announce_parse_scope(text, notes, path, parsed_end=None):
 
     不再数状态行：3bot 用「CL 声明的正文里含状态行」打穿过（假警告），
     2bot 用「响应紧跟响应」打穿过（漏报）。靠形态猜，两头必漏。
+
+    D1-B（用户批准）：允许**多报一句「还能切出 N 笔」**，但判据必须是
+    「同一套严格解析器真的把剩余的报文切完并算出边界」——切不出来就只报字节数，
+    绝不回到数起始行的老路。这样既能救 2bot 那种「响应紧跟响应」的漏报，
+    又不会重新制造 3bot 那种「正文里含状态行」的假警告。
     """
     notes.append(
         "解析范围：本工具按「一份文件 = 一笔事务」解析，本份解析了 1 笔（请求 + 响应）。"
@@ -1183,11 +1188,39 @@ def _announce_parse_scope(text, notes, path, parsed_end=None):
     leftover = text[parsed_end:]
     if not leftover.strip():
         return
+    extra = _count_parsable_messages(text, parsed_end)
+    if extra:
+        notes.append(
+            f"解析范围：其后还能按 Content-Length / chunked **完整切出 {extra} 笔报文**，"
+            f"本次未分析（这不是猜测：边界是用与首笔相同的解析器算出来的）"
+        )
     notes.append(
         f"解析范围：按 Content-Length / chunked 只消费到第 {parsed_end} 字节，"
         f"其后还有 {len(leftover)} 字节未被消费"
         f"（可能是额外报文，也可能是未声明的正文）。"
     )
+
+
+def _count_parsable_messages(text, start):
+    """从 `start` 之后数出「能被严格切分器完整定界」的报文笔数（最多数 99 笔）。
+
+    判据是可证伪的：每笔都必须 `_declared_body_end` 给出正数边界。
+    给不出边界（无 CL / chunked、或剩余是未声明的正文）就停——**数不出来就不数**。
+    """
+    count = 0
+    cursor = start
+    while count < 99:
+        rest = text[cursor:]
+        lead = len(rest) - len(rest.lstrip())
+        probe = rest[lead:]
+        if not probe.strip():
+            break
+        end = _declared_body_end(probe)
+        if not end or end <= 0:
+            break
+        count += 1
+        cursor += lead + end
+    return count
 
 
 def adapt_raw(data: bytes, path: Path, notes: list):
