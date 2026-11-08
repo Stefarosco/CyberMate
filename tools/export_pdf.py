@@ -9,15 +9,24 @@
 
 用法
     python tools/export_pdf.py --check          # 只读：报 Chrome 在哪、命令会是什么（默认行为）
+    python tools/export_pdf.py --verify         # 校验仓内 PDF 与当前 HTML 同源（门禁跑这个）
     python tools/export_pdf.py --export         # 真转：docs/样例交付件.html → docs/样例交付件.pdf
     python tools/export_pdf.py --export --expect-pages 18
     python tools/export_pdf.py --export --html a.html --out b.pdf --expect-pages 3
 
 退出码
-    0  成功（--check：找到了 Chrome；--export：转出且页数符合）
+    0  成功（--check：找到了 Chrome；--verify：内容一致；--export：转出且页数符合）
     2  找不到 Chrome（**不是通过**：明说找不到，不静默跳过）
     3  转档失败 / 产物缺失 / 产物 0 字节
     4  页数与 --expect-pages 不符
+    5  **--verify 判内容不一致**（仓内 PDF 已过期，需要重出）
+
+为什么有 `--verify`（N1）
+    `--check` 只能证明"Chrome 在、命令拼得出"，证明不了**内容**一致。
+    PDF 每次导出 `/CreationDate` `/ModDate` 都会变（实测同一 HTML 连导两次只差 2 字节），
+    所以不能逐字节比。`--verify` 把当前 HTML 导到临时目录，去掉这些易变字段后比
+    内容指纹（见 `tools/pdf_identity.py`）——这才是"PDF 与源码同源"的直接证据。
+    它**不写仓库**：产物落在 TemporaryDirectory 里，用完即删。
 
 纪律
     · **写操作只发生在 `--export` 下**；默认（含门禁调用）只做只读检查，
@@ -42,9 +51,12 @@ import sys
 import tempfile
 
 # —— 自注册进门禁（抄 tools/publish_site.py 的写法：check_all 用 ast 读模块级 GATE_*）——
-# 默认只跑 `--check`（只读）。要真导出必须人工加 `--export`。
+# 门禁跑 `--verify`：把当前 HTML 导到**临时目录**，与仓内 PDF 比内容指纹。
+# 为什么不是 `--check`（N1）：只证明"Chrome 在、命令拼得出"，证明不了内容一致。
+# 仍然不写仓库：`--verify` 的产物落在 TemporaryDirectory 里，用完即删。
+# 要真导出到 docs/ 仍必须人工加 `--export`。
 GATE_LABEL = "PDF 可导出（Chrome 可用）"
-GATE_ARGS = ("--check",)
+GATE_ARGS = ("--verify",)
 GATE_ORDER = 6
 GATE_SLOW = False
 
@@ -199,6 +211,46 @@ def do_export(chrome: pathlib.Path, html: pathlib.Path, pdf: pathlib.Path,
     return 0
 
 
+def do_verify(chrome: pathlib.Path, html: pathlib.Path, pdf: pathlib.Path,
+              timeout: int) -> int:
+    """校验"仓里的 PDF 与当前 HTML 同源"——N1 的正面证据。
+
+    做法：把当前 HTML 导到**临时目录**（不碰仓库），去掉时间戳/ID 后比内容指纹。
+    以前的「PDF 可导出」只证明 Chrome 在、命令能拼出来；这一项证明的是内容一致。
+
+    退出码：0 一致；2 找不到 Chrome；3 转档失败；5 内容不一致（PDF 已过期）。
+    """
+    import pdf_identity  # 同目录模块
+
+    if not pdf.is_file():
+        print(f"目标 PDF 不存在：{pdf} —— 判不出，不是通过", file=sys.stderr)
+        return 3
+    committed = pdf.read_bytes()
+    expected = pdf_identity.digest(committed)
+
+    with tempfile.TemporaryDirectory(prefix="cybermate-pdfid-") as tmp:
+        fresh_path = pathlib.Path(tmp) / "fresh.pdf"
+        rc = do_export(chrome, html, fresh_path, None, timeout)
+        if rc != 0:
+            print("转档失败：没法生成对照件 —— 这是失败，不是跳过", file=sys.stderr)
+            return 3
+        fresh = fresh_path.read_bytes()
+
+    actual = pdf_identity.digest(fresh)
+    pages = count_pages(committed)
+    print(f"仓内 PDF 内容指纹 = {expected}（{len(committed):,} 字节 / {pages} 页）")
+    print(f"现导出内容指纹   = {actual}（{len(fresh):,} 字节）")
+    if expected == actual:
+        print("一致：仓里的 PDF 就是当前 HTML 转出来的（时间戳已归一化后比对）")
+        return 0
+
+    print("不一致：仓里的 PDF 与当前 HTML 不同源 —— 需要重出", file=sys.stderr)
+    print(f"  仓内易变字段 = {pdf_identity.volatile_fields(committed)}", file=sys.stderr)
+    print(f"  新导易变字段 = {pdf_identity.volatile_fields(fresh)}", file=sys.stderr)
+    print("  重出：python tools/export_pdf.py --export", file=sys.stderr)
+    return 5
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="export_pdf",
                                      description="用本机 Chrome 把报告 HTML 转成 PDF（可复现）")
@@ -212,6 +264,8 @@ def main(argv=None) -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="只读：报 Chrome 位置与将执行的命令（默认）")
     mode.add_argument("--export", action="store_true", help="真转档（会写目标 PDF）")
+    mode.add_argument("--verify", action="store_true",
+                      help="校验仓内 PDF 与当前 HTML 同源（导到临时目录后比内容指纹，不写仓库）")
     args = parser.parse_args(argv)
 
     root = default_root()
@@ -227,6 +281,10 @@ def main(argv=None) -> int:
         if chrome is None:
             return do_check(None, html, pdf)          # 走同一条"找不到就明说"的分支
         return do_export(chrome, html, pdf, args.expect_pages, args.timeout)
+    if args.verify:
+        if chrome is None:
+            return do_check(None, html, pdf)
+        return do_verify(chrome, html, pdf, args.timeout)
     return do_check(chrome, html, pdf)
 
 
