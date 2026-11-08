@@ -48,13 +48,16 @@ def pdf_pages() -> int:
 
 
 def counted_tests() -> int:
-    total = 0
-    for path in (PROJECT_ROOT / "tests").glob("test_*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
-                total += 1
-    return total
+    """运行时用例条数 —— 与门禁打印的 `Ran N tests` 同一口径。
+
+    历史：这里原本用 AST 数静态 `test_` 函数（2357），而门禁跑出来是 2366——
+    差的那 9 条来自 subTest/动态生成，静态计数看不见。
+    **对外声明必须用运行时口径**，否则页面上的数字永远比门禁小一截。
+    """
+    import unittest
+
+    suite = unittest.TestLoader().discover(str(PROJECT_ROOT / "tests"))
+    return suite.countTestCases()
 
 
 class TestSiteNumbersAreFresh(unittest.TestCase):
@@ -71,10 +74,21 @@ class TestSiteNumbersAreFresh(unittest.TestCase):
         self.assertIn(pages, claims,
                       f"站点页写的是 {claims} 页，实际 PDF 是 {pages} 页")
 
-    def test_test_count_claim_bracket_is_current(self):
-        """页面写 "N+ 条测试" 时，N 必须落在 [N, N+100) 之间——跨档就得改页面。"""
-        match = re.search(r"(\d+)\+\s*</span>\s*条自动化测试", site_text())
-        self.assertIsNotNone(match, "站点页找不到「N+ 条自动化测试」这句话")
+    def test_test_count_claim_is_current(self):
+        """页面上的测试数必须与现算一致。
+
+        N4 之后页面数字由 `tools/gen_doc_numbers.py` 生成（`<!-- AUTO:tests -->`），
+        所以接受两种形态：精确数（必须完全相等）、取整声明 `N+`（落在 [N, N+100)）。
+        精确数比取整更强，守卫不该把升级判成错。
+        """
+        text = site_text()
+        exact = re.search(r"<!-- AUTO:tests -->\s*(\d+)\s*<!-- /AUTO:tests -->", text)
+        if exact:
+            self.assertEqual(int(exact.group(1)), counted_tests(),
+                             "AUTO:tests 块的数字与现算不符（跑 gen_doc_numbers.py --write）")
+            return
+        match = re.search(r"(\d+)\+\s*</span>\s*条自动化测试", text)
+        self.assertIsNotNone(match, "站点页既没有 AUTO:tests 块，也没有「N+ 条自动化测试」")
         claimed = int(match.group(1))
         actual = counted_tests()
         self.assertGreaterEqual(actual, claimed, f"页面写 {claimed}+，实际只有 {actual}")
@@ -91,9 +105,15 @@ class TestSiteNumbersAreFresh(unittest.TestCase):
 
         判据只锁这一句：tag 之后不许再出现三位以上的数字。
         """
-        match = re.search(r"(\d+)\+\s*</span>\s*条自动化测试([^\n]*)", site_text())
-        self.assertIsNotNone(match, "站点页找不到「N+ 条自动化测试」这句话")
-        tail = match.group(2)
+        text = site_text()
+        match = re.search(r"(\d+)\+\s*</span>\s*条自动化测试([^\n]*)", text)
+        if match is not None:
+            tail = match.group(2)
+        else:
+            # N4：生成器写的是精确数（AUTO:tests 块），不是 `N+`
+            alt = re.search(r"<!-- /AUTO:tests -->\s*</span>\s*条自动化测试([^\n]*)", text)
+            self.assertIsNotNone(alt, "站点页找不到测试数那一句")
+            tail = alt.group(1)
         leftovers = re.findall(r"\d{3,}", tail)
         self.assertEqual(leftovers, [],
                          f"这句话的括号里又出现数字 {leftovers}——它会和 tag 那个数打架，"
