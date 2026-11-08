@@ -5,10 +5,12 @@
 `tests/test_provenance.py` 用规则集指纹钉住这件事：指纹变了而版本号没变，用例直接红。
 """
 
-__version__ = "1.7.0"
+__version__ = "1.7.1"
 
 # 规则集版本：任何影响判定结果的改动（增删规则、改 default_level、改判据）都要 bump。
 RULESET_VERSION = "2026.15"
+# 1.7.1：N10 修正（截断头块不再按「服务器没发」判）——判据变了，规则集随之 2026.15。
+#
 # 2026.15（N10）：头部块未以空行结束（抓包在头部中途截断）时，header.* / cookie.*
 # 整族改记 skipped —— 此前会按「缺头」判 hit，等于拿"没抓到"当"服务器没发"。
 # 事实由 loader 以 exchange.unterminated_headers 交回（结构化事实，不从 notes 文案反推）。
