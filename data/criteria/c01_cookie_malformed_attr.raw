@@ -1,0 +1,9 @@
+GET /c01 HTTP/1.1
+Host: example.test
+
+HTTP/1.1 200 OK
+Set-Cookie: sid=abc; =HttpOnly; Secure
+Content-Type: text/html
+Content-Length: 28
+
+<html><body>ok</body></html>

@@ -1,0 +1,9 @@
+GET /c08 HTTP/1.1
+Host: example.test
+
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self'
+Content-Type: text/html
+Content-Length: 13
+
+<html></html>

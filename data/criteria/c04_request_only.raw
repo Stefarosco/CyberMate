@@ -1,0 +1,5 @@
+GET /c04 HTTP/1.1
+Host: example.test
+User-Agent: probe
+Accept: */*
+

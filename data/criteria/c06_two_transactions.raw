@@ -1,0 +1,14 @@
+GET /c06a HTTP/1.1
+Host: example.test
+
+HTTP/1.1 200 OK
+Set-Cookie: sid=abc; Path=/
+Content-Length: 2
+
+hiGET /c06b HTTP/1.1
+Host: example.test
+
+HTTP/1.1 200 OK
+Content-Length: 2
+
+hi

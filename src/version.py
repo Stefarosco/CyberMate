@@ -13,6 +13,12 @@ RULESET_VERSION = "2026.14"
 #   ① 2BOT-2：畸形 Cookie 属性（`=HttpOnly`、`="HttpOnly Secure"`）不再判 hit，
 #      改记 skipped 并抑制该条 finding —— 同一份报文，结论会变；
 #   ② 195daa4：证据定位收紧到「本事务」，跨事务证据不再算通过。
-# 注：本文件顶部的指纹守卫只钉「rule_id=default_level」这张表（本次未变，仍为
-# f9a560f92842d454），钉不住调度/判据分支，所以 2026.13 → 2026.14 是**按判据变化
-# 人工判断**的，不是指纹自动发现的（这个局限 2026-11-06 已实测记录）。
+# 注：`tests/ruleset_fingerprint.txt` 的指纹只钉「rule_id=default_level」这张表
+# （本次未变，仍为 f9a560f92842d454），**钉不住调度/判据分支**——2026.13 → 2026.14
+# 是人工判断出来的，不是它发现的。
+#
+# 2026-11-08 起补了第二道守卫：`tests/test_ruleset_criteria.py`
+# （`tools/ruleset_criteria.py`）——在 data/real + data/criteria 两批语料上跑一遍，
+# 取「每条规则的结论」算行为指纹，并单列规则表指纹。判据一变它就红。
+# 实测它能抓到 87107f9（声明 2026.13）→ 现在 之间的判据漂移，包括
+# `cookie.missing-httponly: hit → skipped` 这一类旧指纹完全看不见的变化。

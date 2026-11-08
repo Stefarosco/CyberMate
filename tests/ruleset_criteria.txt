@@ -1,0 +1,10 @@
+# 规则集「判据指纹」基线（由 tools/ruleset_criteria.py --write 生成，别手改）
+#
+# behavior = 在 data/real 全量语料上跑一遍后取「每条规则的结论」的 sha256 前 32 位
+# spec     = _RULE_SPECS（rule_id/severity/category）+ ACTIONS（rule_id/verdict）
+#
+# 任何一项变了，说明判定结果可能变了 → 必须 bump src/version.py 的 RULESET_VERSION，
+# 然后重跑 --write。守卫见 tests/test_ruleset_criteria.py。
+version	2026.14
+behavior	6182435e3f964d1348a6c5fe70241fd5
+spec	7c5419e364c49b2ff22a22668f0acb14
