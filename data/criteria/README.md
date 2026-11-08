@@ -22,6 +22,8 @@
 | `c06_two_transactions.raw` | 跨事务：证据定位不能跨事务借用 | 各事务独立判定 |
 | `c07_gzip_sensitive.raw` | gzip 正文解压后查敏感字面量 | `cache-on-sensitive` 路径可选执行 |
 | `c08_csp_html.raw` | CSP 缺 `frame-ancestors`（仅 HTML 有意义） | `not-applicable` 与 `hit` 的边界 |
+| `c09_truncated_headers.raw` | **N10**：头块没有终止空行（抓包在头部截断） | `header.*` / `cookie.*` 整族记 `skipped`，**不许判 hit** |
+| `c10_headers_without_terminator.raw` | **N10 的边界**：有头、但没有终止空行（很多工具会裁掉尾部空行） | **仍按正常判定**（不许整族 skipped）——否则正常抓包会集体失明 |
 
 ## 纪律
 

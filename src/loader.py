@@ -132,6 +132,8 @@ class _Message:
     # 拼 `f"{name}: {value}"` 会把 `Cookie:   sid=abc` 压成 `Cookie: sid=abc`，
     # 于是报告里的 evidence 在客户文件里搜不到（P2-9②，实测踩过）。
     raw_header_lines: list | None = None
+    # N10：头块**没有以空行结束**（文件在头部中途断了）。这是"没抓到"，不是"没有"。
+    headers_unterminated: bool = False
 
 
 @dataclass
@@ -1128,6 +1130,10 @@ def _raw_message(text: str, *, kind: str, notes: list, label: str):
     if not text.strip():
         return None
     head_text, body_text = _split_head_body(text)
+    # N10：`_split_head_body` 找不到空行时会把整段当头部并**静默**返回空正文。
+    # 那两种情况（真的没有头 vs 抓包在头部断了）必须分开：
+    # 后者若按前者判，就会断言"服务器没发这些头"，而证据只支持"没抓到"。
+    _terminated = any(sep in text for sep in ("\r\n\r\n", "\n\n", "\r\r"))
     start_line, headers = _parse_start_line_and_headers(
         head_text, label=f"{label} {kind}", notes=notes
     )
@@ -1138,8 +1144,15 @@ def _raw_message(text: str, *, kind: str, notes: list, label: str):
     # 留在 raw_header_lines 里会多出一个空行，跨格式 canonical_text 就不等了。
     while raw_header_lines and raw_header_lines[-1].strip() == "":
         raw_header_lines.pop()
+    # N10 的范围**故意收窄**：只有「一个头都没解析出来 + 没有终止空行」才算截断。
+    # 为什么不把「有头但缺终止空行」也算：很多抓包工具会裁掉尾部的空白行
+    # （实测 `data/formats/*.raw` 三份构造样本、以及部分 curl -v 输出都这样），
+    # 把它们一律判成"截断"会让 header 规则对正常抓包集体失明——那是更坏的错。
+    # 收窄后：状态行之后就断了（0 个头）才判截断；看到头就说明头块确实抓到了。
+    _head_looks_truncated = (not _terminated) and not headers
     return _Message(start_line=start_line, headers=headers, body=body_text,
-                    raw_header_lines=list(raw_header_lines))
+                    raw_header_lines=list(raw_header_lines),
+                    headers_unterminated=_head_looks_truncated)
 
 
 def _declared_body_end(message_text, base=0):
@@ -1223,6 +1236,19 @@ def _count_parsable_messages(text, start):
     return count
 
 
+def _raw_facts(*messages) -> dict:
+    """messages: ``(kind, _Message)`` 对。"""
+    """把「头块没有以空行结束」这条结构化事实交回 `load_exchange`（N10）。
+
+    为什么需要它：`_split_head_body` 找不到空行时会把整段当头部并静默返回空正文，
+    于是「真的没有头」与「抓包在头部断了」在后续流程里长得一样。
+    后者若按前者判，就会断言"服务器没发这些头"——而证据只支持"没抓到"。
+    """
+    kinds = [kind for kind, message in messages
+             if message is not None and getattr(message, "headers_unterminated", False)]
+    return {"unterminated_headers": kinds}
+
+
 def adapt_raw(data: bytes, path: Path, notes: list):
     """裸报文 → 标记文本；请求在前、响应在后，靠「以 HTTP/ 开头的行」分界。"""
     text = _decode_source(data, notes)
@@ -1240,7 +1266,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         notes.append("只识别到响应（文件以状态行开头），无请求侧")
         response = _raw_message(text, kind="response", notes=notes, label=path.name)
         _announce_parse_scope(text, notes, path, _declared_body_end(text, base=0))
-        return _build_canonical([_Transaction(response=response)], notes)
+        return _build_canonical([_Transaction(response=response)], notes), _raw_facts(("response", response))
 
     offset, remaining = find_response_offset(text, notes=notes)
     if offset is None:
@@ -1258,7 +1284,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         notes.append("只识别到请求（未找到以 HTTP/ 开头的状态行），无响应侧")
         request = _raw_message(text, kind="request", notes=notes, label=path.name)
         _announce_parse_scope(text, notes, path, None)
-        return _build_canonical([_Transaction(request=request)], notes)
+        return _build_canonical([_Transaction(request=request)], notes), _raw_facts(("request", request))
 
     request_text = text[:offset]
     response_text = text[offset:]
@@ -1274,7 +1300,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
     _announce_parse_scope(text, notes, path,
                           _declared_body_end(response_text, base=offset))
-    return _build_canonical([_Transaction(request=request, response=response)], notes)
+    return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
 
 
 # ---------------------------------------------------------------------------
@@ -1538,6 +1564,7 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         notes.append("证据为重建：HAR 的头是 JSON 的 name/value 两个字段，"
                      "报告拼成「头名: 值」一行（字段可在文件里逐字搜到）")
 
+    har_facts: dict = {}          # legacy 分支不产生事实，但下面要读
     if source_format == "legacy":
         canonical_text, raw_bytes = _ADAPTERS["legacy"](stripped, file_path, notes)
         encoding = "latin-1"
@@ -1565,6 +1592,19 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
 
     if not exchange.transactions:
         raise AdapterError(f"{file_path.name}: 规范化后没有任何事务")
+
+    # N10：头块**没有以空行结束**（文件在头部中途断了）必须传给判定层。
+    # 为什么不能靠解析层看：loader 渲染 canonical 文本时会自己补那个空行，
+    # 所以 hp 解析出来的 line_records 在「头块完整」与「头块被截断」上**完全相同**
+    # （2026-11-08 实测：两份夹具的 line_records 都是 [('HTTP/1.1 200 OK','\r\n'), ('','\r\n')]）。
+    # 事实只能从适配器带回，与 har_ignored 同一套做法：结构化事实，不从 notes 文案反推。
+    unterminated = list(har_facts.get("unterminated_headers") or [])
+    if unterminated:
+        exchange.unterminated_headers = tuple(unterminated)
+        notes.append(
+            "头部块未以空行结束（文件可能在头部中途截断）："
+            f"{'、'.join(unterminated)} 侧的头部判定改为「证据不足」，不按「服务器没发」处理"
+        )
 
     # v1.5（5 BOT 口子 #3）：HAR 的 cookies / queryString 数组不参与判定。
     # 光在 notes 里写一句不够——覆盖率表里 cookie 规则显示 not-applicable，

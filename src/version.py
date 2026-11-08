@@ -8,7 +8,11 @@
 __version__ = "1.7.0"
 
 # 规则集版本：任何影响判定结果的改动（增删规则、改 default_level、改判据）都要 bump。
-RULESET_VERSION = "2026.14"
+RULESET_VERSION = "2026.15"
+# 2026.15（N10）：头部块未以空行结束（抓包在头部中途截断）时，header.* / cookie.*
+# 整族改记 skipped —— 此前会按「缺头」判 hit，等于拿"没抓到"当"服务器没发"。
+# 事实由 loader 以 exchange.unterminated_headers 交回（结构化事实，不从 notes 文案反推）。
+#
 # 2026.14 的触发原因（**规则表未变**，变的是判据与判定边界）：
 #   ① 2BOT-2：畸形 Cookie 属性（`=HttpOnly`、`="HttpOnly Secure"`）不再判 hit，
 #      改记 skipped 并抑制该条 finding —— 同一份报文，结论会变；

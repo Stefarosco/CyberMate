@@ -71,7 +71,7 @@ FIXTURES = {
     "B_正文0字节": {
         "data": raw(
             "GET /b HTTP/1.1\nHost: h.example\n\n"
-            "HTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 0\n"),
+            "HTTP/1.1 200 OK\nContent-Type: text/html\nContent-Length: 0\n\n"),
         "missing": {"response_body", "set_cookie"},
         "ambiguous": False,
     },

@@ -864,6 +864,12 @@ def _rule_cookies(ctx):
             ctx.na(rule_id)
         return                      # 不适用，不进 skipped（裁决 §B-F3）
 
+    # N10：头块被截断时，「没看到 Set-Cookie」不等于「没有 Set-Cookie」。
+    # 与下面 obs-fold 分支同构：整族逐条 skipped，既不说没问题，也不猜有问题。
+    if _response_headers_truncated(ctx):
+        _skip_header_face_rules(ctx, "cookie.")
+        return
+
     pairs = response.headers.get_all_raw("Set-Cookie")
     if not pairs:
         # v1.5：HAR 常把 Cookie 只写进 response.cookies 数组、不写 Set-Cookie 头。
@@ -1235,9 +1241,30 @@ _RESPONSE_HEADER_RULES = (
 )
 
 
+TRUNCATED_HEADERS_REASON = (
+    "响应头块未以空行结束（抓包可能在头部中途截断）："
+    "此时看不到头 ≠ 服务器没发，故记「证据不足」而不按缺头判定"
+)
+
+
+def _response_headers_truncated(ctx) -> bool:
+    """N10：头块在 EOF 处被截断（loader 交回的结构化事实）。"""
+    return "response" in (getattr(ctx.exchange, "unterminated_headers", ()) or ())
+
+
+def _skip_header_face_rules(ctx, prefix: str) -> None:
+    for spec in _RULE_SPECS:
+        if spec.rule_id.startswith(prefix):
+            ctx.skip(spec.rule_id, TRUNCATED_HEADERS_REASON)
+
+
 def _rule_response_headers(ctx):
     """§3.2 响应头安全项规则。响应缺失 → 全部不适用（不进 skipped）。"""
     if ctx.response is None:
+        return
+    if _response_headers_truncated(ctx):
+        # 头块都没读全，逐条判「缺哪个头」就是在拿"没抓到"当"没有"
+        _skip_header_face_rules(ctx, "header.")
         return
     _rule_hsts(ctx)
     _rule_nosniff(ctx)

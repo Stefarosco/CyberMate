@@ -64,23 +64,22 @@ class TestObservationGaps(unittest.TestCase):
         cov = probe.coverage_of(probe.FIXTURES["A0_零头但头块完整"]["data"])[0]
         self.assertEqual(cov["header.missing-nosniff"], "hit")
 
-    def test_truncated_header_block_is_the_known_gap_n10(self):
-        """N10 现状锚：头块未终止时，9 条规则给了确定性结论。
+    def test_truncated_header_block_is_skipped_not_hit(self):
+        """N10 已修：头块未终止时，header.* / cookie.* 整族记 skipped，不判 hit。
 
-        修好 N10 后本用例会红 —— 请改成断言 ok 并把 N10 从台账划掉，别删用例。
+        历史：修之前这里会红 —— 8 条 header 规则判 `hit`、cookie 族 `not-triggered`，
+        读者会把"没抓到"读成"服务器没发"。修法见
+        `src/loader.py:_raw_facts` + `src/analyzer.py:_response_headers_truncated`。
         """
-        offending = {row["rule"]: row["state"] for row in self.results["A_头块未终止"]["offending"]}
-        self.assertEqual(offending, {
-            "header.cache-on-sensitive": "clean",
-            "header.csp-missing": "hit",
-            "header.missing-coep": "hit",
-            "header.missing-coop": "hit",
-            "header.missing-frame-options": "hit",
-            "header.missing-nosniff": "hit",
-            "header.missing-permissions-policy": "hit",
-            "header.missing-referrer-policy": "hit",
-            "header.server-version-leak": "clean",
-        })
+        row = self.results["A_头块未终止"]
+        self.assertEqual(row["verdict"], "ok", f"仍有确定性结论：{row['offending']}")
+        self.assertEqual(row["counts"].get("hit", 0), 0, "头块截断时不该有任何 hit")
+
+        cov = probe.coverage_of(probe.FIXTURES["A_头块未终止"]["data"])[0]
+        self.assertEqual(cov["header.missing-nosniff"], "skipped")
+        self.assertEqual(cov["cookie.missing-httponly"], "skipped")
+        # 请求侧规则读的是请求，请求完整 → 仍可正常判定
+        self.assertIn(cov["request.get-with-body"], ("clean", "hit", "not-triggered", "not-applicable"))
 
     def test_ambiguous_forms_are_labelled_not_passed(self):
         for name in ("D_第二笔无响应", "E_HAR缺response", "F_HAR头为空数组"):
