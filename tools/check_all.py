@@ -249,10 +249,55 @@ def failure_lines(text: str) -> list:
     return names
 
 
-def run(name, cmd, *, cwd=ROOT, ok_codes=(0,), scan_fail_lines=False):
-    proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
-    ok = proc.returncode in ok_codes
+# ---------------- 单项超时（台账 E1 / HERMES-08）----------------
+# 为什么必须有：`subprocess.run` 不带 timeout 时，一个死循环守卫会让门禁**永远挂着**——
+# 既不是红也不是绿，CI 上表现为"一直没结果"，而这恰好是最容易被忽略的状态。
+# **护栏自己没有护栏**，就是这一项。
+DEFAULT_ITEM_TIMEOUT = 1800          # 全量用例实测约 540s，留 3 倍余量
+TIMEOUT_ENV = "CM_GATE_ITEM_TIMEOUT"
+
+
+def item_timeout() -> int:
+    """单项超时秒数：环境变量 `CM_GATE_ITEM_TIMEOUT` > 默认值。非法值回落并告知。"""
+    raw = os.environ.get(TIMEOUT_ENV)
+    if raw:
+        try:
+            value = int(raw)
+        except ValueError:
+            print(f"  ! {TIMEOUT_ENV}={raw!r} 不是整数，回落到默认 {DEFAULT_ITEM_TIMEOUT}s")
+        else:
+            return max(1, value)
+    return DEFAULT_ITEM_TIMEOUT
+
+
+class _TimedOut:
+    """超时占位：让上游照旧读 `returncode` / `stdout` / `stderr`，不必到处判空。"""
+
+    def __init__(self, limit: int):
+        self.returncode = -9
+        self.timed_out = True
+        self.stdout = (f"[SEC-TIMEOUT] 超过 {limit}s 未结束，已终止"
+                       f"（{TIMEOUT_ENV} 可调；这是失败，不是跳过）")
+        self.stderr = ""
+
+
+def subprocess_capture(cmd, *, cwd=ROOT, timeout=None):
+    """带超时的 `subprocess.run`。超时不抛异常，统一返回 `_TimedOut` 占位。"""
+    limit = item_timeout() if timeout is None else timeout
+    try:
+        proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=limit)
+    except subprocess.TimeoutExpired:
+        return _TimedOut(limit)
+    proc.timed_out = False
+    return proc
+
+
+def run(name, cmd, *, cwd=ROOT, ok_codes=(0,), scan_fail_lines=False, timeout=None):
+    proc = subprocess_capture(cmd, cwd=cwd, timeout=timeout)
+    # 超时是**第三种结局**：不是通过，也不是普通失败——必须显式记成 FAIL，
+    # 否则一个死循环守卫会让门禁永远挂着（既不是红也不是绿）。
+    ok = (not getattr(proc, "timed_out", False)) and proc.returncode in ok_codes
     # 守卫的失败表达方式原先只有退出码，但**从没写进契约**：实测一个只
     # `print("[FAIL]")` 却 `exit 0` 的 gate 会被记成 PASS（2-bot 打穿，P1）。
     # 这里两种表达都认：退出码非零 **或** 自己 stdout 里出现 `[FAIL]` 行，都算失败。
@@ -322,9 +367,13 @@ def recount_corpus(_declared_detail=None):
     """
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "recount.json"
-        subprocess.run([sys.executable, "-m", "src.report", "data/real",
-                        "--format", "json", "--no-timestamp", "-o", str(out)],
-                       cwd=str(ROOT), capture_output=True, text=True)
+        proc = subprocess_capture([sys.executable, "-m", "src.report", "data/real",
+                                   "--format", "json", "--no-timestamp", "-o", str(out)],
+                                  timeout=600)
+        if getattr(proc, "timed_out", False):
+            # 交给 record() 的 `except Exception` 记成一条 FAIL（"复核本身失败"），
+            # 不让门禁因为复算挂住而无声停在这里。
+            raise RuntimeError(f"独立复算超时：{proc.stdout}")
         payload = json.loads(out.read_text(encoding="utf-8"))
         summary = payload["summary"]
     return (f"inputs {summary['inputs']} / ok {summary['ok']} / "
@@ -510,11 +559,12 @@ def main():
     # 5. 真实语料 failed == 0 —— 直接看 summary，不信退出码
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "real.json"
-        subprocess.run([sys.executable, "-m", "src.report", "data/real",
-                        "--format", "json", "--no-timestamp", "-o", str(out)],
-                       cwd=str(ROOT), capture_output=True, text=True)
+        proc = subprocess_capture([sys.executable, "-m", "src.report", "data/real",
+                                   "--format", "json", "--no-timestamp", "-o", str(out)],
+                                  timeout=600)
         ok = False
-        detail = "无法生成报告"
+        detail = (f"生成超时：{proc.stdout}" if getattr(proc, "timed_out", False)
+                  else "无法生成报告")
         if out.exists():
             payload = json.loads(out.read_text(encoding="utf-8"))
             summary = payload["summary"]
@@ -535,9 +585,13 @@ def main():
                 ("ZAP 无交集（data/real）", "data/real", False),
             ):
                 out = Path(td) / "zap.json"
-                subprocess.run([sys.executable, "-m", "src.ingest", "zap", str(zap),
-                                "--input", inputs, "--format", "json", "-o", str(out)],
-                               cwd=str(ROOT), capture_output=True, text=True)
+                proc = subprocess_capture(
+                    [sys.executable, "-m", "src.ingest", "zap", str(zap),
+                     "--input", inputs, "--format", "json", "-o", str(out)],
+                    timeout=600)
+                if getattr(proc, "timed_out", False):
+                    record(f"{label}", False, f"生成超时：{proc.stdout}")
+                    continue
                 summary = json.loads(out.read_text(encoding="utf-8"))["summary"]
                 ok = bool(summary.get("reconciled")) is want
                 if inputs == "data/wire":

@@ -43,6 +43,7 @@ import argparse
 import pathlib
 import re
 import shutil
+import os
 import subprocess
 import sys
 import time
@@ -53,11 +54,25 @@ PY = sys.executable
 
 
 def _run(cmd, label):
-    """跑一条命令，返回 (rc, 墙钟秒, 输出文本)。"""
+    """跑一条命令，返回 (rc, 墙钟秒, 输出文本)。
+
+    带超时（台账 E1）：全量套件实测约 540s，死循环守卫不设上限会永远挂着。
+    超时按失败处理（rc=-9），并在输出里写明，避免"没结果 = 没问题"的误读。
+    """
     start = time.time()
     print(f"\n=== {label} ===\n  $ {' '.join(cmd)}", flush=True)
-    proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
-                          encoding="utf-8", errors="replace")
+    limit = int(os.environ.get("CM_GATE_ITEM_TIMEOUT") or 1800)
+    try:
+        proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=limit)
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        out = (f"[SEC-TIMEOUT] 超过 {limit}s 未结束，已终止（CM_GATE_ITEM_TIMEOUT 可调）\n"
+               f"{exc.stdout or ''}{exc.stderr or ''}")
+        elapsed = time.time() - start
+        print("  " + out.splitlines()[0], flush=True)
+        print(f"  rc=-9 墙钟={elapsed:.2f}s", flush=True)
+        return -9, elapsed, out
     elapsed = time.time() - start
     out = (proc.stdout or "") + (proc.stderr or "")
     tail = [line for line in out.splitlines() if line.strip()][-6:]
