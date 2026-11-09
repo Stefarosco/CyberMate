@@ -12,7 +12,7 @@ gate 脚本、或抹掉它的 `GATE_LABEL`）时，`declared` 与 `executed` **�
 差集为空 → **全绿**，只是项数悄悄从 11 变成 10。
 
 实测（1.6）：
-    正常                  → 全部通过（11 项）
+    正常                  → 全部通过（12 项）
     只删执行块            → [FAIL] 门禁登记自检（有牙）
     登记+执行一起删        → **全部通过（10 项），零红**   ← 这就是 P0
 
@@ -70,14 +70,14 @@ class TestRegistryLogic(unittest.TestCase):
 
     def test_normal_passes(self):
         expected = self._expected()
-        self.assertEqual(len(expected), 11, "无 flag 应为 11 项")
+        self.assertEqual(len(expected), 12, "无 flag 应为 12 项")
         ok, problems = gate.verify_registry(sorted(expected))
         self.assertTrue(ok, problems)
 
     def test_skip_flags_shrink_expectation(self):
-        self.assertEqual(len(self._expected(skip_tests=True)), 10)
-        self.assertEqual(len(self._expected(skip_slow=True)), 9)
-        self.assertEqual(len(self._expected(skip_slow=True, skip_tests=True)), 9)
+        self.assertEqual(len(self._expected(skip_tests=True)), 11)
+        self.assertEqual(len(self._expected(skip_slow=True)), 10)
+        self.assertEqual(len(self._expected(skip_slow=True, skip_tests=True)), 10)
 
     def test_missing_execution_fails(self):
         """① 只删执行项：期望还在，执行没了 → 必须红。"""

@@ -74,6 +74,9 @@ EXPECTED_GATES = (
     "发布件一致性",
     "PDF 可导出（Chrome 可用）",
     "独立验收探针",
+    # 2026-11-09：新增。原来只有「真实语料 failed==0」扫 data/real（25 份冻结基线），
+    # 473 份新抓包一条门禁都不跑；N11（4 份解析失败）就是这样被人工发现的。
+    "真实语料全覆盖（data/real*）",
 )
 # 慢项：`--skip-slow` 时这两项都不跑（全量用例是 inline，独立验收探针是 gate）
 EXPECTED_SLOW = ("全量用例", "独立验收探针")
@@ -81,7 +84,7 @@ EXPECTED_SLOW = ("全量用例", "独立验收探针")
 # 指纹 = 对**静态期望集**排序后取 sha256。它不是从 discover_gates() 算出来的：
 # 想改期望集，必须同时改这个常量 —— 一处改动变成两处，评审看得见。
 EXPECTED_FINGERPRINT = (
-    "d9c1af98e27be51e7602899985fd75c03578693d07b61a1f2bb64ce282990ac0"
+    "cee325e7389fff397fe8239abe8c8b754956c15863ca31ce0bca8d4e8831bab2"
 )
 
 # ── 门禁目录重定向必须**显式授权**（4-bot E1 / 2-bot 逃逸③，P1）────────────
@@ -94,10 +97,10 @@ DEFAULT_TOOLS = (ROOT / "tools")
 # 派生的问题：改期望表时下限跟着降，于是"删两项 + 同步指纹"能静默通过。
 # 字典是独立字面量——少一项就与字典对不上，与指纹互为第二意见。
 MIN_ITEMS_BY_FLAGS = {
-    (False, False): 11,   # 无 flag
-    (True, False): 10,    # --skip-tests
-    (False, True): 9,     # --skip-slow
-    (True, True): 9,      # 两者
+    (False, False): 12,   # 无 flag（2026-11-09 新增「真实语料全覆盖」：11 → 12）
+    (True, False): 11,    # --skip-tests
+    (False, True): 10,    # --skip-slow
+    (True, True): 10,     # 两者
 }
 
 

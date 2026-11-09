@@ -70,19 +70,26 @@ Content-Type: text/html
 
 ## 复现
 
+三个抓取器已入库（`tools/`），都是独立脚本、不依赖仓库内部模块：
+
 ```bash
-# 直连
-python -B <scratch>/cap2.py --direct --attempts 2 --delay 1.2 \
+# 直连（含 3.0s 退避重试；也可 --proxy 127.0.0.1:8080 走代理）
+python -B tools/capture_direct.py --direct --attempts 2 --delay 1.2 \
   --targets data/capture-targets-20261109b.txt --out data/real-20261109b-direct
 
-# Burp（需 Burp 在 127.0.0.1:8080 监听）
-python -B <scratch>/cap_burp.py \
+# Burp（需 Burp 在 127.0.0.1:8080 监听；用 openssl 当传输层，原因见文件头）
+python -B tools/capture_burp.py \
   --targets data/capture-targets-20261109b.txt --out data/real-20261109b-burp
 
 # ZAP（需容器 API 在 8090）
-python -B <scratch>/cap_zap.py \
+python -B tools/capture_zap.py \
   --targets data/capture-targets-20261109b.txt --out data/real-20261109b-zap --body-cap 262144
 ```
 
-`<scratch>` = `C:/Users/a/AppData/Local/hermes/profiles/system-bot-v2/cache/scratch`
-（三个抓取器尚未纳入 `tools/`，等门禁覆盖方案定了一起迁）
+**与 `tools/capture_real.py` 的关系**：那是直连线的早期版本（含 `--resume` / `--dry-run` /
+完整性判定），`tests/test_capture_real.py` 依赖它。`capture_direct.py` 是后来的补强版
+（加了退避重试与 POST 正文支持）。两者输出格式一致，**都不要删**；新区块用哪个都行，
+但同一目录不要混用两条线，否则 manifest 字段会对不上。
+
+三个脚本的冒烟用例在 `tests/test_capture_tools.py`（不联网）。
+
