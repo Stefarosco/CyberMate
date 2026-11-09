@@ -332,28 +332,93 @@ def _looks_like_har(data: bytes) -> bool:
     return isinstance(log, dict) and isinstance(log.get("entries"), list)
 
 
-def _looks_like_burp(text: str) -> bool:
-    """判据：**文档本身的 XML 骨架**就是 Burp 导出（``<?xml`` + 可选 DOCTYPE + 根 ``<items>``/``<item>``）。
+_XML_SPACE = "\ufeff\u00a0\u200b \t" + chr(13) + chr(10)
 
-    N11 两轮：
-    - 第一轮（`ff90fad`）把「全文任意位置含 ``<item``」收窄为「第一条 HTTP 起始行之前出现」。
-      挡住了 ``raw``（请求行在开头），但**挡不住 ``curl -v`` 转录**：curl 的请求行写作
-      ``> GET / HTTP/1.1``（前面有 ``> ``），起始行正则匹配不到 ⇒ ``head`` 仍是全文 ⇒
-      抓 RSS/Atom 时正文里的 ``<item`` 又把文件推去 burp（4 BOT 反向测试实测打穿）。
-    - 第二轮（本次）：不再"找 HTTP 起始行来切片"，而是**只看文档开头是不是 XML**。
-      Burp 导出必然是 ``<?xml …?>``（或直接 ``<items>``）开头；而 curl 转录以 ``* Host …``
-      开头、``raw`` 以请求行或 ``#`` 注记开头、HAR 以 ``{`` 开头 —— 一律不是 ``<``。
-      这样与"正文里有什么"彻底解耦，不用猜每种格式的头部形态。
+
+def _skip_quoted(text: str, index: int) -> int:
+    """从 ``index`` 处的引号开始，跳过引号内内容，返回闭合引号之后的位置（没有闭合则返回 len）。"""
+    quote = text[index]
+    index += 1
+    while index < len(text):
+        if text[index] == quote:
+            return index + 1
+        index += 1
+    return len(text)
+
+
+def _skip_doctype(text: str, start: int) -> int:
+    """跳过 ``<!DOCTYPE …>``，**同时处理内部子集 ``[…]`` 与引号内的 ``>`` / ``]``**。
+
+    4 BOT 第二轮：原来的正则 `<!DOCTYPE[^\\[]*(?:\\[[\\s\\S]*?\\])?\\s*>` 有两个洞——
+    - 没有内部子集时 `[^\\[]*` 会吃到文末再回溯到**最后一个** `>`，把 probe 吃空
+    - 引号里出现 `>` 或 `]` 时会提前收尾
+    所以这里用显式扫描：括号深度 + 引号状态。
     """
-    head = text.lstrip("\ufeff" + " \t" + chr(13) + chr(10))
-    probe = head[:2048]
-    match = re.match(r"<\?xml[^>]*\?>", probe)
-    if match:                                  # XML 声明
-        probe = probe[match.end():].lstrip()
-    # DOCTYPE 可能带内部子集 `<!DOCTYPE items [ … ]>`，`[^\[]*` + 可选方括号段
-    match = re.match(r"<!DOCTYPE[^\[]*(?:\[[\s\S]*?\])?\s*>", probe)
-    if match:
-        probe = probe[match.end():].lstrip()
+    index = start + len("<!DOCTYPE")
+    depth = 0
+    while index < len(text):
+        char = text[index]
+        if char in "\"'":
+            index = _skip_quoted(text, index)
+            continue
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth = max(0, depth - 1)
+        elif char == ">" and depth == 0:
+            return index + 1
+        index += 1
+    return len(text)
+
+
+def _strip_xml_prolog(text: str) -> str:
+    """反复剥掉 XML prolog（``<?…?>`` / ``<!--…-->`` / ``<!DOCTYPE …>``），返回根元素起点。
+
+    4 BOT 第二轮报的两个缺陷都在这里：
+    - `<!DOCTYPE items>`（**不带内部子集**）被判 unknown —— 正则回溯把 probe 吃空
+    - root 前的注释 / `<?xml-stylesheet?>` 让真 Burp 变 unknown（第一轮是 burp，属回归）
+    真实 Burp 导出只写声明+DOCTYPE，但 XML 生态里注释与 PI 很常见，剥干净成本极低。
+    """
+    probe = text.lstrip(_XML_SPACE)
+    guard = 0
+    while probe and guard < 256:                  # 防御性上限，避免病态输入死循环
+        guard += 1
+        if probe.startswith("<?"):                # XML 声明 / 处理指令
+            end = probe.find("?>")
+            if end == -1:
+                return ""
+            probe = probe[end + 2:].lstrip(_XML_SPACE)
+            continue
+        if probe.startswith("<!--"):              # 注释
+            end = probe.find("-->")
+            if end == -1:
+                return ""
+            probe = probe[end + 3:].lstrip(_XML_SPACE)
+            continue
+        if probe.startswith("<!DOCTYPE"):         # 文档类型（可能带内部子集）
+            probe = probe[_skip_doctype(probe, 0):].lstrip(_XML_SPACE)
+            continue
+        break
+    return probe
+
+
+def _looks_like_burp(text: str) -> bool:
+    """判据：剥掉 XML prolog 后，**根元素就是 ``<items>`` / ``<item>``**。
+
+    N11 三轮演进（每轮都是被实测打回来的）：
+    - 第一轮 `ff90fad`：「全文任意位置含 ``<item``」→ 收窄为「第一条 HTTP 起始行之前出现」。
+      挡住了 ``raw``，但挡不住 ``curl -v`` 转录（请求行写作 ``> GET …``），
+      **4 BOT 反向测试打穿**：抓 RSS 时正文里的 ``<item`` 又被推去 burp。
+    - 第二轮 `a72e37a`：不再切片，改判「文档开头是不是 XML 骨架」。
+      修好了 curl，但 4 BOT 第二轮又打穿两处：
+      ① `<!DOCTYPE items>`（无内部子集）因正则回溯被判 unknown；
+      ② root 前的注释 / ``<?xml-stylesheet?>`` 让真 Burp 变 unknown（第一轮是对的，属回归）。
+    - 第三轮（本次）：**显式剥 prolog**（PI / 注释 / DOCTYPE 状态机，处理引号与括号），
+      再判根元素。与"正文里有什么"彻底解耦，也不再依赖窗口大小与正则回溯。
+    """
+    probe = _strip_xml_prolog(text)
+    if not probe:
+        return False
     return probe.startswith("<items") or re.match(r"<item[\s>]", probe) is not None
 
 
