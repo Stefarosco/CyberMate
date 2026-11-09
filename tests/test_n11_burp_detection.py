@@ -130,6 +130,32 @@ class TestCurlTranscriptWithItemIsNotBurp(unittest.TestCase):
         self.assertEqual(len(loaded.exchange.transactions), 1)
 
 
+class TestLargeBodyWithLateItemIsNotBurp(unittest.TestCase):
+    """第 4 例（news-lefigaro）的本质形态：**大正文 + `<item` 出现在很后面**。
+
+    真实语料里那份 1.2 MB 的页面在 256 KB 上限重抓后触发形态消失了，
+    所以这里用合成的大文件把形状钉住：只要判据还是"看正文里有没有 `<item`"，
+    这条就会红。
+    """
+
+    def test_1mb_body_with_item_at_600k_is_raw(self):
+        filler = "x" * 1_100_000
+        body = f"<html><body><p>{filler}</p><rss><channel><item>late</item></channel></rss></body></html>"
+        blob = _raw_with_body(body, content_type="text/html")
+        self.assertGreater(len(blob), 1_000_000, "这份夹具应当超过 1 MB")
+        self.assertEqual(loader.detect_format(blob), "raw")
+
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".raw", delete=False) as fp:
+            fp.write(blob)
+            path = Path(fp.name)
+        try:
+            loaded = loader.load_exchange(path)
+        finally:
+            path.unlink(missing_ok=True)
+        self.assertEqual(len(loaded.exchange.transactions), 1)
+
+
 class TestGenuineBurpStillDetected(unittest.TestCase):
     def test_repository_burp_fixture(self):
         path = FORMATS / "burp_plain.xml"
