@@ -332,27 +332,29 @@ def _looks_like_har(data: bytes) -> bool:
     return isinstance(log, dict) and isinstance(log.get("entries"), list)
 
 
-_HTTP_START_LINE_RE = re.compile(
-    r"(?m)^[ \t]*(?:[A-Z]{3,10}[ \t]+\S+[ \t]+HTTP/\d\.\d|HTTP/\d\.\d[ \t]+\d{3})"
-)
-
-
 def _looks_like_burp(text: str) -> bool:
-    """只认「第一条 HTTP 起始行之前」出现的 ``<items`` / ``<item``。
+    """判据：**文档本身的 XML 骨架**就是 Burp 导出（``<?xml`` + 可选 DOCTYPE + 根 ``<items>``/``<item>``）。
 
-    N11（真实语料跑出来）：原实现是**全文任意位置**匹配 ``<item``，而格式识别顺序是
-    ``har → legacy → burp → curl → raw``。于是响应正文里含 ``<item`` 的**正常抓包**
-    （RSS/Atom/XML API，或带 ``<item>`` 的 HTML）会被判成 Burp XML 导出，整份文件被丢给
-    ``ET.fromstring`` 炸掉 —— 实测 ``api-httpbin-xml``、``news-lefigaro`` 共 4 份解析失败。
-
-    真 Burp 导出是纯 XML，``<items>`` 在第一条 HTTP 起始行之前（请求行即便以 CDATA
-    形式出现，也一定在 ``<items>`` 之后），所以按「起始行之前」截断不会误伤。
+    N11 两轮：
+    - 第一轮（`ff90fad`）把「全文任意位置含 ``<item``」收窄为「第一条 HTTP 起始行之前出现」。
+      挡住了 ``raw``（请求行在开头），但**挡不住 ``curl -v`` 转录**：curl 的请求行写作
+      ``> GET / HTTP/1.1``（前面有 ``> ``），起始行正则匹配不到 ⇒ ``head`` 仍是全文 ⇒
+      抓 RSS/Atom 时正文里的 ``<item`` 又把文件推去 burp（4 BOT 反向测试实测打穿）。
+    - 第二轮（本次）：不再"找 HTTP 起始行来切片"，而是**只看文档开头是不是 XML**。
+      Burp 导出必然是 ``<?xml …?>``（或直接 ``<items>``）开头；而 curl 转录以 ``* Host …``
+      开头、``raw`` 以请求行或 ``#`` 注记开头、HAR 以 ``{`` 开头 —— 一律不是 ``<``。
+      这样与"正文里有什么"彻底解耦，不用猜每种格式的头部形态。
     """
-    head = text
-    match = _HTTP_START_LINE_RE.search(text)
+    head = text.lstrip("\ufeff" + " \t" + chr(13) + chr(10))
+    probe = head[:2048]
+    match = re.match(r"<\?xml[^>]*\?>", probe)
+    if match:                                  # XML 声明
+        probe = probe[match.end():].lstrip()
+    # DOCTYPE 可能带内部子集 `<!DOCTYPE items [ … ]>`，`[^\[]*` + 可选方括号段
+    match = re.match(r"<!DOCTYPE[^\[]*(?:\[[\s\S]*?\])?\s*>", probe)
     if match:
-        head = text[: match.start()]
-    return "<items" in head or re.search(r"<item[\s>]", head) is not None
+        probe = probe[match.end():].lstrip()
+    return probe.startswith("<items") or re.match(r"<item[\s>]", probe) is not None
 
 
 def _looks_like_curl(text: str) -> bool:

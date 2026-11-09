@@ -93,6 +93,43 @@ class TestItemTagDoesNotLookLikeBurp(unittest.TestCase):
         self.assertEqual(loader.detect_format(blob), "raw")
 
 
+class TestCurlTranscriptWithItemIsNotBurp(unittest.TestCase):
+    """4 BOT 反向测试打穿的那一格：`curl -v` 转录取 RSS，正文含 `<item>`。
+
+    第一版修法（按「第一条 HTTP 起始行之前」切片）在这里失效：curl 的请求行写作
+    `> GET / HTTP/1.1`，前面有 `> `，起始行正则匹配不到 ⇒ head 仍是全文 ⇒ 判 burp。
+    现在判据改成「文档开头必须是 XML 骨架」，与正文内容彻底解耦。
+    """
+
+    BLOB = (
+        "* Host feeds.example.com:443 was resolved.\r\n"
+        "* Connected to feeds.example.com\r\n"
+        "> GET /rss HTTP/1.1\r\n"
+        "> Host: feeds.example.com\r\n"
+        "> \r\n"
+        "< HTTP/1.1 200 OK\r\n"
+        "< Content-Type: application/rss+xml\r\n"
+        "< \r\n"
+        '<?xml version="1.0"?><rss><channel><item><title>t</title></item></channel></rss>'
+    ).encode()
+
+    def test_curl_transcript_is_not_burp(self):
+        text = self.BLOB.decode("latin-1")
+        self.assertIn("<item>", text, "前提：正文里确实含 <item>")
+        self.assertEqual(loader.detect_format(self.BLOB), "curl")
+
+    def test_curl_transcript_parses(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile(suffix=".curl", delete=False) as fp:
+            fp.write(self.BLOB)
+            path = Path(fp.name)
+        try:
+            loaded = loader.load_exchange(path)
+        finally:
+            path.unlink(missing_ok=True)
+        self.assertEqual(len(loaded.exchange.transactions), 1)
+
+
 class TestGenuineBurpStillDetected(unittest.TestCase):
     def test_repository_burp_fixture(self):
         path = FORMATS / "burp_plain.xml"
