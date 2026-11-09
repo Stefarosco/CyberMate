@@ -90,6 +90,8 @@ python -m src.report --version
 - 三批语料：`data/real` 25 份（真实站点）+ `data/wire` 50 份 + `data/wire-tls` 16 份（受控真实往返）
 - 门禁（`python tools/check_all.py`）**分四档，项数按档位不同，一律以命令输出为准**：
   无 flag **<!-- AUTO:gate -->12<!-- /AUTO:gate --> 项** ｜ `--skip-tests` **11 项** ｜ `--skip-slow` **10 项** ｜ 两者同用 **10 项**。产物必须在**干净树**上生成
+- 门禁跑法：**迭代加 `--parallel-tests 6`**（全量用例走并行，实测 878s → **211s**，项数不变）；
+  **定锚/交付/发版不加**——串行是唯一权威口径
 - 双轨跑法：迭代用 `python tools/run_tests.py --parallel 6`（134.60s），
   定锚/交付用 `--serial`（441.780s）——**串行是唯一权威口径**，两个入口必须同数才可引用并行结果
 - 第三方接入：humble 与 ZAP 均按**同一主机 + 同一规则**对账（`docs/3.1-ZAP-结项.md`）

@@ -439,6 +439,8 @@ def main():
                     help="允许 CYBERMATE_TOOLS_DIR 指向非 tools/ 目录（只给测试/演示用）")
     ap.add_argument("--skip-tests", action="store_true",
                     help="只跳过全量用例（测试里递归调门禁时用，避免自己跑自己）")
+    ap.add_argument("--parallel-tests", type=int, default=0, metavar="N",
+                    help="用 N 进程并行跑全量用例（迭代用，约 190s；定锚/交付不要加）")
     args = ap.parse_args()
 
     print(f"=== CyberMate 结项自检（{ROOT}）===")
@@ -541,7 +543,15 @@ def main():
         return 1
 
     if not (args.skip_slow or args.skip_tests):
-        run("全量用例", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"])
+        # 迭代用：`--parallel-tests N` 走 tools/run_tests.py 的并行入口（实测 2400+ 用例
+        # 从 550–770s 降到约 190s）。**默认仍是串行**：串行是唯一权威口径，
+        # 定锚/交付/发版时不要带这个开关。
+        parallel_n = getattr(args, "parallel_tests", 0)
+        if parallel_n:
+            run("全量用例", [sys.executable, str(TOOLS / "run_tests.py"),
+                             "--parallel", str(parallel_n), "--skip-agree"])
+        else:
+            run("全量用例", [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"])
 
     skipped = []
     for gate in gates:
