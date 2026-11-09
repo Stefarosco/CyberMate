@@ -23,6 +23,10 @@ sys.path.insert(0, str(ROOT))
 from src import analyzer, loader  # noqa: E402
 import src.report as report_mod  # noqa: E402
 
+# 语料里出现过的抓包后缀。原先只 glob "*.raw"，把 `.curl`(9) 与 `.har`(5) 静默漏掉——
+# 而这 14 份恰恰是带 scheme 的那批，预览会因此显示"488 份"而不是真实的 502 份。
+CAPTURE_SUFFIXES = (".raw", ".curl", ".har", ".xml")
+
 NEEDLES = (
     ("strict-transport-security", "HSTS"),
     ("content-security-policy", "CSP"),
@@ -47,7 +51,8 @@ def route_of(path: Path) -> str:
 def collect(dirs):
     rows = []
     for d in dirs:
-        for f in sorted(Path(d).glob("*.raw")):
+        for f in sorted(p for p in Path(d).iterdir()
+                        if p.is_file() and p.suffix.lower() in CAPTURE_SUFFIXES):
             item = {"file": f.name, "route": route_of(f), "dir": f.parent.name,
                     "bytes": f.stat().st_size, "status": "", "method": "",
                     "headers": {}, "findings": 0, "error": "", "levels": {}}
@@ -68,6 +73,13 @@ def collect(dirs):
                 item["findings"] = len(rep.findings)
                 for fd in rep.findings:
                     item["levels"][fd.severity] = item["levels"].get(fd.severity, 0) + 1
+                # 方法/状态码一律以解析结果为准：`.curl` 转写里起始行带 "> " 前缀、
+                # `.har` 是 JSON，按文本首行扫会全部落空（曾因此把 14 份显示成"无方法/无状态"）。
+                for tx in loaded.exchange.transactions:
+                    if tx.request is not None and tx.request.method and not item["method"]:
+                        item["method"] = str(tx.request.method)
+                    if tx.response is not None and tx.response.status_code and not item["status"]:
+                        item["status"] = str(tx.response.status_code)
                 for tx in loaded.exchange.transactions:
                     if tx.response:
                         for needle, label in NEEDLES:
@@ -170,7 +182,7 @@ footer{{padding:18px 32px 40px;color:var(--dim);font-size:12px;border-top:1px so
             return ("<span class='ok'>✓</span>" if r["headers"].get(label)
                     else "<span class='hit'>✗</span>")
         parts.append(
-            f"<tr><td>{esc(r['file'].replace('.raw',''))}</td><td>{esc(r['route'])}</td>"
+            f"<tr><td>{esc(r['file'].rsplit('.', 1)[0])}</td><td>{esc(r['route'])}</td>"
             f"<td>{esc(r['method'])}</td><td>{esc(r['status'])}</td>"
             f"<td class='num'>{r['bytes']}</td><td class='num'>{r['findings']}</td>"
             f"<td>{mark('HSTS')}</td><td>{mark('CSP')}</td><td>{mark('XFO')}</td>"
