@@ -125,3 +125,44 @@ class TestCorpusValueHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class TestSchemeIsActuallyMeasured(unittest.TestCase):
+    """4 BOT 自纠的那条：探针读 `getattr(loaded, "https_hint", None)`。
+
+    `LoadedExchange` **没有** `https_hint` 属性（只有 `scheme`），`getattr` 静默返回 None，
+    于是「有 scheme」这一栏恒为 0 —— 一个不报错、只安静给出 0 的假绿。
+    修法：读真字段，并且**接口一变就报错**，不许再静默降级。
+
+    反向锚：把 `scheme = loaded.scheme` 改回 `getattr(loaded, "https_hint", None)`，
+    下面两条同时变红。
+    """
+
+    def test_curl_capture_reports_scheme(self):
+        """.curl 抓包带 `https://` 形式的目标，探针必须数得出来。"""
+        path = PROJECT_ROOT / "data" / "real" / "curl_baidu.curl"
+        if not path.exists():                             # 语料被挪走时不算通过
+            self.skipTest("语料不在，跳过（不当作通过）")
+        txs, err = probe.load_transactions(path)
+        self.assertEqual(err, "", err)
+        self.assertTrue(txs, "解析出 0 个事务")
+        got = probe.input_availability([{"transactions": txs}])
+        self.assertGreater(got["scheme"], 0,
+                           f"scheme 应 >0，实得 {got['scheme']}（疑似又读了不存在的字段）")
+
+    def test_missing_scheme_attribute_fails_loudly(self):
+        """loader 接口变了（没有 scheme）时必须返回错误，而不是静默全 None。"""
+        import types
+        from src import loader as real_loader
+
+        class _NoScheme:
+            exchange = types.SimpleNamespace(transactions=[])
+
+        origin = real_loader.load_exchange
+        real_loader.load_exchange = lambda _p: _NoScheme()
+        try:
+            txs, err = probe.load_transactions(PROJECT_ROOT / "data" / "real" / "curl_baidu.curl")
+        finally:
+            real_loader.load_exchange = origin
+        self.assertEqual(txs, [])
+        self.assertIn("scheme", err, f"错误说明里应点名 scheme，实得：{err!r}")

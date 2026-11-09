@@ -152,7 +152,13 @@ def load_transactions(path: Path) -> tuple[list[dict], str]:
     except Exception as exc:                            # noqa: BLE001
         return [], f"{type(exc).__name__}: {exc}"
     out = []
-    https_hint = getattr(loaded, "https_hint", None)
+    # 2026-11-09 修：原先读 `getattr(loaded, "https_hint", None)` —— `LoadedExchange` 上
+    # 根本没有 https_hint 属性（只有 scheme），getattr 静默返回 None，于是「有 scheme」这一栏
+    # 恒为 0/26。这是「读不存在的字段 → 一屋子 None → 把 None 当成语料没有」的典型假绿。
+    # 现在读真字段，并且**接口一变就报错**，不许再静默降级。
+    if not hasattr(loaded, "scheme"):
+        return [], "loader 接口变了：LoadedExchange 没有 scheme 字段（探针会静默全 None）"
+    scheme = loaded.scheme
     for tr in loaded.exchange.transactions:
         req = tr.request
         resp = tr.response
@@ -164,7 +170,7 @@ def load_transactions(path: Path) -> tuple[list[dict], str]:
             "request_headers": rh,
             "target_query": "?" in target,
             "request_body": bool(getattr(req, "body_bytes", b"") or b"") if req is not None else False,
-            "https_hint": https_hint,
+            "scheme": scheme,
             "version": getattr(resp, "start_line", "") if resp is not None else "",
         }
         if resp is None:
@@ -327,7 +333,7 @@ def input_availability(records: list[dict]) -> dict:
                 avail["post"] += 1
             if tx.get("request_body"):
                 avail["body"] += 1
-            if tx.get("https_hint") is not None:
+            if tx.get("scheme") is not None:
                 avail["scheme"] += 1
             if str(tx.get("version") or "").startswith("HTTP/2"):
                 avail["http2"] += 1
