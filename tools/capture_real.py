@@ -245,6 +245,24 @@ def body_completeness(head_bytes: bytes, body_bytes: bytes, *, truncated: bool) 
     return int(raw_length) == len(body_bytes)
 
 
+def wire_bytes(request: bytes) -> bytes:
+    """去掉开头连续的 `# ` 注记行：**注记只属于文件，不属于线上请求**。
+
+    2026-11-09（1 BOT 验收 `ff90fad` 时发现的 P1）：`build_request_bytes()` 把
+    `# curl_url:` 注记拼在第一位，而 `capture_one()` 直接 `sendall(request)`
+    ⇒ 线上首行变成 `# curl_url: https://…`，这是**非法请求行**，服务端会 400 或直接断连。
+    结果是"抓包全失败但看起来像站点问题"，最危险的那种失真。
+
+    现在：`sendall(wire_bytes(request))`，文件仍写 `request`（含注记，供 `detect_scheme` 用）。
+    """
+    sep = (chr(13) + chr(10)).encode()
+    lines = request.split(sep)
+    index = 0
+    while index < len(lines) and lines[index].startswith(b"#"):
+        index += 1
+    return sep.join(lines[index:])
+
+
 def capture_one(target: Target, *, timeout: float = DEFAULT_TIMEOUT,
                 body_cap: int = BODY_CAP, connector=None) -> tuple[dict, bytes | None]:
     """抓一条。返回 (manifest 记录, 文件字节 | None)。
@@ -253,13 +271,14 @@ def capture_one(target: Target, *, timeout: float = DEFAULT_TIMEOUT,
     失败时**不产生文件字节**，记录里 `error` 非空。
     """
     request = build_request_bytes(target)
+    wire = wire_bytes(request)
     record = {field: None for field in MANIFEST_FIELDS}
     record.update({
         "name": target.name,
         "url": target.url,
         "method": target.method,
         "sni": target.host if target.tls else None,
-        "request_bytes": len(request),
+        "request_bytes": len(wire),          # 线上真正发出去的字节数（不含注记行）
         "response_bytes": 0,
         "body_bytes": 0,
         "truncated": False,
@@ -277,7 +296,7 @@ def capture_one(target: Target, *, timeout: float = DEFAULT_TIMEOUT,
             verified = None
         record["ip"] = ip
         record["tls_verified"] = verified
-        sock.sendall(request)
+        sock.sendall(wire)
         response, read_error = read_response(sock, body_cap=body_cap, timeout=timeout)
     except Exception as exc:                      # noqa: BLE001 —— 任何失败都不许伪造
         record["error"] = f"{type(exc).__name__}: {exc}"

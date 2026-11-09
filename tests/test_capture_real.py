@@ -253,6 +253,48 @@ class TestIncompleteBody(unittest.TestCase):
         self.assertIs(record2["body_complete"], True)
 
 
+class TestAnnotationNeverGoesOnTheWire(unittest.TestCase):
+    """注记行 `# curl_url:` 只属于文件，**绝不能发到线上**。
+
+    1 BOT 在验收 `ff90fad` 时发现的 P1：`build_request_bytes()` 把注记拼在第一位，
+    而 `capture_one()` 直接 `sendall(request)` ⇒ 线上首行是 `# curl_url: …`，
+    非法请求行，服务端 400 或直接断连。表现是"抓包全失败但看起来像站点问题"。
+    """
+
+    def test_wire_bytes_strips_annotation(self):
+        request = cr.build_request_bytes(make_target())
+        self.assertTrue(request.startswith(b"# curl_url:"), "前提：请求块含注记行")
+        wire = cr.wire_bytes(request)
+        self.assertFalse(wire.startswith(b"#"), f"线上首行仍是注记：{wire[:40]!r}")
+        self.assertTrue(wire.startswith(b"GET / HTTP/1.1"), wire[:40])
+        # 只剩注记行被剥掉，其余字节完全不动
+        self.assertTrue(request.endswith(wire), "剥注记不能改动请求块其余字节")
+        self.assertEqual(len(request) - len(wire), len(b"# curl_url: ") + len(make_target().url.encode()) + 2)
+
+    def test_sendall_receives_no_annotation(self):
+        response = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 0\r\n\r\n"
+        sock = FakeSocket([response])
+        record, payload = cr.capture_one(
+            make_target(), connector=lambda t, timeout: (sock, "127.0.0.1"))
+        self.assertEqual(record["error"], None, record["error"])
+        self.assertFalse(sock.sent.startswith(b"#"), f"线上首行是注记：{sock.sent[:40]!r}")
+        self.assertTrue(sock.sent.startswith(b"GET / HTTP/1.1"))
+        # manifest 的 request_bytes 必须是**线上字节数**，不是文件块长度
+        self.assertEqual(record["request_bytes"], len(sock.sent))
+        self.assertLess(record["request_bytes"], len(payload), "文件块应比线上请求长（多出注记行）")
+        self.assertTrue(payload.startswith(b"# curl_url:"), "文件里仍要保留注记（scheme 凭据）")
+
+    def test_wire_request_still_well_formed(self):
+        """剥掉注记后的那份仍是合法 HTTP/1.1 请求。"""
+        target = make_target()
+        wire = cr.wire_bytes(cr.build_request_bytes(target))
+        head = wire.split(b"\r\n\r\n", 1)[0].decode("latin-1")
+        first = head.split("\r\n")[0]
+        self.assertEqual(first, f"{target.method} {target.path} HTTP/1.1")
+        for name in ("Host:", "Connection: close"):
+            self.assertIn(name, head)
+
+
 class TestReverseAnchor(unittest.TestCase):
     """④ 反向锚：改一个字节，sha256 必须变 —— 证明校验真的在算。"""
 
