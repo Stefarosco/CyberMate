@@ -358,7 +358,21 @@ def _looks_like_burp(text: str) -> bool:
 
 
 def _looks_like_curl(text: str) -> bool:
-    lines = _split_lines(text)
+    """curl 转录的判据：**首行必须是 curl 的详细输出前缀**（``* `` / ``> `` / ``% ``）。
+
+    N12（1 BOT 在 N11 验收时用最小反例证明可达）：原实现全文找 ``> GET … HTTP/1.1`` 或
+    ``* `` + ``< HTTP/``，而识别顺序里 ``curl`` 排在 ``raw`` 之前 ⇒ **正常抓包里只要正文贴了
+    一段 curl 转录**（文档站、博客、教程页极常见），整份抓包就被判成 curl。
+    实测：raw + 正文含 ``> GET /x HTTP/1.1`` → 判 ``curl``（错）。
+
+    curl 的 ``-v`` / ``--trace`` 输出**一定**以 ``* ``（连接信息）或 ``> ``（请求）开头；
+    正常抓包首行是请求行、状态行或 ``#`` 注记，三者都不匹配 ⇒ 与正文内容解耦。
+    """
+    lines = [line for line in _split_lines(text) if line.strip()]
+    if not lines:
+        return False
+    if not lines[0].startswith(("* ", "> ", "% ")):
+        return False
     for line in lines:
         if line.startswith("> ") and _HTTP_VERSION_IN_CURL_RE.search(line):
             return True
