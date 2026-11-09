@@ -1,0 +1,19 @@
+# curl_url: https://httpbin.org/user-agent
+GET https://httpbin.org/user-agent HTTP/1.1
+host: httpbin.org
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 134
+content-type: application/json
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:54:45 GMT
+
+{
+  "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
+}

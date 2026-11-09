@@ -1,0 +1,23 @@
+# curl_url: https://httpbin.org/redirect/3
+GET /redirect/3 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 247
+content-type: text/html; charset=utf-8
+location: /relative-redirect/2
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:51:04 GMT
+connection: close
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<title>Redirecting...</title>
+<h1>Redirecting...</h1>
+<p>You should be redirected automatically to target URL: <a href="/relative-redirect/2">/relative-redirect/2</a>.  If not click the link.

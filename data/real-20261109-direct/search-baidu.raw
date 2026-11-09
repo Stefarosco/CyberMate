@@ -1,0 +1,17 @@
+# curl_url: https://www.baidu.com/s?wd=test
+GET /s?wd=test HTTP/1.1
+Host: www.baidu.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Location: https://wappass.baidu.com/static/captcha/tuxing_v2.html?&logid=10229358189757754646&ak=c27bbc89afca0463650ac9bde68ebe06&backurl=https%3A%2F%2Fwww.baidu.com%2Fs%3Fwd%3Dtest&ext=x9G9QDmMXq%2FNo87gjGO0P%2FL2HgsVp07Bnbo3qzdPlTYmQTcmpWyo3%2FdfvHZy90eGUgqUK9LXd1cIlztrhMwiv5LGqKWhTZD8Q7xZpGkscD7N27TG8uvv8SLCyIOEZ97r&signature=2f133f524e771c55688cfd2c04bfa50c&timestamp=1794222924
+Date: Mon, 09 Nov 2026 11:15:24 GMT
+Content-Length: 421
+Content-Type: text/html; charset=utf-8
+Connection: close
+
+<a href="https://wappass.baidu.com/static/captcha/tuxing_v2.html?&amp;logid=10229358189757754646&amp;ak=c27bbc89afca0463650ac9bde68ebe06&amp;backurl=https%3A%2F%2Fwww.baidu.com%2Fs%3Fwd%3Dtest&amp;ext=x9G9QDmMXq%2FNo87gjGO0P%2FL2HgsVp07Bnbo3qzdPlTYmQTcmpWyo3%2FdfvHZy90eGUgqUK9LXd1cIlztrhMwiv5LGqKWhTZD8Q7xZpGkscD7N27TG8uvv8SLCyIOEZ97r&amp;signature=2f133f524e771c55688cfd2c04bfa50c&amp;timestamp=1794222924">Found</a>.
+

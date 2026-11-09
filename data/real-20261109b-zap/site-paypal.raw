@@ -1,0 +1,22 @@
+# curl_url: https://www.paypal.com/
+GET https://www.paypal.com/ HTTP/1.1
+host: www.paypal.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 302 Found
+Connection: close
+Content-Length: 0
+Server: Varnish
+Retry-After: 0
+Location: https://www.paypal.com/jp/home
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:53:48 GMT
+Via: 1.1 varnish
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Served-By: cache-nrt-rjtf7700102-NRT
+X-Cache: HIT
+X-Cache-Hits: 0
+Server-Timing: content-encoding,x-cdn;desc="fastly"
+

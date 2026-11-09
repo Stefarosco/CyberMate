@@ -1,0 +1,34 @@
+# curl_url: https://www.rust-lang.org/
+GET / HTTP/1.1
+Host: www.rust-lang.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 301 Moved Permanently
+Connection: close
+Content-Length: 162
+Server: GitHub.com
+Content-Type: text/html
+Location: https://rust-lang.org/
+X-GitHub-Request-Id: A74C:352CA:618029:693739:6AF1ADC2
+x-github-edge-region: japaneast
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:48:01 GMT
+Via: 1.1 varnish
+Age: 1326
+X-Served-By: cache-nrt-rjtf7700051-NRT
+X-Cache: HIT
+X-Cache-Hits: 1
+X-Timer: S1794224881.198327,VS0,VE1
+Vary: Accept-Encoding
+X-Fastly-Request-ID: dc456a4456a91420b25ec1cf7aaebe3c93473ae6
+
+<html>
+<head><title>301 Moved Permanently</title></head>
+<body>
+<center><h1>301 Moved Permanently</h1></center>
+<hr><center>nginx</center>
+</body>
+</html>

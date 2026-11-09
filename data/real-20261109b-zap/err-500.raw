@@ -1,0 +1,16 @@
+# curl_url: https://httpbin.org/status/500
+GET https://httpbin.org/status/500 HTTP/1.1
+host: httpbin.org
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 500 Internal Server Error
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 0
+content-type: text/html; charset=utf-8
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:55:08 GMT
+

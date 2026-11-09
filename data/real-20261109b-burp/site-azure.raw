@@ -1,0 +1,21 @@
+# curl_url: https://azure.microsoft.com/
+GET / HTTP/1.1
+Host: azure.microsoft.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 301 Moved Permanently
+X-EW-Oper: Internal Redirect
+Location: https://azure.microsoft.com/en-us
+Content-Type: text/html
+Content-Length: 0
+Expires: Mon, 09 Nov 2026 11:49:31 GMT
+Cache-Control: max-age=0, no-cache, no-store
+Pragma: no-cache
+Date: Mon, 09 Nov 2026 11:49:31 GMT
+Connection: keep-alive
+X-Redirect: Production-Phase3
+Strict-Transport-Security: max-age=31536000
+

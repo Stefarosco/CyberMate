@@ -1,0 +1,40 @@
+# curl_url: https://httpbin.org/post
+POST /post HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/json
+Content-Length: 9
+Connection: close
+
+{"k":"v"}HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 435
+content-type: application/json
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:16:46 GMT
+connection: close
+
+{
+  "args": {},
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Content-Length": "9",
+    "Content-Type": "application/json",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+  },
+  "method": "POST",
+  "origin": "13.197.62.215",
+  "url": "https://httpbin.org/post",
+  "data": "{\"k\":\"v\"}",
+  "files": {},
+  "form": {},
+  "json": {
+    "k": "v"
+  }
+}

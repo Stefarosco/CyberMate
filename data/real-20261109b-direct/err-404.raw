@@ -1,0 +1,18 @@
+# curl_url: https://httpbin.org/status/404
+GET /status/404 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 404 Not Found
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 0
+content-type: text/html; charset=utf-8
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:50:55 GMT
+connection: close
+

@@ -1,0 +1,22 @@
+# curl_url: https://www.notion.so/
+GET https://www.notion.so/ HTTP/1.1
+host: www.notion.so
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 307 Temporary Redirect
+Date: Mon, 09 Nov 2026 11:53:58 GMT
+Content-Length: 0
+Connection: keep-alive
+Location: https://www.notion.com/
+Set-Cookie: cf_redirect_migration=redirected; Domain=.www.notion.so; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax
+set-cookie: __cf_bm=AZIhdk0g5kDD3QEdKzv65MX3gBN0qkk_u1j5ByotQCY-1794225238.0047846-1.0.1.1-2sCKZX7Iwv600UdCbe.fKZJhCVD1JD1AvO63TMWefZRnBSySFNSNZyZY8gYJAlsU.lIpcSNsYR3IMsfjWkrwVf.S2a37uk9xynjXFVhQhDUfzrQM9HeToRNbXOEhVkh2; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=notion.so; Expires=Mon, 09 Nov 2026 12:23:58 GMT
+set-cookie: _cfuvid=MQpEZlRlwmao4o0s9Wy.fqQYF0I6J3ivBLA9nal0ndI-1794225238.0047846-1.0.1.1-d4QkvcZrYzF_rkR1lPGRPg1664bwr25ZYuktv9QlkO8; HttpOnly; SameSite=None; Secure; Path=/; Domain=notion.so
+X-Content-Type-Options: nosniff
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=%2BLHhKzsqPANB51rvt90ZWjA88QTp8Et22mFaKSe%2F3FYodDxXNcvQLGNcE6kAqhsK8kMBMolWd%2FxnkNCVVThiTTBHfLbsNKox7EiZErsf3s3swTNkf8YGjOt1jhMdm%2Fc%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
+Server: cloudflare
+CF-RAY: a57c9eb98b1c611d-NRT
+

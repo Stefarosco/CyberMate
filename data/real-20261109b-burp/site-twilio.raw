@@ -1,0 +1,32 @@
+# curl_url: https://www.twilio.com/
+GET / HTTP/1.1
+Host: www.twilio.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 301 Moved Permanently
+Content-Type: text/html; charset=iso-8859-1
+Content-Length: 276
+Location: https://www.twilio.com/en-us
+X-Timer: S1794224555.515358,VS0,VS0,VE3
+Cache-Control: max-age=600,stale-while-revalidate=30,stale-if-error=7200,max-age=300
+Expires: Mon, 09 Nov 2026 11:47:30 GMT
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:42:34 GMT
+Strict-Transport-Security: max-age=31557600
+X-Served-By: cache-nrt-rjaa8190054-NRT
+X-Cache: Hit from cloudfront
+Via: 1.1 e44d91f70897162532155b01a7926cb8.cloudfront.net (CloudFront)
+X-Amz-Cf-Pop: NRT12-P1
+X-Amz-Cf-Id: hI_HfO7VVdHWHo9N3sPm9kBhmHe_-3u6F-EQqaAQPzh9TU_juB9gaw==
+Age: 433
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html><head>
+<title>301 Moved Permanently</title>
+</head><body>
+<h1>Moved Permanently</h1>
+<p>The document has moved <a href="https://www.twilio.com/en-us">here</a>.</p>
+</body></html>

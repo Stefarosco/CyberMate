@@ -1,0 +1,40 @@
+# curl_url: https://jsonplaceholder.typicode.com/posts
+POST /posts HTTP/1.1
+Host: jsonplaceholder.typicode.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/json
+Content-Length: 35
+Connection: close
+
+{"title":"t","body":"b","userId":1}HTTP/1.1 201 Created
+Date: Mon, 09 Nov 2026 11:51:21 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 61
+Location: https://jsonplaceholder.typicode.com/posts/101
+Access-Control-Allow-Credentials: true
+Access-Control-Expose-Headers: Location
+Cache-Control: no-cache
+Etag: W/"3d-5Uye+f3fHmMh1BLxdj3WchgA8pk"
+Expires: -1
+Pragma: no-cache
+Vary: Origin, X-HTTP-Method-Override, Accept-Encoding
+X-Content-Type-Options: nosniff
+X-Powered-By: Express
+X-Ratelimit-Limit: 3600000
+X-Ratelimit-Remaining: 3599998
+X-Ratelimit-Reset: 1794225501
+Cf-Cache-Status: DYNAMIC
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=P1t%2FY0LggmnjDpZ%2BZVMFu1xY74QoWSYpOOnxpJm4812T8kKLZlvVx%2F2Zo6N4r%2BCaj8kJDIuv0Runr86GZ1xEireaVDwL%2BYCq25pxCFBsQG33YD0jq5ijjwcW7x07lyZIEVwE3xybT5jEBTlpR6JW"}]}
+Server: cloudflare
+Cf-Ray: a57c9ae3de3f78c1-NRT
+Alt-Svc: h3=":443"; ma=86400
+
+{
+  "title": "t",
+  "body": "b",
+  "userId": 1,
+  "id": 101
+}

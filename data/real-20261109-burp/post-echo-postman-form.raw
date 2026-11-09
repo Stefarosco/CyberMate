@@ -1,0 +1,24 @@
+# curl_url: https://postman-echo.com/post
+POST /post HTTP/1.1
+Host: postman-echo.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 7
+Connection: close
+
+a=1&b=2HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:38:54 GMT
+Content-Type: application/json; charset=utf-8
+Etag: W/"175-YOAl/0EwxS6+2y7Qz805oYyzouc"
+Vary: Accept-Encoding
+X-Envoy-Upstream-Service-Time: 5
+Cf-Cache-Status: DYNAMIC
+Set-Cookie: sails.sid=s%3ABhaVjDJipEz34sXwrsg9AsALwPyOFC5c.tHKV%2BBdASCN6ywTtnjPz3r5xhvdUbU7Pl%2FgN3i%2Ffb%2F8; Path=/; HttpOnly
+Set-Cookie: __cf_bm=Wnws8I3Ibsy._1uBerLlH8_WDAKuvo0FPjt5RR3X_BQ-1794224334.5852525-1.0.1.1-yuoQobsyR17.QjkIQ6OsvrwPv7qAxthcRrSa84Fk0DCpx.TrCaca0JfmcLOfGCtMhn7inU.ZLCebehAYB3pp3Ax1gQNdkd70ylMZT9FuOQL5dXJOOKEXz6ke1B37RC02; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=postman-echo.com; Expires=Mon, 09 Nov 2026 12:08:54 GMT
+Set-Cookie: _cfuvid=trBlNY6l14hFsFayLnHV8foAE2N2xu3_bZdhWklRbX4-1794224334.5852525-1.0.1.1-jex4nrSr2rCVX7_K9Ff9gDa0fwvwCAFvjAcF21PQIEM; HttpOnly; SameSite=None; Secure; Path=/; Domain=postman-echo.com
+Server: cloudflare
+Cf-Ray: a57c88ab2ae3c8e2-NRT
+
+{"args":{},"data":"","files":{},"form":{"a":"1","b":"2"},"headers":{"host":"postman-echo.com","content-type":"application/x-www-form-urlencoded","accept":"*/*","user-agent":"CyberMate-2BOT-capture/2.0 (security-header self-check)","accept-encoding":"gzip, br","content-length":"7","x-forwarded-proto":"https"},"json":{"a":"1","b":"2"},"url":"https://postman-echo.com/post"}

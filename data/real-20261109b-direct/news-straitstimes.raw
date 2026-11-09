@@ -1,0 +1,44 @@
+# curl_url: https://www.straitstimes.com/
+GET / HTTP/1.1
+Host: www.straitstimes.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Moved Temporarily
+Content-Length: 0
+Connection: close
+Server: CloudFront
+Date: Mon, 09 Nov 2026 08:08:34 GMT
+Location: /global
+Cache-Control: max-age=86400
+Via: 1.1 01c0e0fefbfab8a070767d74a3e0738e.cloudfront.net (CloudFront)
+Alt-Svc: h3=":443"; ma=86400
+Age: 13105
+X-XSS-Protection: 1; mode=block
+Referrer-Policy: strict-origin-when-cross-origin
+X-Content-Type-Options: nosniff
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Server-Timing: cdn-cache-hit,cdn-pop;desc="NRT12-P6",cdn-rid;desc="-cJWF9kjXAvkBlxo80xOeZCVJHELWw_7M9a3tZJllS895ZJ2DdHgkg==",cdn-hit-layer;desc="EDGE",cdn-downstream-fbl;dur=18
+set-cookie: auth_status=NOT_AUTHENTICATED; Max-Age=300; Path=/; Secure; SameSite=Lax
+set-cookie: mySPHUserType=y-anoy; Max-Age=5184000; Path=/; Secure; SameSite=Lax
+set-cookie: visitorcat=1; Max-Age=5184000; Path=/; Secure; SameSite=Lax
+set-cookie: serviceType=1; Max-Age=5184000; Path=/; Secure; SameSite=Lax
+set-cookie: userType=y-anoy; Max-Age=5184000; Path=/; Secure; SameSite=Lax
+set-cookie: svc=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: mySPHUserType=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: mysphw=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: loginid=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: visitorcat=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: serviceType=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: userType=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: seamless_login_from_app=no; Max-Age=5184000; Path=/; Secure; SameSite=Lax
+set-cookie: web2-auth-status=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+set-cookie: web2-user-profile=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax
+Access-Control-Allow-Credentials: true
+Vary: Cookie
+X-Cache: Hit from cloudfront
+X-Amz-Cf-Pop: NRT12-P6
+X-Amz-Cf-Id: -cJWF9kjXAvkBlxo80xOeZCVJHELWw_7M9a3tZJllS895ZJ2DdHgkg==
+

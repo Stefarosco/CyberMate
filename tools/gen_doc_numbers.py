@@ -172,7 +172,9 @@ def cmd_list() -> int:
 
 def _rewrite(path: Path, write: bool) -> list[str]:
     """返回不一致项（空 = 全部一致）。"""
-    text = path.read_text(encoding="utf-8")
+    raw = path.read_bytes().decode("utf-8")
+    eol = "\r\n" if "\r\n" in raw else "\n"
+    text = raw.replace("\r\n", "\n")
     problems: list[str] = []
     out = []
     cursor = 0
@@ -181,7 +183,11 @@ def _rewrite(path: Path, write: bool) -> list[str]:
         fresh = render(name)
         current = match.group("body").strip()
         if current != fresh.strip():
-            problems.append(f"{path.relative_to(ROOT)} :: {name}\n    文档：{current}\n    现算：{fresh}")
+            try:
+                where = path.relative_to(ROOT)
+            except ValueError:
+                where = path            # 用例会用仓库外的临时文件，别在这里炸
+            problems.append(f"{where} :: {name}\n    文档：{current}\n    现算：{fresh}")
         # 原块是行内写法就保持行内 —— 写成独立行会破坏 <span> 与 Markdown 段落
         multiline = "\n" in match.group("body")
         out.append(text[cursor:match.start("body")])
@@ -189,8 +195,10 @@ def _rewrite(path: Path, write: bool) -> list[str]:
         cursor = match.end("body")
     out.append(text[cursor:])
     if write:
-        # 总是重写：即使值相同，也要把多行块归一成原来的行内/多行形态
-        path.write_text("".join(out), encoding="utf-8")
+        # 总是重写：即使值相同，也要把多行块归一成原来的行内/多行形态。
+        # 必须按文件**原有行尾**写回 —— read_text() 会把 CRLF 折成 LF，
+        # 直接用 LF 写回去等于悄悄改了行尾（status 会显示脏、diff 却是空的）。
+        path.write_bytes(eol.join("".join(out).split("\n")).encode("utf-8"))
     return problems
 
 

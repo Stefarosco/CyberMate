@@ -1,0 +1,50 @@
+# curl_url: https://www.bloomberg.com/
+GET / HTTP/1.1
+Host: www.bloomberg.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Content-Type: text/html
+Set-Cookie: exp_pref=JAPAN; domain=bloomberg.com; path=/; Secure; SameSite=Lax; Max-Age=31536000
+Set-Cookie: country_code=JP; domain=www.bloomberg.com; path=/; Secure; SameSite=Lax
+Cache-Control: public, max-age=0, s-maxage=120
+Edge-Control: max-age=120
+Location: https://www.bloomberg.com/jp
+Content-Security-Policy: upgrade-insecure-requests
+Permissions-Policy: join-ad-interest-group=(), run-ad-auction=(), browsing-topics=()
+X-Timer: S1794224893.286224,VS0,VE26
+Set-Cookie: session_id=01a1c023-2cef-71ad-ae06-5f659758864b; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: _session_id_backup=01a1c023-2cef-71ad-ae06-5f659758864b; path=/; max-age=31536000; domain=bloomberg.com; secure; HttpOnly
+Set-Cookie: agent_id=01a1c023-2cef-7e31-ab54-b93a45a41950; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: session_key=8b30a28e7dc2d0b3e38f83446298f64fe218dd5d; path=/; max-age=31536000; domain=bloomberg.com; secure
+Fastly-Restarts: 1
+Accept-Ranges: bytes
+Age: 0
+Date: Mon, 09 Nov 2026 11:48:13 GMT
+Set-Cookie: _pxhd=crH-gwFQ06klnXWfsCwL83iZsnvmA1ty3feF2UrsosEQge5i2DoSKPUA5F5WGw2xjBatCEz8qjv01uYYDXF7Hw==:NgNlREn63DvVO8PFT2oDLLpN-cx8QrffOQbtev0niXqW46iw26yHym0v-G8OQP5U8OwW5Iz4bIXa5pGxSuYLLbXaOOXbED-mtszz4GHgUTk=; Secure; Max-Age=31536000; path=/; SameSite=Lax
+X-Content-Type-Options: nosniff
+X-Served-By: cache-iad-kcgs7270045-IAD, cache-nrt-rjaa8190031-NRT
+X-Cache: MISS, MISS
+X-Cache-Hits: 0, 0
+X-Fastly-Version: 345
+Strict-Transport-Security: max-age=31557600
+Link: <https://assets.bwbx.io>; rel=preconnect; crossorigin, <https://assets.bwbx.io>; rel=preconnect, <https://sourcepointcmp.bloomberg.com>; rel=preconnect; crossorigin, <https://tpc.googlesyndication.com	>; rel=preconnect; crossorigin, <https://www.google-analytics.com>; rel=preconnect; crossorigin, <https://www.googletagmanager.com>; rel=preconnect, <https://www.googletagmanager.com>; rel=preconnect; crossorigin<https://assets.bwbx.io>; rel=preconnect; crossorigin, <https://assets.bwbx.io>; rel=preconnect, <https://sourcepointcmp.bloomberg.com>; rel=preconnect; crossorigin, <https://tpc.googlesyndication.com	>; rel=preconnect; crossorigin, <https://www.google-analytics.com>; rel=preconnect; crossorigin, <https://www.googletagmanager.com>; rel=preconnect, <https://www.googletagmanager.com>; rel=preconnect; crossorigin
+Set-Cookie: session_id=01a1c023-2cef-71ad-ae06-5f659758864b; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: _session_id_backup=01a1c023-2cef-71ad-ae06-5f659758864b; path=/; max-age=31536000; domain=bloomberg.com; secure; HttpOnly
+Set-Cookie: agent_id=01a1c023-2cef-7e31-ab54-b93a45a41950; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: session_key=8b30a28e7dc2d0b3e38f83446298f64fe218dd5d; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: visitor_id=01a1c023-2cef-7b0f-9278-f96189ad6dc4.781169529eedb2f3c233c10c207e115d114c1c4d2188320da92fec7b91243ec2; path=/; max-age=34214400; domain=bloomberg.com; secure; SameSite=Lax
+Vary: Accept-Encoding, Accept-Encoding
+Alt-Svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400
+Content-Length: 142
+
+<html>
+<head><title>302 Found</title></head>
+<body>
+<center><h1>302 Found</h1></center>
+<hr><center>openresty</center>
+</body>
+</html>

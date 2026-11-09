@@ -1,0 +1,40 @@
+# curl_url: https://gitlab.com/
+GET https://gitlab.com/ HTTP/1.1
+host: gitlab.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 301 Moved Permanently
+Date: Mon, 09 Nov 2026 11:54:02 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 91
+Connection: keep-alive
+Location: https://about.gitlab.com/
+set-cookie: _cfuvid=CRlrCT9Srr.y22xULjSbgBJE0mM.K6OFLc3iMpkE2WM-1794225242.321009-1.0.1.1-IeNniFlBFdXtGv_glcurrCSqEPK6hYvnfnbqVvKhPqQ; HttpOnly; SameSite=None; Secure; Path=/; Domain=gitlab.com
+CF-Ray: a57c9ed47b53d775-NRT
+CF-Cache-Status: BYPASS
+Cache-Control: no-store
+Server: cloudflare
+Strict-Transport-Security: max-age=31536000
+content-security-policy: base-uri 'self'; child-src https://www.google.com/recaptcha/ https://www.recaptcha.net/ https://www.googletagmanager.com/ns.html https://*.zuora.com/apps/PublicHostedPageLite.do https://gitlab.com/admin/ https://gitlab.com/assets/ https://gitlab.com/-/speedscope/index.html https://gitlab.com/-/sandbox/ 'self' https://gitlab.com/assets/ blob: data:; connect-src 'self' https://gitlab.com wss://gitlab.com https://sentry.gitlab.net https://new-sentry.gitlab.net https://customers.gitlab.com https://snowplow.trx.gitlab.net https://sourcegraph.com https://collector.prd-278964.gl-product-analytics.com https://analytics.gitlab.com snowplowprd.trx.gitlab.net; default-src 'self'; font-src 'self'; form-action 'self' https: http:; frame-ancestors 'self'; frame-src https://www.google.com/recaptcha/ https://www.recaptcha.net/ https://www.googletagmanager.com/ns.html https://*.zuora.com/apps/PublicHostedPageLite.do https://gitlab.com/admin/ https://gitlab.com/assets/ https://gitlab.com/-/speedscope/index.html https://gitlab.com/-/sandbox/ https://www.youtube.com https://embed.figma.com https://www.figma.com; img-src 'self' data: blob: http: https:; manifest-src 'self'; media-src 'self' data: blob: http: https:; object-src 'none'; report-uri https://new-sentry.gitlab.net/api/4/security/?sentry_key=f5573e26de8f4293b285e556c35dfd6e&sentry_environment=gprd; script-src 'strict-dynamic' 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://www.recaptcha.net/ https://apis.google.com https://*.zuora.com/apps/PublicHostedPageLite.do 'nonce-JiL/RQjHsPUEDKr1ey6iDg=='; style-src 'self' 'unsafe-inline'; worker-src 'self' https://gitlab.com/assets/ blob: data:
+gitlab-lb: haproxy-main-15-lb-gprd
+gitlab-sv: web-gke-us-east1-d
+nel: {"max_age": 0}
+permissions-policy: interest-cohort=()
+ratelimit-limit: 500
+ratelimit-name: throttle_unauthenticated_web
+ratelimit-observed: 1
+ratelimit-remaining: 499
+ratelimit-reset: 1794225300
+referrer-policy: strict-origin-when-cross-origin
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+x-gitlab-meta: {"correlation_id":"a57c9ed47b53d775-NRT","version":"1"}
+x-permitted-cross-domain-policies: none
+x-request-id: a57c9ed47b53d775-NRT
+x-runtime: 0.053852
+x-ua-compatible: IE=edge
+x-xss-protection: 1; mode=block
+
+<html><body>You are being <a href="https://about.gitlab.com/">redirected</a>.</body></html>

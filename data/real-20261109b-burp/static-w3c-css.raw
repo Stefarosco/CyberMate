@@ -1,0 +1,119 @@
+# curl_url: https://www.w3.org/StyleSheets/home.css
+GET /StyleSheets/home.css HTTP/1.1
+Host: www.w3.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:51:05 GMT
+Content-Type: text/css
+Content-Length: 1545
+Last-Modified: Mon, 16 May 2005 15:59:15 GMT
+Etag: "609-3f73b56693ac0-gzip"
+Accept-Ranges: bytes
+Cache-Control: max-age=604800, s-maxage=2592001
+Expires: Wed, 28 Oct 2026 19:15:39 GMT
+Vary: Accept-Encoding
+X-Backend: www-mirrors
+X-Request-Id: a4e2979d3d7609e5
+Strict-Transport-Security: max-age=15552000; includeSubdomains; preload
+Content-Security-Policy: frame-ancestors 'self' https://cms.w3.org/ https://cms-dev.w3.org/; upgrade-insecure-requests
+X-Content-Type-Options: nosniff
+Set-Cookie: __cf_bm=1phG1EWhzuDWga.buGBShcKI.b6qdKJ3.E8I.keYwlE-1794225065.1979678-1.0.1.1-7VeZti84sENNzl5TaCMmdz6gpFLcVo5UOeyshl9tSBzPW6mF0TnhPi7H7kJax9kbmY83VUZALl6OtbcNFTePlbnRHlA2pVbCL_oNj3TabDWi_bYXtsbPBgqM78FTjYb9; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=w3.org; Expires=Mon, 09 Nov 2026 12:21:05 GMT
+Age: 1614925
+Cf-Cache-Status: HIT
+Server: cloudflare
+Cf-Ray: a57c9a817c38dfc5-NRT
+Alt-Svc: h3=":443"; ma=86400
+
+@import url("home-import.css");
+
+/* Copyright 1997-2005 W3C (MIT, ERCIM, Keio). All Rights Reserved.
+   The following software licensing rules apply:
+   http://www.w3.org/Consortium/Legal/copyright-software */
+
+/* $Id: home.css,v 2.22 2005/05/16 15:59:14 slesch Exp $ */
+
+/* ******************  body  *************** */
+
+html, body {
+   background: #fff;
+   color: #000;
+}
+
+html, body, h2, h3, h4, div, p, ul, li, input {
+   font-family: Arial, Helvetica, sans-serif;
+}
+
+#logo, #slogan {
+   text-align: center;
+   margin: 0;
+   padding: 0;
+   margin-bottom: 0.3em;
+}
+
+#slogan {
+   background: #fff;
+   color: #4d8cba;
+   font-family: Times, "Times New Roman", serif;
+   font-style: italic;
+   font-weight: bold;
+   margin-top: -6px;
+}
+
+.date {
+   padding-right: 0.3em;
+}
+
+.small, .archive, .copyright {
+   font-size: small;
+}
+
+.invisible, .invisible a {
+   display: none;
+   background: #fff;
+   color: #fff;
+}
+
+.copyright {
+   margin-top: 0;
+   margin-bottom: 0;
+}
+
+.hide {
+   visibility: hidden;
+   background: #fff;
+   color: #fff;
+   clear: both;
+   margin: 0;
+}
+
+.whiteout {
+   background: #fff;
+   color: #fff;
+}
+
+a:link {
+   background: #fff;
+   color: #037;
+}
+
+a:visited {
+   background: #fff;
+   color: #636;
+}
+
+a:active {
+   background: #ffc;
+   color: #900;
+   text-decoration: none;
+}
+
+a img { color: #fff; }         /* hide the border in Netscape 4 */
+@media all {                   /* hide from Netscape 4 */
+   a img { color: inherit;     /* undo the rule above */
+   border: none;               /* hide from Netscape 4 */
+   }
+}

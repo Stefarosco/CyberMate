@@ -1,0 +1,35 @@
+# curl_url: https://slack.com/
+GET / HTTP/1.1
+Host: slack.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+date: Mon, 09 Nov 2026 11:48:55 GMT
+server: Apache
+vary: Accept-Encoding
+location: https://slack.com/intl/ja-jp/
+cross-origin-opener-policy: same-origin
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+referrer-policy: no-referrer
+x-slack-unique-id: c5344627-ed26-4434-a927-52f708ac1b37
+x-frame-options: SAMEORIGIN
+content-type: text/html
+content-length: 0
+set-cookie: utm=%7B%7D; expires=Mon, 23-Nov-2026 11:48:55 GMT; Max-Age=1209600; path=/; domain=.slack.com; secure; SameSite=None
+set-cookie: b=a90adecd0e7d702bef08f40a2784ee16; expires=Sun, 09-Nov-2036 11:48:55 GMT; Max-Age=315619200; path=/; domain=.slack.com; secure; SameSite=None
+set-cookie: x=a90adecd0e7d702bef08f40a2784ee16.1794224935; expires=Mon, 09-Nov-2026 12:03:55 GMT; Max-Age=900; path=/; domain=.slack.com; secure; SameSite=None
+set-cookie: x_f=true; expires=Mon, 09-Nov-2026 11:49:55 GMT; Max-Age=60; path=/; domain=.slack.com
+via: 1.1 slack-prod.tinyspeck.com, ingress-www-iad-external-prod-0e8514b561fe1f084,ingress-edge-nrt-prod-0c2208012f9595347
+x-envoy-upstream-service-time: 156
+x-backend: main_normal
+x-server: slack-www-hhvm-main-iad-4xdygcn3hzpp
+x-slack-shared-secret-outcome: no-match
+x-edge-backend: envoy-www
+timing-allow-origin: *
+alt-svc: h3=":443"; ma=2592000, h3-29=":443"; ma=2592000, quic=":443"; ma=2592000
+x-slack-edge-shared-secret-outcome: no-match
+connection: close
+

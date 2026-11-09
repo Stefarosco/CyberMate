@@ -1,0 +1,32 @@
+# curl_url: https://api.github.com/users/torvalds
+GET /users/torvalds HTTP/1.1
+Host: api.github.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 403 rate limit exceeded
+Date: Mon, 09 Nov 2026 11:49:50 GMT
+Server: Varnish
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: deny
+X-XSS-Protection: 1; mode=block
+Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Used, X-RateLimit-Resource, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, Deprecation, Sunset
+Content-Type: application/json; charset=utf-8
+Referrer-Policy: origin-when-cross-origin, strict-origin-when-cross-origin
+X-GitHub-Media-Type: github.v3; format=json
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 0
+X-RateLimit-Used: 60
+X-RateLimit-Resource: core
+X-RateLimit-Reset: 1794228104
+Content-Length: 279
+X-GitHub-Request-Id: 9ABC:326B9D:2ADD8:44D36:6AF1B35E
+x-github-edge-region: japaneast
+connection: close
+
+{"message":"API rate limit exceeded for 18.183.14.222. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}

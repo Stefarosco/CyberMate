@@ -1,0 +1,324 @@
+# curl_url: https://packagist.org/
+GET https://packagist.org/ HTTP/1.1
+host: packagist.org
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:54:32 GMT
+Content-Type: text/html; charset=UTF-8
+Connection: keep-alive
+Vary: Accept-Encoding
+Server: BunnyCDN-SG1-944
+CDN-PullZone: 3535225
+CDN-RequestCountryCode: JP
+Cache-Control: max-age=0, must-revalidate, private
+Expires: Mon, 09 Nov 2026 11:54:32 GMT
+Strict-Transport-Security: max-age=31104000; includeSubDomains; preload
+X-Frame-Options: DENY
+Content-Security-Policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-9x8bsYZNDtlJXNqyymu1aw=='; style-src 'self' 'unsafe-inline'
+x-content-security-policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-9x8bsYZNDtlJXNqyymu1aw=='; style-src 'self' 'unsafe-inline'
+X-XSS-Protection: 1; mode=block
+Referrer-Policy: strict-origin-when-cross-origin
+X-Content-Type-Options: nosniff
+CDN-ProxyVer: 1.72
+CDN-RequestPullSuccess: True
+CDN-RequestPullCode: 200
+CDN-CachedAt: 11/09/2026 11:54:32
+CDN-EdgeStorageId: 714
+CDN-RequestId: 21504d04d6c63e605308aecfd4a1887b
+CDN-Cache: MISS
+CDN-Status: 200
+CDN-RequestTime: 0
+content-length: 18028
+
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8" />
+
+        <title>Packagist.org</title>
+        <meta name="description" content="The PHP Package Repository" />
+        <meta name="author" content="Jordi Boggiano" />
+        <meta name="canonical" href="https://packagist.org/" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+        <link rel="shortcut icon" href="/favicon.ico?v=1794221394" />
+
+        <link rel="stylesheet" href="/build/app.css?v=1794221394" />
+        
+                <link rel="alternate" type="application/rss+xml" title="Newly Submitted Packages - Packagist.org" href="https://packagist.org/feeds/packages.rss" />
+        <link rel="alternate" type="application/rss+xml" title="New Releases - Packagist.org" href="https://packagist.org/feeds/releases.rss" />
+        
+        <link rel="search" type="application/opensearchdescription+xml" href="/search.osd?v=1794221394" title="Packagist.org" />
+
+        <script nonce="9x8bsYZNDtlJXNqyymu1aw==">
+            var onloadRecaptchaCallback = function() {
+                document.querySelectorAll('.recaptcha-protected').forEach((el) => {
+                    el.closest('form').querySelectorAll('button, input[type="submit"]').forEach((submit) => {
+                        grecaptcha.render(submit, {
+                            'sitekey' : '6LfKiPoUAAAAAGlKWkhEEx7X8muIVYy6oA0GNdX0',
+                            'callback' : function (token) {
+                                submit.form.submit();
+                            }
+                        });
+                    })
+                });
+            };
+        </script>
+        
+            </head>
+    <body>
+    <section class="wrap">
+        <header class="navbar-wrapper fixed-top">
+                        <nav class="container">
+                <div class="navbar navbar-expand-md" role="navigation">                        <div class="navbar-brand"><a href="/">Packagist</a> <em class="d-none d-lg-inline">The PHP Package Repository</em></div>                    <button type="button" class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#main-navigation" aria-controls="main-navigation" aria-expanded="false">
+                        <span class="visually-hidden">Toggle navigation</span>
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                        <span class="icon-bar"></span>
+                    </button>
+
+                    <div class="collapse navbar-collapse" id="main-navigation">
+                        <ul class="nav navbar-nav">
+                            <li>
+                                <a href="/explore/">Browse</a>
+                            </li>
+                            <li>
+                                <a href="/about">About Packagist.org</a>
+                            </li>
+                            <li>
+                                <a href="/packages/submit">Submit</a>
+                            </li>                            <li>
+                                <a href="/register/">Create account</a>
+                            </li>
+                            <li class="nav-user">
+                                <section class="nav-user-signin">
+                                    <a href="/login/">Sign in</a>
+
+                                    <section class="signin-box">
+                                        <form action="/login/" method="POST" id="nav_login">
+                                            <div class="input-group">
+                                                <span class="input-group-text"><span class="icon-user"></span></span>
+                                                <input class="form-control" type="text" id="_username" name="_username" placeholder="Username / Email">
+                                            </div>
+                                            <div class="input-group">
+                                                <span class="input-group-text"><span class="icon-lock"></span></span>
+                                                <input class="form-control" type="password" id="_password" name="_password" placeholder="Password">
+                                            </div>
+
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="_remember_me" name="_remember_me" value="on" checked="checked" />
+                                                <label class="form-check-label" for="_remember_me">Remember me</label>
+                                            </div>
+                                            <div class="signin-box-buttons">
+                                                <a href="/login/github" class="float-end btn btn-primary btn-github"><span class="icon-github"></span>Use Github</a>
+                                                <button type="submit" class="btn btn-success" id="_submit_mini" name="_submit">Log in</button>
+                                            </div>
+                                        </form>
+
+                                        <div class="signin-box-register">
+                                            <a href="/register/">No account yet? Create one now!</a>
+                                        </div>
+                                    </section>
+                                </section>
+                            </li>                        </ul>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <section class="wrapper wrapper-search wrapper-search-hero">
+    <div class="container ">            <div class="hero-search-intro">
+                <div class="hero-brand-row">
+                    <img src="/img/logo-packagist.webp?v=1794221394" class="hero-brand-logo" alt="Packagist logo" width="400" height="455">
+                    <div class="hero-brand-text">                            <h1 class="hero-brand-title">Packagist</h1>                        <div class="hero-brand-subtitle">The PHP Package Repository</div>
+                    </div>
+                    <img src="/img/logo-composer.png?v=1794221394" class="hero-brand-logo" alt="Composer logo" width="290" height="356">
+                </div>
+                <p class="hero-search-claim">Packagist aggregates public packages that anyone can install with <a href="https://getcomposer.org/">Composer</a>.
+</p>
+            </div>
+        <form name="search_query" method="get" action="/search/" id="search-form" autocomplete="off">
+            <div class="sortable row">
+                <div class="col-12 js-search-field-wrapper col-lg-9">
+                    <input type="search" id="search_query_query" name="query" required="required" autocomplete="off" placeholder="Search packages..." tabindex="1" class=" form-control" value="" />
+                </div>
+            </div>
+        </form>            <div class="hero-search-footer">                    <ul class="hero-search-stats">
+                        <li><strong>479 556</strong> packages published</li>
+                        <li><strong>6 047 185</strong> versions</li>
+                        <li><strong>212 058 930 089</strong> installs</li>
+                    </ul>                <div class="hero-search-actions">
+                    <a href="https://getcomposer.org/download/" class="hero-btn hero-btn-primary">Install Composer</a>
+                    <a href="/about" class="hero-btn hero-btn-secondary">Discover Packagist</a>
+                </div>
+            </div>    </div>
+</section>
+
+
+                
+        
+        <section class="wrapper">
+            <section class="container content" role="main">
+                                    <div id="search-container" class="d-none">
+                        <div class="row">
+                            <div class="search-list col-lg-9"></div>
+
+                            <div class="search-facets col-lg-3">
+                                <div class="search-facets-active-filters-wrapper" style="display:none">
+                                    <div class="search-facets-active-filters-header">
+                                        <span>Active filters</span>
+                                        <div class="search-facets-clear-all"></div>
+                                    </div>
+                                    <div class="search-facets-active-filters"></div>
+                                </div>
+                                <div class="search-facets-type"></div>
+                                <div class="search-facets-tags"></div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-lg-9">
+                                <div id="powered-by">
+                                    Search by <a href="https://www.algolia.com/"><img src="/img/sponsors/algolia-logo-light.svg?v=1794221394"></a>
+                                </div>
+                                <div id="pagination-container">
+                                    <div class="pagination-mount"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                
+                <section class="row">
+    <section class="col-12">
+        <h2 class="title">Latest News</h2>
+                    <h3><a href="https://blog.packagist.com/composer-2-11-release/">Composer 2.11</a> <small class="text-muted">- Oct 29, 2026</small></h3>
+            <p>
+                We are pleased to announce the release of Composer 2.11.0. The highlight of this release is the new cooldown dependency policy, which withholds newly published package versions for a configurable period of time before Composer will install them. Comp...
+            </p>
+                    <h3><a href="https://blog.packagist.com/15-years-of-packagist-over-200-billion-package-installs/">15 years of Packagist: Over 200 billion package installs</a> <small class="text-muted">- Sep 29, 2026</small></h3>
+            <p>
+                On September 27th, 2011, Jordi submitted monolog/monolog to Packagist.org, it got package ID 1. Fifteen years later, Packagist.org lists more than 469,000 packages with over 5.8 million versions, and Composer has installed packages from it more than ...
+            </p>
+                    <h3><a href="https://blog.packagist.com/announcing-the-composer-packagist-sponsorship-program/">Announcing the Composer &amp; Packagist Sponsorship Program</a> <small class="text-muted">- Jul 30, 2026</small></h3>
+            <p>
+                Today we are launching a formal sponsorship program for Composer and Packagist.org, together with new public sponsor pages on packagist.org/sponsor and getcomposer.org/sponsor. We want to start by thanking the companies who are on board at launch: Pr...
+            </p>
+                    <h3><a href="https://blog.packagist.com/immutable-versions-on-packagist/">Immutable Versions on Packagist</a> <small class="text-muted">- Jul 07, 2026</small></h3>
+            <p>
+                This is the next post in our supply chain security series, following the supply chain security update and the Composer 2.10 release. Each post in this series covers a specific behavior worth understanding, and a change we are making on top of it. Tod...
+            </p>
+                    <h3><a href="https://blog.packagist.com/composer-2-10-release/">Composer 2.10 Release</a> <small class="text-muted">- May 28, 2026</small></h3>
+            <p>
+                We are excited to announce the release of Composer 2.10.0, introducing native malware filtering and consolidated future-proof customizable dependency policy configuration to control the handling of security advisories, abandoned packages, and now mal...
+            </p>
+            </section>
+</section>
+
+<section class="row">
+    <section class="col-xl-6">
+        <h2 class="title" id="getting-started">Installing PHP Dependencies</h2>
+        <div>
+            <h3>Define Your Dependencies</h3>
+            <p>Put a file named <em>composer.json</em> at the root of your project, containing your project dependencies:</p>
+            <pre><code>{
+    "require": {
+        "vendor/package": "1.3.2",
+        "vendor/package2": "1.*",
+        "vendor/package3": "^2.0.3"
+    }
+}</code></pre>
+            <p>For more information about package versions usage, see the <a href="https://getcomposer.org/doc/01-basic-usage.md#package-versions">Composer documentation</a>.</p>
+
+            <h3 id="install-composer">Install Composer and Dependencies</h3>
+            <p>Run this in your project root:</p>
+            <pre><code>curl -sS https://getcomposer.org/installer | php
+php composer.phar install</code></pre>
+            <p>Or <a href="https://getcomposer.org/composer.phar">download composer.phar</a> into your project root. See the Composer documentation for complete <a href="https://getcomposer.org/doc/00-intro.md#installation-linux-unix-macos">installation instructions</a> on various platforms.</p>
+
+            <h3 id="autoload-dependencies">Autoload Dependencies</h3>
+            <p>Add a <code>require 'vendor/autoload.php';</code> to your code to make all dependencies autoloadable and available to your code at runtime. <a href="/explore/">Browse</a> the packages we have to find more great libraries you can use in your project.</p>
+        </div>
+    </section>
+
+    <section class="col-xl-6">
+        <h2 class="title" id="how-to-submit-packages">Publishing Packages</h2>
+        <div>
+            <h3>Define Your Package</h3>
+            <p>Put a file named <em>composer.json</em> at the root of your package's repository, containing this information:</p>
+            <pre><code>{
+    "name": "your-vendor-name/package-name",
+    "description": "A short description of what your package does",
+    "require": {
+        "php": ">=8.2",
+        "another-vendor/package": "1.*"
+    }
+}</code></pre>
+            <p>This is the strictly minimal information you have to give.</p>
+
+            <h3>Publish It</h3>
+            <p>Run <code>composer validate</code> to check the file for syntax errors and commit it to your repository. Then <a href="/login/">log in</a> or <a href="/register/">register</a> and hit the <a href="/packages/submit">submit</a> button in the menu to enter your public repository URL. Your package will then be crawled periodically, so all you have to do is keep the composer.json file up to date.</p>
+            <p>See the <a href="/about#how-to-submit-packages">about page</a> for the full guide, including how to name your package and how to share private code.</p>
+        </div>
+    </section>
+</section>
+            </section>
+        </section>
+    </section>
+
+        <footer class="wrapper-footer">
+            <nav class="container">
+                <div class="row">
+                    <div class="col-8 col-md-9 col-lg-10">
+                        <div class="row">
+                            <ul class="col-6 col-md-3">
+                                <li><a href="/about">About Packagist.org</a></li>
+                                <li><a href="/feeds/" rel="nofollow">Atom/RSS Feeds</a></li>
+                            </ul>
+
+                            <ul class="col-6 col-md-3">
+                                <li><a href="/statistics" rel="nofollow">Statistics</a></li>
+                                <li><a href="/explore/">Browse Packages</a></li>
+                            </ul>
+
+                            <ul class="col-6 col-md-3">
+                                <li><a href="/apidoc">API</a></li>
+                                <li><a href="/mirrors">Mirrors</a></li>
+                            </ul>
+
+                            <ul class="col-6 col-md-3">
+                                <li><a href="https://status.packagist.org/">Status</a></li>
+                                <li><a href="https://p.datadoghq.com/sb/x98w56x71erzshui-4a54c45f82bacc991e83302548934b6a">Dashboard</a></li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="col-4 col-md-3 col-lg-2">
+                        <ul class="social">
+                            <li><a href="http://github.com/composer/packagist" title="GitHub"><span class="icon-github"></span></a></li>
+                            <li><a href="/contact" title="Contact"><span class="icon-mail"></span></a></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="row sponsor">
+                    <p class="col-12 col-lg-6"><a class="short" href="https://packagist.com/"><img alt="Private Packagist" src="/img/sponsors/private-packagist.svg?v=1794221394" /></a> provides maintenance and hosting</p>
+                    <p class="col-12 col-lg-6"><a class="long" href="https://bunny.net/"><img alt="Bunny.net" src="/img/sponsors/bunny-net.svg?v=1794221394" /></a> provides bandwidth and CDN</p>
+                    <p class="col-12 col-lg-6"><a class="short" href="https://www.aikido.dev/"><img alt="Aikido" src="/img/sponsors/aikido.svg?v=1794221394" /></a> provides malware detection</p>
+                    <p class="col-12 text-center"><a href="/sponsor/">Sponsor Packagist &amp; Composer</a></p>
+                </div>
+            </nav>
+        </footer>
+
+        <div class="notifications-container toast-container position-fixed top-0 start-50 translate-middle-x p-3"></div>
+
+        <script nonce="9x8bsYZNDtlJXNqyymu1aw==">
+                        var algoliaConfig = {"app_id":"M58222SH95","search_key":"0cdb98d788b15a422a65e7f2fcecff5b","index_name":"packagist"};
+                    </script>
+        
+        <script nonce="9x8bsYZNDtlJXNqyymu1aw==" src="/build/app.js?v=1794221394"></script>
+
+            </body>
+</html>

@@ -1,0 +1,30 @@
+# curl_url: https://restcountries.com/v3.1/name/peru
+GET /v3.1/name/peru HTTP/1.1
+Host: restcountries.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 301 Moved Permanently
+Date: Mon, 09 Nov 2026 11:50:13 GMT
+Content-Type: text/html; charset=UTF-8
+Transfer-Encoding: chunked
+Connection: close
+Location: https://files-03.restcountries.com/countries.00/legacy.json
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=sSsH5LSUl%2FiCQGsKOWMc7WDUyUYNyWmtfaVjX7l2NOcjFK91hrC6krNtk8l4%2FrtGjgQA1MWkq3N%2FPp6%2Bs16aoJoju8vzEN3iwEpW7LyGbIzI2SYZkPiiKpwJPwiUZ8pqjExOiQ%3D%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+CF-RAY: a57c993c8d37eff8-NRT
+
+a7
+<html>
+<head><title>301 Moved Permanently</title></head>
+<body>
+<center><h1>301 Moved Permanently</h1></center>
+<hr><center>cloudflare</center>
+</body>
+</html>
+
+0
+

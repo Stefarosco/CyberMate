@@ -1,0 +1,22 @@
+# curl_url: https://www.paypal.com/
+GET / HTTP/1.1
+Host: www.paypal.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Server: Varnish
+Retry-After: 0
+Location: https://www.paypal.com/jp/home
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:49:42 GMT
+Via: 1.1 varnish
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Served-By: cache-nrt-rjaa8190034-NRT
+X-Cache: HIT
+X-Cache-Hits: 0
+Server-Timing: content-encoding,x-cdn;desc="fastly"
+Content-Length: 0
+

@@ -1,0 +1,114 @@
+# curl_url: https://www.canva.com/
+GET https://www.canva.com/ HTTP/1.1
+host: www.canva.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 200 OK
+Connection: keep-alive
+Content-Length: 3038
+Set-Cookie: _fs_ch_st_FSBmUei20MqUiJb9=AQsyQrly6GUNaJFJfJi0jorrpaNzVTspi3VjG8BL-HNzuUDBQK6-_nVwHCAvemQuT4JuueJTKg9P0twYYoJUxKhgVUgEicuQde6_NSlR92UFVRUMGTmek2xu6Dj7G1udVgIsBF1uWOs4pI2P750JWRO7m6VqAs9iSlA5icdsYmdYPO6PiDrzMq62ItA49LWPsDdOjilW76IOl8GyFFsqjMT67EPQzeTtLvMxaOYpLPveRaa8BEn_Hi-gXwN1rf7bXv0KIDxp18XZqHQN0V2TCqAX7w3FpJDEgte4RRMRXyCcT4A2Go_N0UabyEHqcy3hfgw_gpArCtcG7G7ziLCUIU8RwdjTVI9zbfURthDaJwhW4Sma-z_ZuOSZmF3d_NwNZgQd6Ju4nKSQCutkwQ==; Max-Age=10; HttpOnly; Path=/
+Content-Type: text/html; charset=utf-8
+Cache-Control: private, no-store
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:54:01 GMT
+Via: 1.1 varnish
+X-Served-By: cache-nrt-rjaa8190055-NRT
+X-Cache: MISS
+X-Cache-Hits: 0
+X-Timer: S1794225241.255499,VS0,VE8
+Canva-Request-Id: f-01a1c028-7ca7-7df4-b19a-5bc09c703747
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+canva-challenge: true
+Report-To: {"endpoints":[{"url":"https://v3n23e6465.execute-api.us-east-1.amazonaws.com/prod"}],"group":"nel","max_age":86400}
+NEL: {"failure_fraction":0.1,"max_age":86400,"report_to":"nel","success_fraction":0.001}
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; media-src 'self' data:; object-src 'none'; style-src 'self' 'sha256-o4vzfmmUENEg4chMjjRP9EuW9ucGnGIGVdbl8d0SHQQ='; script-src 'self' 'sha256-a9bHdQGvRzDwDVzx8m+Rzw+0FHZad8L0zjtBwkxOIz4=';"
+    />
+    <link
+      href="/_fs-ch-1T1wmsGaOgGaSxcX/assets/inter-var.woff2"
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link href="/_fs-ch-1T1wmsGaOgGaSxcX/assets/styles.css" rel="stylesheet" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Client Challenge</title>
+    <style>
+      #loading-error {
+        font-size: 16px;
+        font-family: 'Inter', sans-serif;
+        margin-top: 10px;
+        margin-left: 10px;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>
+      <div class="noscript-container">
+        <div class="noscript-content">
+          <img
+            src="/_fs-ch-1T1wmsGaOgGaSxcX/assets/errorIcon.svg"
+            alt=""
+            role="presentation"
+            class="error-icon"
+          />
+          <span class="noscript-span"
+            >JavaScript is disabled in your browser.</span
+          >
+          <p>Please enable JavaScript to proceed.</p>
+        </div>
+      </div>
+    </noscript>
+    <div id="loading-error" role="alert" aria-live="polite">
+      A required part of this site couldn’t load. This may be due to a browser
+      extension, network issues, or browser settings. Please check your
+      connection, disable any ad blockers, or try using a different browser.
+    </div>
+    <script>
+      function loadScript(src) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.onload = resolve;
+          script.onerror = (event) => {
+            console.error('Script load error event:', event);
+            document.getElementById('loading-error').style.display = 'block';
+            reject(
+              new Error(
+                `Failed to load script: ${src}, Please contact the service administrator.`
+              )
+            );
+          };
+          script.src = src;
+          document.body.appendChild(script);
+        });
+      }
+
+      loadScript('/_fs-ch-1T1wmsGaOgGaSxcX/errors.js')
+        .then(() => {
+          const script = document.createElement('script');
+          script.src = '/_fs-ch-1T1wmsGaOgGaSxcX/script.js?reload=true';
+          script.onerror = (event) => {
+            console.error('Script load error event:', event);
+            const errorMsg = new Error(
+              `Failed to load script: ${script.src}. Please contact the service administrator.`
+            );
+            console.error(errorMsg);
+            handleScriptError();
+          };
+          document.body.appendChild(script);
+        })
+        .catch((error) => {
+          console.error(error);
+        });
+    </script>
+  </body>
+</html>

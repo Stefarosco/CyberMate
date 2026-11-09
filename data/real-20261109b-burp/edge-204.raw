@@ -1,0 +1,16 @@
+# curl_url: https://httpbin.org/status/204
+GET /status/204 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 204 No Content
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Retry-After, RateLimit, RateLimit-Policy
+Content-Type: text/html; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Mon, 09 Nov 2026 11:51:34 GMT
+

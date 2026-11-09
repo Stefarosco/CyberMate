@@ -1,0 +1,36 @@
+# curl_url: https://www.theguardian.com/
+GET https://www.theguardian.com/ HTTP/1.1
+host: www.theguardian.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 302
+Connection: close
+Content-Length: 0
+Retry-After: 0
+Location: /international
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:51:50 GMT
+X-Robots-Tag: bingbot: noarchive
+Set-Cookie: gu_client_ab_tests=; path=/; max-age=0
+Set-Cookie: gu_client_ab_tests=growth-auxia-banner:variant,commercial-spacefinder-highvalue-sections-set2:variant; path=/; max-age=2592000; domain=.theguardian.com; Secure
+Set-Cookie: gu_v2_mvt_id=; path=/; max-age=0
+Set-Cookie: gu_v2_mvt_id=853; path=/; expires=Sun, 07 Feb 2027 11:51:50 GMT; domain=.theguardian.com; Secure
+Set-Cookie: GU_mvt_id=828359; expires=Sun, 07 Feb 2027 11:51:50 GMT; path=/; domain=.theguardian.com; Secure
+X-Timer: S1794225111.849885,VS0,VE1
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Frame-Options: SAMEORIGIN
+X-XSS-Protection: 1; mode=block
+X-Content-Type-Options: nosniff
+Content-Security-Policy: upgrade-insecure-requests; default-src https:; script-src https: 'unsafe-inline' 'unsafe-eval' blob: 'unsafe-inline'; style-src https: 'unsafe-inline'; img-src https: data: blob:; media-src https: data: blob:; font-src 'self' https://assets.guim.co.uk https://pasteup.guim.co.uk https://interactive.guim.co.uk https://dashboard.ophan.co.uk https://cdn.braze.eu data:; connect-src https: wss: blob:; child-src https: blob:; object-src 'none'; base-uri 'none'
+Referrer-Policy: no-referrer-when-downgrade
+Feature-Policy: camera 'none'; microphone 'none'; midi 'none'; geolocation 'none'
+Permissions-Policy: camera=(), microphone=(), midi=(), geolocation=(), interest-cohort=(), clipboard-read=(), unload=()
+X-GU-Edition: int
+Age: 0
+X-Request-Id: 90f98fdd-e28e-4229-8882-605feb5f8900
+Cache-Control: max-age=0
+Set-Cookie: GU_geo_country=JP; path=/; Secure
+alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400
+

@@ -1,0 +1,62 @@
+# curl_url: https://www.freecodecamp.org/
+GET / HTTP/1.1
+Host: www.freecodecamp.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:48:22 GMT
+Content-Type: text/html; charset=utf-8
+Transfer-Encoding: chunked
+Connection: close
+Server: cloudflare
+content-disposition: inline; filename="index.html"
+Speculation-Rules: "/cdn-cgi/speculation"
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=3lMnSiQU98NIB0qJRxC6i%2BXUDVFhju0zixXeBi4lP8ELO5fDUmgCnZWg8gqnnnQG6vT89I7SFK6PQ8FNTbwDA0dZG8O1Ef%2BKXmHyrKEUBwV%2BpA45qPLKR2wGVhAM%2FHNK36K5Q9wQ"}]}
+Cache-Control: public, max-age=0, must-revalidate
+vary: Accept-Encoding
+etag: W/"c16c64e5b9df5ea88c94ca074a33c54626b43837"
+x-frame-options: SAMEORIGIN
+x-xss-protection: 1; mode=block
+x-content-type-options: nosniff
+referrer-policy: no-referrer-when-downgrade
+content-security-policy: default-src 'self' http: https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self';
+strict-transport-security: max-age=31536000; includeSubDomains; preload
+cf-cache-status: DYNAMIC
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+CF-RAY: a57c9688e988ec09-NRT
+alt-svc: h3=":443"; ma=86400
+
+2037
+<!DOCTYPE html><html id="__fcc-html" lang="en"><head><meta charSet="utf-8"/><meta content="ie=edge" http-equiv="x-ua-compatible"/><meta content="width=device-width, initial-scale=1.0, shrink-to-fit=no" name="viewport"/><meta name="generator" content="Gatsby 5.16.1"/><meta content="freeCodeCamp.org" name="og:title"/><meta content="Learn to Code for Free" name="og:description"/><meta content="https://cdn.freecodecamp.org/platform/universal/fcc_meta_1920X1080-indigo.png" property="og:image"/><meta content="summary_large_image" name="twitter:card"/><meta content="https://cdn.freecodecamp.org/platform/universal/fcc_meta_1920X1080-indigo.png" name="twitter:image:src"/><meta content="freeCodeCamp.org" name="twitter:title"/><meta content="Learn to Code for Free" name="twitter:description"/><meta content="$ilp.uphold.com/LJmbPn7WD4JB" name="monetization"/><link href="/styles.451a2f6a8fde0c142cdc.css" rel="stylesheet"/><link rel="icon" href="/favicon-32x32.png" type="image/png"/><link rel="manifest" href="/manifest.webmanifest" crossorigin="anonymous"/><link rel="apple-touch-icon" sizes="48x48" href="/icons/icon-48x48.png"/><link rel="apple-touch-icon" sizes="72x72" href="/icons/icon-72x72.png"/><link rel="apple-touch-icon" sizes="96x96" href="/icons/icon-96x96.png"/><link rel="apple-touch-icon" sizes="144x144" href="/icons/icon-144x144.png"/><link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192x192.png"/><link rel="apple-touch-icon" sizes="256x256" href="/icons/icon-256x256.png"/><link rel="apple-touch-icon" sizes="384x384" href="/icons/icon-384x384.png"/><link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512x512.png"/></head><body><script>
+(function(){
+  let theme = 'light';
+  const localTheme = localStorage.getItem('theme');
+
+  if (localTheme !== null) {
+    theme = localTheme === 'dark' ? 'dark' : 'light';
+  } else if (
+    window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    theme = 'dark';
+  }
+
+  const bodyEl = document && document.body;
+
+  if (bodyEl && bodyEl.classList) {
+    bodyEl.classList.remove('light-palette');
+    bodyEl.classList.remove('dark-palette');
+    bodyEl.classList.add(theme + '-palette');
+  }
+})();</script><div class="tex2jax_ignore" id="___gatsby"><div style="outline:none" tabindex="-1" id="gatsby-focus-wrapper"><div class="fcc-loader full-screen-wrapper" data-testid="fcc-loader"><div class="sk-fade-in sk-spinner line-scale-pulse-out"><div></div><div></div><div></div><div></div><div></div></div></div></div><div id="gatsby-announcer" style="position:absolute;top:0;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border:0" aria-live="assertive" aria-atomic="true"></div></div><script id="gatsby-script-loader">/*<![CDATA[*/window.pagePath="/";/*]]>*/</script><!-- slice-start id="_gatsby-scripts-1" -->
+          <script
+            id="gatsby-chunk-mapping"
+          >
+            window.___chunkMapping="{\"app\":[\"/app-784f43bd20bd7de03e77.js\"],\"@babel/standalone\":[],\"@babel/preset-env\":[\"/@babel/preset-env-4467d844614eeac927e3.js\"],\"@babel/preset-react\":[\"/@babel/preset-react-5efd97f4c532e843f691.js\"],\"component---src-pages-404-tsx\":[],\"component---src-pages-blocked-tsx\":[\"/component---src-pages-blocked-tsx-f04ca384c94ad866ebde.js\"],\"component---src-pages-catalog-tsx\":[\"/component---src-pages-catalog-tsx-9163007c046f04b12ac0.js\"],\"component---src-pages-certification-[username]-cert-slug-tsx\":[\"/component---src-pages-certification-[username]-cert-slug-tsx-f5241906556f24a8b76e.js\"],\"component---src-pages-certification-index-tsx\":[\"/component---src-pages-certification-index-tsx-91fdcd833ae77edcf7aa.js\"],\"component---src-pages-challenges-index-tsx\":[\"/component---src-pages-challenges-index-tsx-1cc8ae7eca90e690b5ef.js\"],\"component---src-pages-challenges-tsx\":[\"/component---src-pages-challenges-tsx-e838d0b8d9048cddc20c.js\"],\"component---src-pages-donate-tsx\":[\"/component---src-pages-donate-tsx-1bdffc7333b045e2390c.js\"],\"component---src-pages-email-sign-up-tsx\":[\"/component---src-pages-email-sign-up-tsx-8140100eb113ba0793b0.js\"],\"component---src-pages-index-tsx\":[\"/component---src-pages-index-tsx-0cf2c836e724b0a72e0a.js\"],\"component---src-pages-learn-archive-tsx\":[\"/component---src-pages-learn-archive-tsx-3fb00bc8e2bbeda87b61.js\"],\"component---src-pages-learn-daily-coding-challenge-archive-tsx\":[\"/component---src-pages-learn-daily-coding-challenge-archive-tsx-afc740a55b1aaba8e7af.js\"],\"component---src-pages-learn-daily-coding-challenge-tsx\":[\"/component---src-pages-learn-daily-coding-challenge-tsx-8f4c18851620a3bdb9d1.js\"],\"component---src-pages-learn-tsx\":[\"/component---src-pages-learn-tsx-ee81267796b718d57051.js\"],\"component---src-pages-maybe-user-tsx\":[\"/component---src-pages-maybe-user-tsx-ff9d49357c4d57e32a9f.js\"],\"component---src-pages-settings-index-tsx\":[\"/component---src-pages-settings-index-tsx-39369069cb5d445a2d49.js\"],\"component---src-pages-settings-tsx\":[\"/component---src-pages-settings-tsx-9fe7f724f2769a661b95.js\"],\"component---src-pages-status-version-tsx\":[\"/component---src-pages-status-version-tsx-13d305924a86d7ffd585.js\"],\"component---src-pages-supporters-tsx\":[\"/component---src-pages-supporters-tsx-49b6c75888990f5ac5ff.js\"],\"component---src-pages-unsubscribed-index-tsx\":[\"/component---src-pages-unsubscribed-index-tsx-907e66f357c59286f4f4.js\"],\"component---src-pages-unsubscribed-unsubscribe-id-tsx\":[\"/component---src-pages-unsubscribed-unsubscribe-id-tsx-c37400b6d1810b55bcb1.js\"],\"component---src-pages-update-email-tsx\":[\"/component---src-pages-update-email-tsx-f9ebce95d18e716df770.js\"],\"component---src-pages-update-stripe-card-tsx\":[\"/component---src-pages-update-stripe-card-tsx-3a63bab7e9646ca36d3d.js\"],\"component---src-pages-user-[username]-report-user-index-tsx\":[\"/component---src-pages-user-[username]-report-user-index-tsx-34b29d5dfa79381f850f.js\"],\"component---src-pages-user-index-tsx\":[\"/component---src-pages-user-index-tsx-079b7a1d04cc4c6bd288.js\"],\"component---src-templates-challenges-classic-show-tsx\":[],\"component---src-templates-challenges-codeally-show-tsx\":[\"/component---src-templates-challenges-codeally-show-tsx-5a85038e5788852d8a03.js\"],\"component---src-templates-challenges-exam-download-show-tsx\":[\"/component---src-templates-challenges-exam-download-show-tsx-c013279c0204f91afb21.js\"],\"component---src-templates-challenges-exam-show-tsx\":[\"/component---src-templates-challenges-exam-show-tsx-cf04899c495028134daa.js\"],\"component---src-templates-challenges-fill-in-the-blank-show-tsx\":[\"/component---src-templates-challenges-fill-in-the-blank-show-tsx-ccb2469db3448b06dbc7.js\"],\"component---src-templates-challenges-freecodecamp-os-show-tsx\":[\"/component---src-templates-challenges-freecodecamp-os-show-tsx-cfbdec316068c4c2b1bb.js\"],\"component---src-templates-challenges-generic-show-tsx\":[\"/component---src-templates-challenges-generic-show-tsx-960eaab66af0aa9e8195.js\"],\"component---src-templates-challenges-ms-trophy-show-tsx\":[\"/component---src-templates-challenges-ms-trophy-show-tsx-244992b3cd6eaaa5c9f9.js\"],\"component---src-templates-challenges-projects-backend-show-tsx\":[\"/component---src-templates-challenges-projects-backend-show-tsx-40fd0608dfe6c576b3f3.js\"],\"component---src-templates-challenges-projects-frontend-show-tsx\":[\"/component---src-templates-challenges-projects-frontend-show-tsx-31a5ccd37edd885420a2.js\"],\"component---src-templates-challenges-quiz-show-tsx\":[\"/component---src-templates-challenges-quiz-show-tsx-3022678c8f2a6f83b4f5.js\"],\"component---src-templates-introduction-super-block-intro-tsx\":[\"/component---src-templates-introduction-super-block-intro-tsx-a164506ae36ac0bea509.js\"]}";
+          </script>
+        <script>window.___webpackCompilationHash="3fb648dc7d5ca3d2b5c7";</script><script src="/webpack-runtime-c121791ac1573b71611d.js" async></script><script src="/640bf66f-c471573bfc55f8d210a8.js" async></script><script src="/73ca4de5-b6c3579d9f27c62e9e79.js" async></script><script src="/app-784f43bd20bd7de03e77.js" async></script><!-- slice-end id="_gatsby-scripts-1" --></body></html>
+0
+

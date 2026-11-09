@@ -1,0 +1,655 @@
+# curl_url: https://html.duckduckgo.com/html/?q=hsts
+GET https://html.duckduckgo.com/html/?q=hsts HTTP/1.1
+host: html.duckduckgo.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 200 OK
+Server: nginx
+Date: Mon, 09 Nov 2026 11:31:06 GMT
+Content-Type: text/html; charset=UTF-8
+Connection: keep-alive
+Vary: Accept-Encoding
+Server-Timing: total;dur=601;desc="Backend Total [n]"
+Vary: Origin
+Strict-Transport-Security: max-age=31536000
+X-Robots-Tag: noindex
+Permissions-Policy: interest-cohort=()
+Content-Security-Policy: default-src 'none' ; connect-src  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; manifest-src  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; media-src  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; script-src blob:  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; font-src data:  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; img-src data:  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; style-src  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; object-src 'none' ; worker-src blob: ; child-src blob:  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; frame-src blob:  https://duck.ai https://*.duck.ai https://duckduckgo.com https://*.duckduckgo.com https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/ https://spreadprivacy.com ; frame-ancestors 'self' ; base-uri 'self' ; block-all-mixed-content ;
+X-Frame-Options: SAMEORIGIN
+X-XSS-Protection: 1;mode=block
+X-Content-Type-Options: nosniff
+Referrer-Policy: origin
+Expect-CT: max-age=0
+Expires: Mon, 09 Nov 2026 11:31:07 GMT
+Cache-Control: max-age=1
+X-DuckDuckGo-Locale: en_US
+content-length: 35140
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<!--[if IE 6]><html class="ie6" xmlns="http://www.w3.org/1999/xhtml"><![endif]-->
+<!--[if IE 7]><html class="lt-ie8 lt-ie9" xmlns="http://www.w3.org/1999/xhtml"><![endif]-->
+<!--[if IE 8]><html class="lt-ie9" xmlns="http://www.w3.org/1999/xhtml"><![endif]-->
+<!--[if gt IE 8]><!--><html xmlns="http://www.w3.org/1999/xhtml"><!--<![endif]-->
+<head>
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=1" />
+  <meta name="referrer" content="origin" />
+  <meta name="HandheldFriendly" content="true" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>hsts at DuckDuckGo</title>
+  <link title="DuckDuckGo (HTML)" type="application/opensearchdescription+xml" rel="search" href="//duckduckgo.com/opensearch_html_v2.xml" />
+  <link href="//duckduckgo.com/favicon.ico" rel="shortcut icon" />
+  <link rel="icon" href="//duckduckgo.com/favicon.ico" type="image/x-icon" />
+  <link id="icon60" rel="apple-touch-icon" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_60x60.png?v=2"/>
+  <link id="icon76" rel="apple-touch-icon" sizes="76x76" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_76x76.png?v=2"/>
+  <link id="icon120" rel="apple-touch-icon" sizes="120x120" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_120x120.png?v=2"/>
+  <link id="icon152" rel="apple-touch-icon" sizes="152x152" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_152x152.png?v=2"/>
+  <link rel="image_src" href="//duckduckgo.com/assets/icons/meta/DDG-icon_256x256.png">
+  <link rel="stylesheet" media="handheld, all" href="//duckduckgo.com/dist/h.12e359033b8c1146e5f7.css" type="text/css"/>
+</head>
+
+<body class="body--html">
+  <a name="top" id="top"></a>
+
+  <form action="/html/" method="post">
+    <input type="text" name="state_hidden" id="state_hidden" />
+  </form>
+
+  <div>
+    <div class="site-wrapper-border"></div>
+
+    <div id="header" class="header cw header--html">
+      <a title="DuckDuckGo" href="/html/" class="header__logo-wrap"></a>
+
+      <form name="x" class="header__form" action="/html/" method="post">
+        <div class="search search--header">
+          <input name="q" autocomplete="off" class="search__input" id="search_form_input_homepage" type="text" value="hsts" />
+          <input name="b" id="search_button_homepage" class="search__button search__button--html" value="" title="Search" alt="Search" type="submit" />
+        </div>
+
+        
+        
+        
+        
+
+        <div class="frm__select">
+          <select name="kl">
+            
+              <option value="" >All Regions</option>
+            
+              <option value="ar-es" >Argentina</option>
+            
+              <option value="au-en" >Australia</option>
+            
+              <option value="at-de" >Austria</option>
+            
+              <option value="be-fr" >Belgium (fr)</option>
+            
+              <option value="be-nl" >Belgium (nl)</option>
+            
+              <option value="br-pt" >Brazil</option>
+            
+              <option value="bg-bg" >Bulgaria</option>
+            
+              <option value="ca-en" >Canada (en)</option>
+            
+              <option value="ca-fr" >Canada (fr)</option>
+            
+              <option value="ct-ca" >Catalonia</option>
+            
+              <option value="cl-es" >Chile</option>
+            
+              <option value="cn-zh" >China</option>
+            
+              <option value="co-es" >Colombia</option>
+            
+              <option value="hr-hr" >Croatia</option>
+            
+              <option value="cz-cs" >Czech Republic</option>
+            
+              <option value="dk-da" >Denmark</option>
+            
+              <option value="ee-et" >Estonia</option>
+            
+              <option value="fi-fi" >Finland</option>
+            
+              <option value="fr-fr" >France</option>
+            
+              <option value="de-de" >Germany</option>
+            
+              <option value="gr-el" >Greece</option>
+            
+              <option value="hk-tzh" >Hong Kong</option>
+            
+              <option value="hu-hu" >Hungary</option>
+            
+              <option value="is-is" >Iceland</option>
+            
+              <option value="in-en" >India (en)</option>
+            
+              <option value="id-en" >Indonesia (en)</option>
+            
+              <option value="ie-en" >Ireland</option>
+            
+              <option value="il-en" >Israel (en)</option>
+            
+              <option value="it-it" >Italy</option>
+            
+              <option value="jp-jp" >Japan</option>
+            
+              <option value="kr-kr" >Korea</option>
+            
+              <option value="lv-lv" >Latvia</option>
+            
+              <option value="lt-lt" >Lithuania</option>
+            
+              <option value="my-en" >Malaysia (en)</option>
+            
+              <option value="mx-es" >Mexico</option>
+            
+              <option value="nl-nl" >Netherlands</option>
+            
+              <option value="nz-en" >New Zealand</option>
+            
+              <option value="no-no" >Norway</option>
+            
+              <option value="pk-en" >Pakistan (en)</option>
+            
+              <option value="pe-es" >Peru</option>
+            
+              <option value="ph-en" >Philippines (en)</option>
+            
+              <option value="pl-pl" >Poland</option>
+            
+              <option value="pt-pt" >Portugal</option>
+            
+              <option value="ro-ro" >Romania</option>
+            
+              <option value="ru-ru" >Russia</option>
+            
+              <option value="xa-ar" >Saudi Arabia</option>
+            
+              <option value="sg-en" >Singapore</option>
+            
+              <option value="sk-sk" >Slovakia</option>
+            
+              <option value="sl-sl" >Slovenia</option>
+            
+              <option value="za-en" >South Africa</option>
+            
+              <option value="es-ca" >Spain (ca)</option>
+            
+              <option value="es-es" >Spain (es)</option>
+            
+              <option value="se-sv" >Sweden</option>
+            
+              <option value="ch-de" >Switzerland (de)</option>
+            
+              <option value="ch-fr" >Switzerland (fr)</option>
+            
+              <option value="tw-tzh" >Taiwan</option>
+            
+              <option value="th-en" >Thailand (en)</option>
+            
+              <option value="tr-tr" >Turkey</option>
+            
+              <option value="us-en" >US (English)</option>
+            
+              <option value="us-es" >US (Spanish)</option>
+            
+              <option value="ua-uk" >Ukraine</option>
+            
+              <option value="uk-en" >United Kingdom</option>
+            
+              <option value="vn-en" >Vietnam (en)</option>
+            
+          </select>
+        </div>
+
+        <div class="frm__select frm__select--last">
+          <select class="" name="df">
+            
+              <option value="" selected>Any Time</option>
+            
+              <option value="d" >Past Day</option>
+            
+              <option value="w" >Past Week</option>
+            
+              <option value="m" >Past Month</option>
+            
+              <option value="y" >Past Year</option>
+            
+          </select>
+        </div>
+      </form>
+    </div>
+
+    
+
+    
+      <!-- Web results are present -->
+      <div>
+        <div class="serp__results">
+          <div id="links" class="results">
+            
+
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FHTTP_Strict_Transport_Security&amp;rut=adb5180138d5037f4822b9506f2c5328a5148b13a64cd8ab064f701d5c62d5b2">HTTP Strict Transport Security - Wikipedia</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FHTTP_Strict_Transport_Security&amp;rut=adb5180138d5037f4822b9506f2c5328a5148b13a64cd8ab064f701d5c62d5b2">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/en.wikipedia.org.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FHTTP_Strict_Transport_Security&amp;rut=adb5180138d5037f4822b9506f2c5328a5148b13a64cd8ab064f701d5c62d5b2">
+                            en.wikipedia.org/wiki/HTTP_Strict_Transport_Security
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fen.wikipedia.org%2Fwiki%2FHTTP_Strict_Transport_Security&amp;rut=adb5180138d5037f4822b9506f2c5328a5148b13a64cd8ab064f701d5c62d5b2"><b>HSTS</b> is an IETF standards track protocol and is specified in RFC 6797. The <b>HSTS</b> Policy is communicated by the server to the user agent via an HTTP response header field named Strict-Transport-Security.</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fappuals.com%2Fhow%2Dto%2Dclear%2Dor%2Ddisable%2Dhsts%2Dfor%2Dchrome%2Dfirefox%2Dand%2Dinternet%2Dexplorer%2F&amp;rut=be922d3d2d17db9548ec206387b818b4d808610a0e0526caa9f6fdb47c7ff5fa">&#x27;Clear or Disable HSTS for Chrome, Firefox and Internet Explorer&#x27;</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fappuals.com%2Fhow%2Dto%2Dclear%2Dor%2Ddisable%2Dhsts%2Dfor%2Dchrome%2Dfirefox%2Dand%2Dinternet%2Dexplorer%2F&amp;rut=be922d3d2d17db9548ec206387b818b4d808610a0e0526caa9f6fdb47c7ff5fa">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/appuals.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fappuals.com%2Fhow%2Dto%2Dclear%2Dor%2Ddisable%2Dhsts%2Dfor%2Dchrome%2Dfirefox%2Dand%2Dinternet%2Dexplorer%2F&amp;rut=be922d3d2d17db9548ec206387b818b4d808610a0e0526caa9f6fdb47c7ff5fa">
+                            appuals.com/how-to-clear-or-disable-hsts-for-chrome-firefox-and-internet-explorer/
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fappuals.com%2Fhow%2Dto%2Dclear%2Dor%2Ddisable%2Dhsts%2Dfor%2Dchrome%2Dfirefox%2Dand%2Dinternet%2Dexplorer%2F&amp;rut=be922d3d2d17db9548ec206387b818b4d808610a0e0526caa9f6fdb47c7ff5fa"><b>HSTS</b> (HTTP Strict Transport Security) is a web security mechanism that helps browsers establish connections via HTTPS and limit insecure HTTP connections. The <b>HSTS</b> mechanism was mostly developed to tackle SSL Strip attacks capable of downgrading secure HTTPS connections to less secure HTTP connections.</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdeveloper.mozilla.org%2Fen%2DUS%2Fdocs%2FWeb%2FHTTP%2FReference%2FHeaders%2FStrict%2DTransport%2DSecurity&amp;rut=47aae411974a641e1d061f1687aed83e7070fdbfe2065db2c53f9e00785673ab">Strict-Transport-Security header - HTTP | MDN - MDN Web Docs</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdeveloper.mozilla.org%2Fen%2DUS%2Fdocs%2FWeb%2FHTTP%2FReference%2FHeaders%2FStrict%2DTransport%2DSecurity&amp;rut=47aae411974a641e1d061f1687aed83e7070fdbfe2065db2c53f9e00785673ab">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/developer.mozilla.org.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdeveloper.mozilla.org%2Fen%2DUS%2Fdocs%2FWeb%2FHTTP%2FReference%2FHeaders%2FStrict%2DTransport%2DSecurity&amp;rut=47aae411974a641e1d061f1687aed83e7070fdbfe2065db2c53f9e00785673ab">
+                            developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdeveloper.mozilla.org%2Fen%2DUS%2Fdocs%2FWeb%2FHTTP%2FReference%2FHeaders%2FStrict%2DTransport%2DSecurity&amp;rut=47aae411974a641e1d061f1687aed83e7070fdbfe2065db2c53f9e00785673ab">The HTTP Strict-Transport-Security response header (often abbreviated as <b>HSTS</b>) informs browsers that the host should only be accessed using HTTPS, and that any future attempts to access it using HTTP should automatically be upgraded to HTTPS. Additionally, on future connections to the host, the browser will not allow the user to bypass secure connection errors, such as an invalid certificate ...</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Flearn.microsoft.com%2Fen%2Dus%2Fanswers%2Fquestions%2F2377623%2Fhow%2Dto%2Dsolve%2Dhsts%2Dyour%2Dconnection%2Disnt%2Dprivate%2Dpro&amp;rut=4dc2752a6296eb2f2dd4b24bad368ef2a41668bdd72085a4210ce3d9032885c8">How to solve HSTS &quot;Your connection isn&#x27;t private&quot; problem?</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Flearn.microsoft.com%2Fen%2Dus%2Fanswers%2Fquestions%2F2377623%2Fhow%2Dto%2Dsolve%2Dhsts%2Dyour%2Dconnection%2Disnt%2Dprivate%2Dpro&amp;rut=4dc2752a6296eb2f2dd4b24bad368ef2a41668bdd72085a4210ce3d9032885c8">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/learn.microsoft.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Flearn.microsoft.com%2Fen%2Dus%2Fanswers%2Fquestions%2F2377623%2Fhow%2Dto%2Dsolve%2Dhsts%2Dyour%2Dconnection%2Disnt%2Dprivate%2Dpro&amp;rut=4dc2752a6296eb2f2dd4b24bad368ef2a41668bdd72085a4210ce3d9032885c8">
+                            learn.microsoft.com/en-us/answers/questions/2377623/how-to-solve-hsts-your-connection-isnt-private-pro
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Flearn.microsoft.com%2Fen%2Dus%2Fanswers%2Fquestions%2F2377623%2Fhow%2Dto%2Dsolve%2Dhsts%2Dyour%2Dconnection%2Disnt%2Dprivate%2Dpro&amp;rut=4dc2752a6296eb2f2dd4b24bad368ef2a41668bdd72085a4210ce3d9032885c8">As I&#x27;m trying to downgrade my ios device so I need the shsh.host website for shsh ticket bypass as I&#x27;m installing unsigned ios (.ipws) file. when I am trying to open the site it says: Your connection isn&#x27;t private Attackers might be trying to steal your…</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fcheatsheetseries.owasp.org%2Fcheatsheets%2FHTTP_Strict_Transport_Security_Cheat_Sheet.html&amp;rut=3edc8bfc71ce5cefd72110fe0f74a8c349c98abc111df01f50850ef553614f88">HTTP Strict Transport Security - OWASP Cheat Sheet Series</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fcheatsheetseries.owasp.org%2Fcheatsheets%2FHTTP_Strict_Transport_Security_Cheat_Sheet.html&amp;rut=3edc8bfc71ce5cefd72110fe0f74a8c349c98abc111df01f50850ef553614f88">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/cheatsheetseries.owasp.org.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fcheatsheetseries.owasp.org%2Fcheatsheets%2FHTTP_Strict_Transport_Security_Cheat_Sheet.html&amp;rut=3edc8bfc71ce5cefd72110fe0f74a8c349c98abc111df01f50850ef553614f88">
+                            cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fcheatsheetseries.owasp.org%2Fcheatsheets%2FHTTP_Strict_Transport_Security_Cheat_Sheet.html&amp;rut=3edc8bfc71ce5cefd72110fe0f74a8c349c98abc111df01f50850ef553614f88">HTTP Strict Transport Security Cheat Sheet Introduction HTTP Strict Transport Security (also named <b>HSTS</b>) is an opt-in security enhancement that is specified by a web application through the use of a special response header. Once a supported browser receives this header that browser will prevent any communications from being sent over HTTP to the specified domain and will instead send all ...</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.howtogeek.com%2Fdevops%2Fwhat%2Dis%2Dhsts%2Dand%2Dhow%2Ddo%2Dyou%2Dset%2Dit%2Dup%2F&amp;rut=9c31ec10ea22bcdba31db3bd9cd41465db751815aec43482c886756e0d86d628">What Is HSTS and How Do You Set It Up? - How-To Geek</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.howtogeek.com%2Fdevops%2Fwhat%2Dis%2Dhsts%2Dand%2Dhow%2Ddo%2Dyou%2Dset%2Dit%2Dup%2F&amp;rut=9c31ec10ea22bcdba31db3bd9cd41465db751815aec43482c886756e0d86d628">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/www.howtogeek.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.howtogeek.com%2Fdevops%2Fwhat%2Dis%2Dhsts%2Dand%2Dhow%2Ddo%2Dyou%2Dset%2Dit%2Dup%2F&amp;rut=9c31ec10ea22bcdba31db3bd9cd41465db751815aec43482c886756e0d86d628">
+                            www.howtogeek.com/devops/what-is-hsts-and-how-do-you-set-it-up/
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.howtogeek.com%2Fdevops%2Fwhat%2Dis%2Dhsts%2Dand%2Dhow%2Ddo%2Dyou%2Dset%2Dit%2Dup%2F&amp;rut=9c31ec10ea22bcdba31db3bd9cd41465db751815aec43482c886756e0d86d628">Problems with <b>HSTS</b> and <b>HSTS</b> Preloading With <b>HSTS</b>, your site is now forced to used HTTPS for everything. This includes every subdomain, even internal tools. Each subdomain you have must have a valid SSL certificate and be secured with HTTPS, or it will be inaccessible for the duration of the <b>HSTS</b> header (which can be up to two years).</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.hstschecker.com%2F&amp;rut=2b42d39cdb9504eb254e28dbb007ffffde1f4051c5593aa73f8452723d1b9312">HSTS Checker</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.hstschecker.com%2F&amp;rut=2b42d39cdb9504eb254e28dbb007ffffde1f4051c5593aa73f8452723d1b9312">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/www.hstschecker.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.hstschecker.com%2F&amp;rut=2b42d39cdb9504eb254e28dbb007ffffde1f4051c5593aa73f8452723d1b9312">
+                            www.hstschecker.com
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.hstschecker.com%2F&amp;rut=2b42d39cdb9504eb254e28dbb007ffffde1f4051c5593aa73f8452723d1b9312"><b>HSTS</b> Checker Check any domain&#x27;s HTTP Strict Transport Security configuration. Automatic header analysis, redirect checks, and preload eligibility.</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdevelopers.cloudflare.com%2Fssl%2Fedge%2Dcertificates%2Fadditional%2Doptions%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2F&amp;rut=9d52a3444bf145818e630a7872306229843c349f9b75cbd0aad7dd0ab02114c5">HTTP Strict Transport Security (HSTS) - Cloudflare Docs</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdevelopers.cloudflare.com%2Fssl%2Fedge%2Dcertificates%2Fadditional%2Doptions%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2F&amp;rut=9d52a3444bf145818e630a7872306229843c349f9b75cbd0aad7dd0ab02114c5">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/developers.cloudflare.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdevelopers.cloudflare.com%2Fssl%2Fedge%2Dcertificates%2Fadditional%2Doptions%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2F&amp;rut=9d52a3444bf145818e630a7872306229843c349f9b75cbd0aad7dd0ab02114c5">
+                            developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdevelopers.cloudflare.com%2Fssl%2Fedge%2Dcertificates%2Fadditional%2Doptions%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2F&amp;rut=9d52a3444bf145818e630a7872306229843c349f9b75cbd0aad7dd0ab02114c5">To enable <b>HSTS</b> using the dashboard: In the Cloudflare dashboard, go to the Edge Certificates page. Go to Edge Certificates ↗ For HTTP Strict Transport Security (<b>HSTS</b>), select Enable <b>HSTS</b>. Read the dialog and select I understand. Select Next. Configure the <b>HSTS</b> settings. Select Save.</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.geeksforgeeks.org%2Fcomputer%2Dnetworks%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2Dhsts%2F&amp;rut=023072154402afc8340a9b68d33f0d62ca2354629edeb2a6f6bafe1b18b7c612">HTTP Strict Transport Security (HSTS) - GeeksforGeeks</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.geeksforgeeks.org%2Fcomputer%2Dnetworks%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2Dhsts%2F&amp;rut=023072154402afc8340a9b68d33f0d62ca2354629edeb2a6f6bafe1b18b7c612">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/www.geeksforgeeks.org.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.geeksforgeeks.org%2Fcomputer%2Dnetworks%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2Dhsts%2F&amp;rut=023072154402afc8340a9b68d33f0d62ca2354629edeb2a6f6bafe1b18b7c612">
+                            www.geeksforgeeks.org/computer-networks/http-strict-transport-security-hsts/
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.geeksforgeeks.org%2Fcomputer%2Dnetworks%2Fhttp%2Dstrict%2Dtransport%2Dsecurity%2Dhsts%2F&amp;rut=023072154402afc8340a9b68d33f0d62ca2354629edeb2a6f6bafe1b18b7c612">To boost site security, HTTP Strict Transport Security (<b>HSTS</b>) compels websites to adopt HTTPS as a standard. As the internet develops more intricate attacks have increased in sophistication requiring enhanced security strategies. An important weakness in web applications is the lack of encrypted HTTP connections that allow MITM attacks and protocol downgrade. Accessing a website through an ...</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+              
+                <div class="result results_links results_links_deep web-result ">
+                  <div class="links_main links_deep result__body"> <!-- This is the visible part -->
+                    
+                      <h2 class="result__title">
+                        <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ssldragon.com%2Fblog%2Fwhat%2Dis%2Dhsts%2F&amp;rut=3498247e598175701905b324229f316dfee4e17d227df58ac075ed08b94dea4e">What is HSTS? A Guide to HTTP Strict Transport Security</a>
+                      </h2>
+
+                    
+
+                    
+                      <div class="result__extras">
+                        <div class="result__extras__url">
+                          <span class="result__icon">
+                            <a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ssldragon.com%2Fblog%2Fwhat%2Dis%2Dhsts%2F&amp;rut=3498247e598175701905b324229f316dfee4e17d227df58ac075ed08b94dea4e">
+                              <img class="result__icon__img" width="16" height="16" alt="" src="//external-content.duckduckgo.com/ip3/www.ssldragon.com.ico" name="i15" />
+                            </a>
+                          </span>
+                          <a class="result__url" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ssldragon.com%2Fblog%2Fwhat%2Dis%2Dhsts%2F&amp;rut=3498247e598175701905b324229f316dfee4e17d227df58ac075ed08b94dea4e">
+                            www.ssldragon.com/blog/what-is-hsts/
+                          </a>
+                          
+                        </div>
+                      </div>
+                    
+
+                    
+                      
+                        <a class="result__snippet" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.ssldragon.com%2Fblog%2Fwhat%2Dis%2Dhsts%2F&amp;rut=3498247e598175701905b324229f316dfee4e17d227df58ac075ed08b94dea4e">Discover HTTP Strict Transport Security (<b>HSTS</b>), its benefits for your website security, and how to implement it to protect your users.</a>
+                      
+                    
+
+                    <div class="clear"></div>
+                  </div>
+                </div>
+              
+            
+
+            
+              
+              
+                <div class="nav-link">
+                  <form action="/html/" method="post">
+                    <input type="submit" class='btn btn--alt' value="Next" />
+                    <input type="hidden" name="q" value="hsts" />
+                    <input type="hidden" name="s" value="10" />
+                    <input type="hidden" name="nextParams" value="" />
+                    <input type="hidden" name="v" value="l" />
+                    <input type="hidden" name="o" value="json" />
+                    <input type="hidden" name="dc" value="11" />
+                    <input type="hidden" name="api" value="d.js" />
+                    <input type="hidden" name="vqd" value="4-39835207875039429775964284019204048589" />
+
+                    
+                    
+                    
+                      <input name="kl" value="wt-wt" type="hidden" />
+                    
+                    
+                    
+                    
+                  </form>
+                </div>
+              
+            
+
+            <div class="feedback-btn">
+              <a rel="nofollow" href="//duckduckgo.com/feedback.html" target="_new">Feedback</a>
+            </div>
+            <div class="clear"></div>
+          </div>
+        </div>
+      </div> <!-- links wrapper //-->
+    
+  </div>
+
+  <div id="bottom_spacing2"></div>
+
+  
+    <img src="//duckduckgo.com/t/sl_h"/>
+  
+</body>
+</html>

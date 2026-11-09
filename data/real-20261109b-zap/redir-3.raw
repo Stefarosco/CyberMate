@@ -1,0 +1,21 @@
+# curl_url: https://httpbin.org/redirect/3
+GET https://httpbin.org/redirect/3 HTTP/1.1
+host: httpbin.org
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 302 Found
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 247
+content-type: text/html; charset=utf-8
+location: /relative-redirect/2
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:55:13 GMT
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<title>Redirecting...</title>
+<h1>Redirecting...</h1>
+<p>You should be redirected automatically to target URL: <a href="/relative-redirect/2">/relative-redirect/2</a>.  If not click the link.

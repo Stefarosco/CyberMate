@@ -1,0 +1,23 @@
+# curl_url: https://httpbin.org/redirect/1
+GET /redirect/1 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 215
+content-type: text/html; charset=utf-8
+location: /get
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:51:02 GMT
+connection: close
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<title>Redirecting...</title>
+<h1>Redirecting...</h1>
+<p>You should be redirected automatically to target URL: <a href="/get">/get</a>.  If not click the link.

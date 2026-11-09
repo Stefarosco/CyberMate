@@ -103,6 +103,41 @@ class TestDocNumbersGenerated(unittest.TestCase):
         total = int(gen.value_corpus())
         self.assertGreater(total, real, "全部语料必须多于 data/real（否则口径又混了）")
 
+    def test_write_preserves_file_line_endings(self):
+        """`--write` 不许改文件行尾。
+
+        真出过这个事：`read_text()` 把 CRLF 折成 LF，写回去 README 与使用手册
+        变成「status 显示脏、diff 却是空的」—— 一次 `--write` 悄悄改了两个文件的行尾。
+        判据：写完后 CRLF 文件仍是纯 CRLF，LF 文件仍是纯 LF。
+        """
+        sys.path.insert(0, str(ROOT / "tools"))
+        import gen_doc_numbers as gen  # noqa: WPS433
+
+        with tempfile.TemporaryDirectory() as td:
+            for eol, label in (("\r\n", "CRLF"), ("\n", "LF")):
+                f = Path(td) / f"doc-{label}.md"
+                body = [
+                    "# 标题",
+                    "",
+                    "前文",
+                    "",
+                    "<!-- AUTO:rules_count -->0<!-- /AUTO:rules_count -->",
+                    "",
+                    "后文",
+                ]
+                f.write_bytes(eol.join(body).encode("utf-8"))
+                gen._rewrite(f, write=True)
+                raw = f.read_bytes()
+                crlf = raw.count(b"\r\n")
+                bare_lf = raw.count(b"\n") - crlf
+                if eol == "\r\n":
+                    self.assertEqual(bare_lf, 0, f"CRLF 文件被写成混合行尾：裸 LF={bare_lf}")
+                    self.assertGreater(crlf, 0)
+                else:
+                    self.assertEqual(crlf, 0, f"LF 文件被写成 CRLF：{crlf} 处")
+                # 值也要真的更新了，否则"保留行尾"是在未改动的文件上测的，没牙
+                self.assertIn(gen.render("rules_count"), raw.decode("utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,545 @@
+# curl_url: https://archlinux.org/
+GET https://archlinux.org/ HTTP/1.1
+host: archlinux.org
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 200 OK
+Server: nginx
+Date: Mon, 09 Nov 2026 11:54:23 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 24640
+Connection: keep-alive
+Cache-Control: max-age=307
+Content-Security-Policy: form-action 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; script-src 'self'; default-src 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin
+Cross-Origin-Opener-Policy: same-origin
+X-Frame-Options: DENY
+Vary: Cookie
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Cache-Status: HIT
+
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="theme-color" content="#08C" />
+    <title>Arch Linux</title>
+    <link rel="stylesheet" type="text/css" href="/static/archlinux_common_style/navbar.css">
+    <link rel="stylesheet" type="text/css" href="/static/archweb.css" media="screen" />
+    <link rel="icon" type="image/png" href="/static/archlinux_common_style/favicon.png" />
+    <link rel="shortcut icon" type="image/png" href="/static/archlinux_common_style/favicon.png" />
+    <link rel="apple-touch-icon" href="/static/archlinux_common_style/apple-touch-icon-57x57.png" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/static/archlinux_common_style/apple-touch-icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="114x114" href="/static/archlinux_common_style/apple-touch-icon-114x114.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/static/archlinux_common_style/apple-touch-icon-144x144.png" />
+    <link rel="search" type="application/opensearchdescription+xml" href="/opensearch/packages/" title="Arch Linux Packages" />
+    
+<link rel="alternate" type="application/rss+xml" title="Arch Linux News Updates" href="/feeds/news/" />
+<link rel="alternate" type="application/rss+xml" title="Arch Linux Package Updates" href="/feeds/packages/" />
+<script type="text/javascript" src="/static/homepage.js" defer></script>
+<link rel="me" href="https://fosstodon.org/@archlinux" title="Arch Linux Mastodon" />
+
+</head>
+<body class="">
+    <header class="anb-home">
+        <div id="archnavbar">
+	<div id="logo"><a href="/" title="Return to the main page">Arch Linux</a></div>
+	<div id="archnavbarmenu">
+		<ul id="archnavbarlist">
+			<li id="anb-home"><a href="/" title="Arch news, packages, projects and more">Home</a></li>
+			<li id="anb-packages"><a href="/packages/" title="Arch Package Database">Packages</a></li>
+			<li id="anb-forums"><a href="https://bbs.archlinux.org/" title="Community forums">Forums</a></li>
+			<li id="anb-wiki"><a href="https://wiki.archlinux.org/" title="Community documentation">Wiki</a></li>
+			<li id="anb-gitlab"><a href="https://gitlab.archlinux.org/archlinux" title="GitLab">GitLab</a></li>
+			<li id="anb-security"><a href="https://security.archlinux.org/" title="Arch Linux Security Tracker">Security</a></li>
+			<li id="anb-aur"><a href="https://aur.archlinux.org/" title="Arch Linux User Repository">AUR</a></li>
+			<li id="anb-download"><a href="/download/" title="Get Arch Linux">Download</a></li>
+		</ul>
+	</div>
+</div>
+
+    </header>
+    <div id="content">
+        <div id="archdev-navbar">
+            
+        </div>
+        
+        
+            <div id="content-left-wrapper">
+                <div id="content-left">
+                    
+
+<div id="intro" class="box">
+    <h2>A simple, lightweight distribution</h2>
+
+    <p>You've reached the website for <strong>Arch Linux</strong>, a
+    lightweight and flexible Linux® distribution that tries to Keep It
+    Simple.</p>
+
+    <p>Currently we have official packages optimized for the x86-64
+    architecture. We complement our official package sets with a
+    <a href="https://aur.archlinux.org/" title="Arch User Repository (AUR)">
+        community-operated package repository</a> that grows in size and
+    quality each and every day.</p>
+
+    <p>Our strong community is diverse and helpful, and we pride ourselves
+    on the range of skillsets and uses for Arch that stem from it. Please
+    check out our <a href="https://bbs.archlinux.org/" title="Arch Forums">forums</a>
+    and <a href="https://lists.archlinux.org/" title="Arch Mailing Lists">mailing lists</a>
+    to get your feet wet. Also glance through our <a href="https://wiki.archlinux.org/"
+        title="Arch Wiki">wiki</a>
+    if you want to learn more about Arch.</p>
+
+    <p class="readmore"><a href="/about/"
+        title="Learn more about Arch Linux">Learn more...</a></p>
+</div>
+
+<div id="news">
+    <h3>
+        <a href="/news/" title="Browse the news archives">Latest News</a>
+        <span class="arrow"></span>
+    </h3>
+
+    <a href="/feeds/news/" title="Arch News RSS Feed"
+        class="rss-icon"><img src="/static/rss.svg" alt="RSS Feed" /></a>
+
+    
+    <h4>
+        <a href="/news/update-to-php-8512-andor-php-legacy-8336-to-prevent-remote-code-execution/"
+            title="View full article: Update to php ≥ 8.5.12 and/or php-legacy ≥ 8.3.36 to prevent remote code execution">Update to php ≥ 8.5.12 and/or php-legacy ≥ 8.3.36 to prevent remote code execution</a>
+    </h4>
+    <p class="timestamp">2026-10-21</p>
+    <div class="article-content">
+        <p>PHP versions prior to 8.5.12 and 8.3.36 are affected by <a href="https://www.cve.org/CVERecord?id=CVE-2026-109618">CVE-2026-109618</a> and <a href="https://www.cve.org/CVERecord?id=CVE-2026-109619">CVE-2026-109619</a>, which allow for remote code execution.</p>
+<p>For any system publicly exposing a PHP application with the help of a prior version of PHP, we urge users to upgrade those systems to the latest available version of PHP (php ≥ 8.5.12 and php-legacy ≥ 8.3.36) immediately.</p>
+<p>Edit: For further details and instructions, please refer to the Arch Linux Security Advisories <a href="https://security.archlinux.org/ASA-202610-1">ASA-202610-1</a> and <a href="https://security.archlinux.org/ASA-202610-2">ASA-202610-2</a>.</p>
+        
+    </div>
+    
+    <h4>
+        <a href="/news/update-to-ca-certificates-mozilla-31311-1-to-prevent-man-in-the-middle-attacks/"
+            title="View full article: Update to ca-certificates-mozilla ≥ 3.131.1-1 to prevent man-in-the-middle attacks">Update to ca-certificates-mozilla ≥ 3.131.1-1 to prevent man-in-the-middle attacks</a>
+    </h4>
+    <p class="timestamp">2026-10-21</p>
+    <div class="article-content">
+        <p>On 2026-10-20 it was revealed, that <a href="https://emudhra.we-have-a-problem.com/">several certificates of the eMudhra intermediate Certificate Authority have been compromised</a>.</p>
+<p>The compromised certificates have been removed/invalidated with ca-certificates-mozilla ≥ 3.131.1-1.</p>
+<p>Without an update to this central certificate bundle, systems are susceptible to man-in-the-middle attacks. As such, we urge everyone to upgrade their systems immediately.</p>
+    </div>
+    
+    <h4>
+        <a href="/news/mkinitcpio-42-requires-manual-intervention-for-tpm2-based-unlocking-of-luks-devices/"
+            title="View full article: Mkinitcpio &gt;=42 requires manual intervention for TPM2-based unlocking of LUKS devices">Mkinitcpio &gt;=42 requires manual intervention for TPM2-based unlocking of LUKS devices</a>
+    </h4>
+    <p class="timestamp">2026-09-22</p>
+    <div class="article-content">
+        <p>Starting with package version <code>42-1</code>, the mkinitcpio systemd hook now includes <code>systemd-pcrosseparator.service</code> (as <a href="https://github.com/systemd/systemd/blob/1f9d56a7ab1d814044ac02939b42fd0efb99a8ab/NEWS#L69">intended by systemd v261</a>).</p>
+<p>This affects the measurements of PCR values <code>0-7</code>, <code>9</code> and <code>12-14</code>. If you configured the systemd hook and unlock LUKS partitions, that depend on these values, you need to re-enroll the <a href="https://wiki.archlinux.org/title/Trusted_Platform_Module">TPM2</a> in use.</p>
+<p>For guidance, please refer to <a href="https://man.archlinux.org/man/systemd-cryptenroll.1">systemd-cryptenroll(1)</a>, or the <a href="https://wiki.archlinux.org/title/Systemd-cryptenroll">ArchWiki article on systemd-cryptenroll</a>, when using pinned values. Refer to <a href="https://man.archlinux.org/man/core/systemd/systemd-pcrlock.8">systemd-pcrlock(8)</a>, when relying on custom policies and a disabled <code>systemd-pcrlock-make-policy.service</code>.</p>
+    </div>
+    
+    <h4>
+        <a href="/news/virtualbox-ext-vnc-7212-2-requires-manual-intervention/"
+            title="View full article: virtualbox-ext-vnc &gt;= 7.2.12-2 requires manual intervention">virtualbox-ext-vnc &gt;= 7.2.12-2 requires manual intervention</a>
+    </h4>
+    <p class="timestamp">2026-07-21</p>
+    <div class="article-content">
+        <p>Previously, we installed its contents in a way that made <code>pacman</code> not aware of the files (using <code>VBoxManage extpack install ...</code> from an install script). To mitigate issues during upgrade, you can use one of the following methods:</p>
+<ul>
+<li>Uninstall <code>virtualbox-ext-vnc</code> before upgrading the system, then installing it again.</li>
+<li>Run <code>VBoxManage extpack uninstall &#x27;VNC&#x27;</code> as root before upgrading the system.</li>
+<li>Instruct <code>pacman</code> once to overwrite the existing files:</li>
+</ul>
+<p><code>pacman -Syu --overwrite &#x27;/usr/lib/virtualbox/ExtensionPacks/VNC/*&#x27;</code></p>
+    </div>
+    
+    <h4>
+        <a href="/news/active-aur-malicious-packages-incident/"
+            title="View full article: Active AUR malicious packages incident">Active AUR malicious packages incident</a>
+    </h4>
+    <p class="timestamp">2026-06-12</p>
+    <div class="article-content">
+        <p>We are currently experiencing a high volume of malicious package adoptions and updates in the Arch User Repository.</p>
+<p>We are actively working to track down existing malicious commits and attempting to prevent additional malicious commits from being pushed. While this is happening, and while we work to create a more permanent solution, users may see issues with the following:</p>
+<ul>
+<li>Creating new accounts on the AUR</li>
+<li>Pushing package updates</li>
+<li>Adopting or creating new packages</li>
+</ul>
+<p>We continue to encourage all users of AUR packages to review <em>all</em> PKGBUILD and install script changes when updating, especially …</p>
+    </div>
+    
+    <h3>
+        <a href="/news/"
+            title="Browse the news archives">Older News</a>
+        <span class="arrow"></span>
+    </h3>
+    <dl class="newslist">
+    
+        <dt>2026-06-04</dt>
+        <dd>
+            <a href="/news/arch-linux-2026-leader-election-results/"
+                title="View full article: Arch Linux 2026 Leader Election Results">Arch Linux 2026 Leader Election Results</a>
+        </dd>
+    
+    
+        <dt>2026-05-25</dt>
+        <dd>
+            <a href="/news/breaking-changes-for-all-users-of-varnish-which-is-renamed-to-vinyl-cache/"
+                title="View full article: Breaking changes for all users of `varnish`, which is renamed to `vinyl-cache`">Breaking changes for all users of `varnish`, which is renamed to `vinyl-cache`</a>
+        </dd>
+    
+    
+        <dt>2026-04-07</dt>
+        <dd>
+            <a href="/news/kea-1303-6-update-requires-manual-intervention/"
+                title="View full article: kea &gt;= 1:3.0.3-6 update requires manual intervention">kea &gt;= 1:3.0.3-6 update requires manual intervention</a>
+        </dd>
+    
+    
+        <dt>2026-04-05</dt>
+        <dd>
+            <a href="/news/iptables-now-defaults-to-the-nft-backend/"
+                title="View full article: iptables now defaults to the nft backend">iptables now defaults to the nft backend</a>
+        </dd>
+    
+    
+        <dt>2025-12-20</dt>
+        <dd>
+            <a href="/news/nvidia-590-driver-drops-pascal-support-main-packages-switch-to-open-kernel-modules/"
+                title="View full article: NVIDIA 590 driver drops Pascal and lower support; main packages switch to Open Kernel Modules">NVIDIA 590 driver drops Pascal and lower support; main packages switch to Open Kernel Modules</a>
+        </dd>
+    
+    
+        <dt>2025-12-11</dt>
+        <dd>
+            <a href="/news/net-packages-may-require-manual-intervention/"
+                title="View full article: .NET packages may require manual intervention">.NET packages may require manual intervention</a>
+        </dd>
+    
+    
+        <dt>2025-11-06</dt>
+        <dd>
+            <a href="/news/waydroid-154-3-update-may-require-manual-intervention/"
+                title="View full article: waydroid &gt;= 1.5.4-3 update may require manual intervention">waydroid &gt;= 1.5.4-3 update may require manual intervention</a>
+        </dd>
+    
+    
+        <dt>2025-10-31</dt>
+        <dd>
+            <a href="/news/dovecot-24-requires-manual-intervention/"
+                title="View full article: dovecot &gt;= 2.4 requires manual intervention">dovecot &gt;= 2.4 requires manual intervention</a>
+        </dd>
+    
+    
+        <dt>2025-08-21</dt>
+        <dd>
+            <a href="/news/recent-services-outages/"
+                title="View full article: Recent service outages">Recent service outages</a>
+        </dd>
+    
+    
+        <dt>2025-08-04</dt>
+        <dd>
+            <a href="/news/zabbix-741-2-may-requires-manual-intervention/"
+                title="View full article: zabbix &gt;= 7.4.1-2 may require manual intervention">zabbix &gt;= 7.4.1-2 may require manual intervention</a>
+        </dd>
+    </dl>
+    
+</div>
+
+
+                </div>
+            </div>
+            <div id="content-right">
+                
+
+<div id="pkgsearch" class="widget">
+    <form id="pkgsearch-form" method="get" action="/packages/">
+        <fieldset>
+            <label for="pkgsearch-field">Package Search:</label>
+            <input id="pkgsearch-field" type="text" name="q" size="18" maxlength="200" autocomplete="off" />
+        </fieldset>
+    </form>
+</div>
+
+<div id="pkg-updates" class="widget box">
+    <h3>Recent Updates <span class="more">(<a href="/packages/?sort=-last_update"
+            title="Browse all of the latest packages">more</a>)</span></h3>
+
+    <a href="/feeds/packages/" title="Arch Package Updates RSS Feed"
+        class="rss-icon"><img src="/static/rss.svg" alt="RSS Feed" /></a>
+
+    <table>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">praat 7.0.03-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/praat/"
+                    title="Details for praat [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">nix 2.35.5-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/nix/"
+                    title="Details for nix [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">croc 1:11.6.5-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/croc/"
+                    title="Details for croc [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra-testing testing">nix 2.35.5-2</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra-testing/x86_64/nix/"
+                    title="Details for nix [extra-testing]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">pantheon-maps 9.0.0-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/pantheon-maps/"
+                    title="Details for pantheon-maps [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra-testing testing">vis 0.9.r538.gbfef30aa-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra-testing/x86_64/vis/"
+                    title="Details for vis [extra-testing]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra-testing testing">sssd 2.13.2-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra-testing/x86_64/sssd/"
+                    title="Details for sssd [extra-testing]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">kvantum 1.1.9-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/kvantum/"
+                    title="Details for kvantum [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">python-regex 2026.11.9-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/python-regex/"
+                    title="Details for python-regex [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">luajit 2.1.1794164915+c5a2fa4-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/luajit/"
+                    title="Details for luajit [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">lazygit 0.66.3-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/lazygit/"
+                    title="Details for lazygit [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">just-lsp 0.11.1-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/just-lsp/"
+                    title="Details for just-lsp [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">dux-shell 2.1.2-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/x86_64/dux-shell/"
+                    title="Details for dux-shell [extra]">x86_64</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">python-agate-excel 0.4.3-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/any/python-agate-excel/"
+                    title="Details for python-agate-excel [extra]">any</a>
+            </td>
+        </tr>
+        
+        <tr>
+            <td class="pkg-name"><span class="extra">sing-geosite-rule-set 20261108011013-1</span></td>
+            <td class="pkg-arch">
+                <a href="/packages/extra/any/sing-geosite-rule-set/"
+                    title="Details for sing-geosite-rule-set [extra]">any</a>
+            </td>
+        </tr>
+        
+    </table>
+</div>
+
+
+
+<div id="nav-sidebar" class="widget">
+    <h4>Documentation</h4>
+    <ul>
+        <li><a href="https://wiki.archlinux.org/"
+            title="Community documentation">Wiki</a></li>
+        <li><a href="https://man.archlinux.org/"
+            title="All manpages from Arch packages">Manual Pages</a></li>
+        <li><a href="https://wiki.archlinux.org/title/Installation_guide"
+            title="Installation guide">Installation Guide</a></li>
+    </ul>
+
+    <h4>Community</h4>
+    <ul>
+        <li><a href="https://lists.archlinux.org/"
+            title="Community and developer mailing lists">Mailing Lists</a></li>
+        <li><a href="https://wiki.archlinux.org/title/IRC_channels"
+            title="Official and regional IRC communities">IRC Channels</a></li>
+        <li><a href="https://planet.archlinux.org/"
+            title="Arch in the blogosphere">Planet Arch</a></li>
+        <li><a href="https://wiki.archlinux.org/title/International_communities"
+            title="Arch communities in your native language">International Communities</a></li>
+    </ul>
+
+    <h4>Support</h4>
+    <ul>
+        <li><a href="/donate/" title="Help support Arch Linux">Donate</a></li>
+        <li><a href="https://www.freewear.org/?page=list_items&amp;org=Archlinux"
+            title="T-shirts">T-shirts via Freewear</a></li>
+        <li><a href="https://www.hellotux.com/arch"
+            title="T-shirts">T-shirts via HELLOTUX</a></li>
+    </ul>
+
+    <h4>Tools</h4>
+    <ul>
+        <li><a href="/mirrorlist/"
+            title="Get a custom mirrorlist from our database">Mirrorlist Updater</a></li>
+        <li><a href="/mirrors/"
+            title="See a listing of all available mirrors">Mirror List</a></li>
+        <li><a href="/mirrors/status/"
+            title="Check the status of all known mirrors">Mirror Status</a></li>
+    </ul>
+
+    <h4>Development</h4>
+    <ul>
+        <li><a href="https://wiki.archlinux.org/title/Getting_involved"
+            title="Getting involved">Getting involved</a></li>
+        <li><a href="https://devblog.archlinux.page" title="Dev Blog">Dev Blog</a></li>
+        <li><a href="https://gitlab.archlinux.org/archlinux/"
+            title="Official Arch projects (git)">Projects in Git</a></li>
+        <li><a href="https://rfc.archlinux.page"
+            title="Arch Request for Comments">Request for Comments</a></li>
+        <li><a href="/groups/"
+            title="View the available package groups">Package Groups</a></li>
+        <li><a href="/todo/"
+            title="Developer Todo Lists">Todo Lists</a></li>
+        <li><a href="/releng/releases/"
+            title="Release Engineering ISO listing">ISO Release List</a></li>
+        <li><a href="/visualize/"
+            title="View visualizations">Visualizations</a></li>
+        <li><a href="/packages/differences/"
+            title="See differences in packages between available architectures">Differences Reports</a></li>
+    </ul>
+
+    <h4>People</h4>
+    <ul>
+        
+        <li><a href="/people/developers/" title="More info about Developers">Developers</a></li>
+        
+        <li><a href="/people/package-maintainers/" title="More info about Package Maintainers">Package Maintainers</a></li>
+        
+        <li><a href="/people/support-staff/" title="More info about Support Staff">Support Staff</a></li>
+        
+        <li><a href="/people/developer-fellows/" title="More info about Developer Fellows">Developer Fellows</a></li>
+        
+        <li><a href="/people/package-maintainer-fellows/" title="More info about Package Maintainer Fellows">Package Maintainer Fellows</a></li>
+        
+        <li><a href="/people/support-staff-fellows/" title="More info about Support Staff Fellows">Support Staff Fellows</a></li>
+        
+        <li><a href="/master-keys/"
+            title="Package/Database signing master keys">Signing Master Keys</a></li>
+    </ul>
+
+    <h4>More Resources</h4>
+    <ul>
+        <li><a href="https://wiki.archlinux.org/title/Arch_Linux_press_coverage"
+            title="Arch Linux in the media">Press Coverage</a></li>
+        <li><a href="/art/" title="Arch logos and other artwork for promotional use">Logos &amp; Artwork</a></li>
+        <li><a href="/news/" title="News Archives">News Archives</a></li>
+        <li><a href="/feeds/" title="Various RSS Feeds">RSS Feeds</a></li>
+    </ul>
+</div>
+
+<div id="home-donate-button" class="widget">
+    <a href="https://co.clickandpledge.com/Default.aspx?WID=47294">
+        <img src="/static/click_and_pledge.png" alt="Donate via Click&amp;Pledge to Arch Linux" title="Donate via Click&amp;Pledge to Arch Linux"/>
+    </a>
+</div>
+
+<div class="widget">
+    <a href="https://www.hetzner.com" title="Dedicated Root Server, VPS &amp; Hosting - Hetzner Online GmbH">
+        <img src="/static/hetzner_logo.png"
+            title="" alt="Hetzner logo"/>
+    </a>
+
+    <a href="https://icons8.com/" title="Icons8">
+        <img src="/static/icons8_logo.png"
+            title="" alt="Icons8 logo"/>
+    </a>
+</div>
+
+
+            </div>
+        
+        <div id="footer">
+            <p>Copyright © 2002-2026 <a href="mailto:jvinet@zeroflux.org"
+                title="Contact Judd Vinet">Judd Vinet</a>, <a href="mailto:aaron@archlinux.org"
+                title="Contact Aaron Griffin">Aaron Griffin</a> and
+                <a href="mailto:anthraxx@archlinux.org" title="Contact Levente Polyák">Levente Polyák</a>.</p>
+
+            <p>The Arch Linux name and logo are recognized
+            <a href="https://terms.archlinux.org/docs/trademark-policy/"
+                title="Arch Linux Trademark Policy">trademarks</a>. Some rights reserved.</p>
+
+            <p>The registered trademark Linux® is used pursuant to a sublicense from LMI,
+            the exclusive licensee of Linus Torvalds, owner of the mark on a world-wide basis.</p>
+        </div>
+    </div>
+    <script type="application/ld+json">
+    {
+       "@context": "http://schema.org",
+       "@type": "WebSite",
+       "url": "https://archlinux.org/",
+       "potentialAction": {
+         "@type": "SearchAction",
+         "target": "https://archlinux.org/packages/?q={search_term}",
+         "query-input": "required name=search_term"
+       }
+    }
+    </script>
+    
+</body>
+</html>

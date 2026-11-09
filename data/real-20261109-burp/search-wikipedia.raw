@@ -1,0 +1,34 @@
+# curl_url: https://en.wikipedia.org/w/index.php?search=hsts
+GET /w/index.php?search=hsts HTTP/1.1
+Host: en.wikipedia.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Date: Mon, 09 Nov 2026 11:38:28 GMT
+Server: mw-web.codfw.main-7875b5c8ff-2228n
+X-Content-Type-Options: nosniff
+Accept-Ch: 
+Expires: Thu, 01 Jan 1970 00:00:00 GMT
+Location: https://en.wikipedia.org/wiki/HSTS
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Age: 0
+X-Cache: cp5024 miss, cp5024 pass
+X-Cache-Status: pass
+Strict-Transport-Security: max-age=106384710; includeSubDomains; preload
+Report-To: { "group": "wm_nel", "max_age": 604800, "endpoints": [{ "url": "https://intake-logging.wikimedia.org/v1/events?stream=w3c.reportingapi.network_error&schema_uri=/w3c/reportingapi/network_error/1.0.0" }] }
+Nel: { "report_to": "wm_nel", "max_age": 604800, "failure_fraction": 0.05, "success_fraction": 0.0}
+Set-Cookie: WMF-Last-Access=09-Nov-2026;Path=/;HttpOnly;secure;Expires=Fri, 11 Dec 2026 00:00:00 GMT
+Set-Cookie: WMF-Last-Access-Global=09-Nov-2026;Path=/;Domain=.wikipedia.org;HttpOnly;secure;Expires=Fri, 11 Dec 2026 00:00:00 GMT
+X-Client-Ip: 114.42.193.26
+Cache-Control: private, s-maxage=0, max-age=0, must-revalidate, no-transform
+Vary: Accept-Encoding,X-Forwarded-Proto,Cookie,Authorization,User-Agent
+Set-Cookie: GeoIP=TW:CHA:Chang-hua:24.08:120.56:v4; Path=/; secure; Domain=.wikipedia.org
+Set-Cookie: NetworkProbeLimit=0.001;Path=/;Secure;SameSite=None;Max-Age=3600
+Set-Cookie: WMF-Uniq=GOKrtU9VFfwbn_D8ru0H7gQTAAAAAFvdUnrOvw8ojRcGDtMsO0QcC3XSXQmoSpS0;Domain=.wikipedia.org;Path=/;HttpOnly;secure;SameSite=None;Expires=Tue, 09 Nov 2027 00:00:00 GMT
+X-Request-Id: edb00ab3-f4b2-4e32-89e3-ee71a907c2e2
+Server-Timing: cache;desc="pass", host;desc="cp5024",co_id;desc="1530263901"
+

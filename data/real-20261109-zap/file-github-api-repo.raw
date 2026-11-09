@@ -1,0 +1,30 @@
+# curl_url: https://api.github.com/repos/torvalds/linux
+GET https://api.github.com/repos/torvalds/linux HTTP/1.1
+host: api.github.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 403 rate limit exceeded
+Date: Mon, 09 Nov 2026 11:31:35 GMT
+Server: Varnish
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: deny
+X-XSS-Protection: 1; mode=block
+Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, X-RateLimit-Used, X-RateLimit-Resource, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, Deprecation, Sunset
+Content-Type: application/json; charset=utf-8
+Referrer-Policy: origin-when-cross-origin, strict-origin-when-cross-origin
+X-GitHub-Media-Type: github.v3; format=json
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 0
+X-RateLimit-Used: 60
+X-RateLimit-Resource: core
+X-RateLimit-Reset: 1794226915
+Content-Length: 277
+X-GitHub-Request-Id: 95D4:0DEA:40313D8:647D321:6AF1AF16
+x-github-edge-region: southeastasia
+
+{"message":"API rate limit exceeded for 66.90.98.35. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}

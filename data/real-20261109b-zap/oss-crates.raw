@@ -1,0 +1,23 @@
+# curl_url: https://crates.io/
+GET https://crates.io/ HTTP/1.1
+host: crates.io
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 404 Not Found
+Connection: keep-alive
+Content-Length: 0
+Access-Control-Allow-Origin: *
+Nel: {"report_to":"heroku-nel","response_headers":["Via"],"max_age":3600,"success_fraction":0.01,"failure_fraction":0.1}
+Report-To: {"group":"heroku-nel","endpoints":[{"url":"https://nel.heroku.com/reports?s=2KD3kQaR3GenJiHhsPs1gfbRRBqA37JIjJ6n11Xn%2F%2FI%3D\u0026sid=af571f24-03ee-46d1-9f90-ab9030c2c74c\u0026ts=1794225270"}],"max_age":3600}
+Reporting-Endpoints: heroku-nel="https://nel.heroku.com/reports?s=2KD3kQaR3GenJiHhsPs1gfbRRBqA37JIjJ6n11Xn%2F%2FI%3D&sid=af571f24-03ee-46d1-9f90-ab9030c2c74c&ts=1794225270"
+Server: Heroku
+Via: 1.1 heroku-router, 1.1 varnish
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:54:30 GMT
+X-Served-By: cache-nrt-rjaa8190045-NRT
+X-Cache: MISS
+X-Cache-Hits: 0
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+

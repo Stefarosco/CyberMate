@@ -1,0 +1,29 @@
+# curl_url: https://stackoverflow.com/
+GET / HTTP/1.1
+Host: stackoverflow.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Date: Mon, 09 Nov 2026 11:50:00 GMT
+Content-Length: 0
+Set-Cookie: prov=a83ba251-f118-4feb-b423-2c13950f5783; expires=Tue, 09 Nov 2027 11:50:00 GMT; domain=.stackoverflow.com; path=/; secure; samesite=none; httponly
+Set-Cookie: __cflb=02DiuFA7zZL3enAQJD3AX8ZzvyzLcaG7vycsVqVVLcrTN; HttpOnly; SameSite=None; Secure; Path=/; Expires=Tue, 10 Nov 2026 10:50:00 GMT
+Set-Cookie: prov=a83ba251-f118-4feb-b423-2c13950f5783; Path=/; HttpOnly; Domain=stackoverflow.com
+Set-Cookie: __cf_bm=usNwMf5wdM3aZjePQnV9gczjdx1jlYunPJGx74gB7ms-1794225000.2442377-1.0.1.1-IZFYA9Z7D6PvtlFyI5FU.CaGpkTIZw0GRZZ1PUaUVV5ATVrAC3zlNpNFqdDbXjpzSvA0e4UYV_TyYUN9ohEMTkKA7spSRaFQPgJ0lf8yuID4YQytyqzQ39WbZKFT6LS1ILwMMDVI6IdD3uk0v.x0deFDUc9vvYbGIfZA5EPSBv8; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=stackoverflow.com; Expires=Mon, 09 Nov 2026 12:20:00 GMT
+Location: /questions
+Cf-Ray: a57c98eb894d3b87-NRT
+Cf-Cache-Status: DYNAMIC
+Cache-Control: private
+Server: cloudflare
+X-Worker-Origin-Response-Time: 139000000
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Dns-Prefetch-Control: off
+Content-Security-Policy: upgrade-insecure-requests; frame-ancestors 'self' https://stackexchange.com
+Feature-Policy: microphone 'none'; speaker 'none'
+X-Clacks-Overhead: GNU Terry Pratchett
+X-Frame-Options: SAMEORIGIN
+X-Request-Guid: 4a860341-12cf-4b84-b580-067b3a76153e
+

@@ -1,0 +1,19 @@
+# curl_url: https://www.france24.com/
+GET / HTTP/1.1
+Host: www.france24.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Moved Temporarily
+Content-Length: 0
+Location: https://www.france24.com/en/
+Cache-Control: max-age=300
+Expires: Mon, 09 Nov 2026 11:51:48 GMT
+Date: Mon, 09 Nov 2026 11:46:48 GMT
+Connection: close
+Alt-Svc: h3=":443"; ma=93600
+Strict-Transport-Security: max-age=15768000
+Server-Timing: ak_p; desc="1794224808319_399584583_840605661_14_14848_2_92_-";dur=1
+

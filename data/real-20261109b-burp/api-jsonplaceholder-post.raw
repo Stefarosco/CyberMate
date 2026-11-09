@@ -1,0 +1,36 @@
+# curl_url: https://jsonplaceholder.typicode.com/posts/1
+GET /posts/1 HTTP/1.1
+Host: jsonplaceholder.typicode.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:50:38 GMT
+Content-Type: application/json; charset=utf-8
+Access-Control-Allow-Credentials: true
+Cache-Control: max-age=43200
+Etag: W/"124-yiKdLzqO5gfBrJFrcdJ8Yq0LGnU"
+Expires: -1
+Pragma: no-cache
+Vary: Origin, Accept-Encoding
+X-Content-Type-Options: nosniff
+X-Powered-By: Express
+X-Ratelimit-Limit: 3600000
+X-Ratelimit-Remaining: 3599999
+X-Ratelimit-Reset: 1790812826
+Age: 6083
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=NZZhizYcXVFHcJMzprPma95MgSWHJlLlwe6OeO9ikeB%2Bng4RwKqXlv%2BfEFJnj5XDqJT%2FXdTcWQcyHWBTXSrpH%2BnHB0fIQ0G886GNhDEyvJr3sMa2PYrFoOvYSviorDYhysMpAAMqGuHfCUA0fN3y"}]}
+Cf-Cache-Status: HIT
+Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+Server: cloudflare
+Cf-Ray: a57c99d98aff9e62-NRT
+Alt-Svc: h3=":443"; ma=86400
+
+{
+  "userId": 1,
+  "id": 1,
+  "title": "sunt aut facere repellat provident occaecati excepturi optio reprehenderit",
+  "body": "quia et suscipit\nsuscipit recusandae consequuntur expedita et cum\nreprehenderit molestiae ut ut quas totam\nnostrum rerum est autem sunt rem eveniet architecto"
+}

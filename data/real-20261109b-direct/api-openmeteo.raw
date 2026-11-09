@@ -1,0 +1,23 @@
+# curl_url: https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current_weather=true
+GET /v1/forecast?latitude=52.52&longitude=13.41&current_weather=true HTTP/1.1
+Host: api.open-meteo.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:50:11 GMT
+Content-Type: application/json; charset=utf-8
+Transfer-Encoding: chunked
+Connection: close
+X-RateLimit-Cost: 1.0
+X-RateLimit-Limit: 600.0
+X-RateLimit-Remaining: 599.0
+X-RateLimit-Reset: 1794225028
+X-RateLimit-Window: 60
+
+1da
+{"latitude":52.512604,"longitude":13.419517,"generationtime_ms":0.11229515075683594,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":38.0,"current_weather_units":{"time":"iso8601","interval":"seconds","temperature":"°C","windspeed":"km/h","winddirection":"°","is_day":"","weathercode":"wmo code"},"current_weather":{"time":"2026-11-09T11:45","interval":900,"temperature":2.7,"windspeed":5.7,"winddirection":125,"is_day":1,"weathercode":3}}
+0
+

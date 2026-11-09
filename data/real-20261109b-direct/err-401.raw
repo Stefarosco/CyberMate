@@ -1,0 +1,18 @@
+# curl_url: https://httpbin.org/status/401
+GET /status/401 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 401 Unauthorized
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy
+content-length: 0
+www-authenticate: Basic realm="Fake Realm"
+x-content-type-options: nosniff
+date: Mon, 09 Nov 2026 11:50:58 GMT
+connection: close
+

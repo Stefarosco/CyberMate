@@ -1,0 +1,20 @@
+# curl_url: https://httpbin.org/user-agent
+GET /user-agent HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Retry-After, RateLimit, RateLimit-Policy
+Content-Length: 78
+Content-Type: application/json
+X-Content-Type-Options: nosniff
+Date: Mon, 09 Nov 2026 11:50:45 GMT
+
+{
+  "user-agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+}

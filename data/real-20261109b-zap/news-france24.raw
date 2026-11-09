@@ -1,0 +1,24 @@
+# curl_url: https://www.france24.com/
+GET https://www.france24.com/ HTTP/1.1
+host: www.france24.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 403 Forbidden
+Mime-Version: 1.0
+Content-Length: 641
+Cache-control: no-cache, no-store, must-revalidate
+Pragma: no-cache
+Expires: 0
+Content-Type: text/html
+Cache-Control: max-age=300
+Expires: Mon, 09 Nov 2026 11:57:20 GMT
+Date: Mon, 09 Nov 2026 11:52:20 GMT
+Connection: keep-alive
+Set-Cookie: ak-inject-mpulse=false; expires=Mon, 09-Nov-2026 12:22:20 GMT; path=/
+Alt-Svc: h3=":443"; ma=93600
+Strict-Transport-Security: max-age=15768000
+Server-Timing: ak_p; desc="1794225140642_399584540_293745177_16_20727_2_199_-";dur=1
+
+<body><div class="container"><div class="container-inner"><div class="main"><div class="main-inner"><h1>Access denied</h1><div class="error-content"><p>You don't have permission to access the page you requested.</p><p class="extra-info"><strong class="title">What is this page?</strong><br>The website you are visiting is protected.<br>For security reasons this page cannot be displayed.</p></div><div class="powered-by"><a class="logo" href="https://www.francemediasmonde.com" title="France Medias Monde" target="_blank">France <span class="red">▪</span> Medias <span class="blue">▪</span> Monde</a></div></div></div></div></div></body>

@@ -1,0 +1,27 @@
+# curl_url: https://zoom.us/
+GET / HTTP/1.1
+Host: zoom.us
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 301 Moved Permanently
+Date: Mon, 09 Nov 2026 11:48:57 GMT
+Content-Type: text/html; charset=UTF-8
+Content-Length: 167
+Connection: close
+Location: https://www.zoom.com/
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=f8Bud3q9uYe1Ge8%2B5t31EcjxcjLr4eRi7ujGnzJod0ihV5HmFLFEt%2Brx5Vzju%2FjBxt463MV7hkXUG3wn5GSqkD5sRTAa%2BrWt82PhzzRRlcJ8PzSpnzNMqzw%3D"}]}
+Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
+Server: cloudflare
+CF-RAY: a57c976149f9f728-NRT
+alt-svc: h3=":443"; ma=86400
+
+<html>
+<head><title>301 Moved Permanently</title></head>
+<body>
+<center><h1>301 Moved Permanently</h1></center>
+<hr><center>cloudflare</center>
+</body>
+</html>

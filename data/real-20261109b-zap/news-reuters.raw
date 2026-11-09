@@ -1,0 +1,33 @@
+# curl_url: https://www.reuters.com/
+GET https://www.reuters.com/ HTTP/1.1
+host: www.reuters.com
+user-agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36
+pragma: no-cache
+cache-control: no-cache
+
+HTTP/1.1 401 HTTP Forbidden
+Server: CloudFront
+Date: Mon, 09 Nov 2026 11:51:47 GMT
+Content-Type: text/html;charset=utf-8
+Content-Length: 771
+Connection: keep-alive
+x-datadome: protected
+accept-ch: Sec-CH-UA,Sec-CH-UA-Mobile,Sec-CH-UA-Platform,Sec-CH-UA-Arch,Sec-CH-UA-Full-Version-List,Sec-CH-UA-Model,Sec-CH-Device-Memory,Sec-CH-UA-Platform-Version
+charset: utf-8
+cache-control: max-age=0, private, no-cache, no-store, must-revalidate
+pragma: no-cache
+access-control-allow-credentials: true
+access-control-expose-headers: x-dd-b, x-set-cookie
+access-control-allow-origin: *
+x-datadome-cid: AHrlqAAAAAMAm_SvcHvKnUUAErcO3g==
+x-dd-b: 1
+set-cookie: datadome=nx2vXzcjHUAoKuARg0riIYtwZTWJbCNWnayDUwS316wODu0vm_kqRVqyITH2G6ESuhgM_BVYLwi6SrrN0TgU9t0NPoatdsQQAsy25mkrfSPUWetf9H50ERe7drcHUevi; Max-Age=31536000; Domain=.reuters.com; Path=/; Secure; SameSite=Lax
+X-Cache: LambdaGeneratedResponse from cloudfront
+Via: 1.1 f928813c0c2d680f74e3eb3434e8beac.cloudfront.net (CloudFront)
+X-Amz-Cf-Pop: NRT12-P5
+X-Amz-Cf-Id: 1afrP4lhfgrmzMsO_1hsCMLQkOVpejorXbuDMJ5S7rNuvEN8k-RE5g==
+Content-Security-Policy: frame-ancestors 'self'; report-uri https://reuters.report-uri.com/r/t/csp/enforce; report-to report-uri
+X-Content-Type-Options: nosniff
+Report-To: {"endpoints":[{"url":"https://reuters.report-uri.com/a/t/g"}],"group":"report-uri","include_subdomains":true,"max_age":31536000}
+
+<html lang="en"><head><title>reuters.com</title><style>#cmsg{animation: A 1.5s;}@keyframes A{0%{opacity:0;}99%{opacity:0;}100%{opacity:1;}}</style></head><body style="margin:0"><p id="cmsg">Please enable JS and disable any ad blocker</p><script data-cfasync="false">var dd={'rt':'c','cid':'AHrlqAAAAAMAm_SvcHvKnUUAErcO3g==','hsh':'2013457ADA70C67D6A4123E0A76873','t':'fe','qp':'','s':43909,'e':'b0e929f6e0f722cba6a89f62f47098fc1727293e53ce9ee826c88ff3bbec99424eec3ff9910b1d306786f003f97afd72','host':'geo.captcha-delivery.com','cookie':'nx2vXzcjHUAoKuARg0riIYtwZTWJbCNWnayDUwS316wODu0vm_kqRVqyITH2G6ESuhgM_BVYLwi6SrrN0TgU9t0NPoatdsQQAsy25mkrfSPUWetf9H50ERe7drcHUevi'}</script><script data-cfasync="false" src="https://ct.captcha-delivery.com/c.js"></script></body></html>

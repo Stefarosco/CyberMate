@@ -1,0 +1,36 @@
+# curl_url: https://www.theguardian.com/
+GET / HTTP/1.1
+Host: www.theguardian.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 302 Found
+Retry-After: 0
+Location: /international
+Accept-Ranges: bytes
+Date: Mon, 09 Nov 2026 11:48:08 GMT
+X-Robots-Tag: bingbot: noarchive
+Set-Cookie: gu_client_ab_tests=; path=/; max-age=0
+Set-Cookie: gu_client_ab_tests=growth-auxia-banner:control,commercial-spacefinder-highvalue-sections-set2:control; path=/; max-age=2592000; domain=.theguardian.com; Secure
+Set-Cookie: gu_v2_mvt_id=; path=/; max-age=0
+Set-Cookie: gu_v2_mvt_id=143; path=/; expires=Sun, 07 Feb 2027 11:48:08 GMT; domain=.theguardian.com; Secure
+Set-Cookie: GU_mvt_id=633334; expires=Sun, 07 Feb 2027 11:48:08 GMT; path=/; domain=.theguardian.com; Secure
+X-Timer: S1794224889.752360,VS0,VE1
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Frame-Options: SAMEORIGIN
+X-Xss-Protection: 1; mode=block
+X-Content-Type-Options: nosniff
+Content-Security-Policy: upgrade-insecure-requests; default-src https:; script-src https: 'unsafe-inline' 'unsafe-eval' blob: 'unsafe-inline'; style-src https: 'unsafe-inline'; img-src https: data: blob:; media-src https: data: blob:; font-src 'self' https://assets.guim.co.uk https://pasteup.guim.co.uk https://interactive.guim.co.uk https://dashboard.ophan.co.uk https://cdn.braze.eu data:; connect-src https: wss: blob:; child-src https: blob:; object-src 'none'; base-uri 'none'
+Referrer-Policy: no-referrer-when-downgrade
+Feature-Policy: camera 'none'; microphone 'none'; midi 'none'; geolocation 'none'
+Permissions-Policy: camera=(), microphone=(), midi=(), geolocation=(), interest-cohort=(), clipboard-read=(), unload=()
+X-Gu-Edition: int
+Age: 0
+X-Request-Id: c3b3cf86-9050-4984-ad3d-29bd612d5802
+Cache-Control: max-age=0
+Set-Cookie: GU_geo_country=JP; path=/; Secure
+Alt-Svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400
+Content-Length: 0
+

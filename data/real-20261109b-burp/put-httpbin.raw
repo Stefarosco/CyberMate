@@ -1,0 +1,39 @@
+# curl_url: https://httpbin.org/put
+PUT /put HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/json
+Content-Length: 15
+Connection: close
+
+{"op":"update"}HTTP/1.1 200 OK
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Origin: *
+Access-Control-Expose-Headers: Retry-After, RateLimit, RateLimit-Policy
+Content-Length: 455
+Content-Type: application/json
+X-Content-Type-Options: nosniff
+Date: Mon, 09 Nov 2026 11:51:16 GMT
+
+{
+  "args": {},
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Content-Length": "15",
+    "Content-Type": "application/json",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+  },
+  "method": "PUT",
+  "origin": "18.183.14.222",
+  "url": "https://httpbin.org/put",
+  "data": "{\"op\":\"update\"}",
+  "files": {},
+  "form": {},
+  "json": {
+    "op": "update"
+  }
+}

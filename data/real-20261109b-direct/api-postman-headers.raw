@@ -1,0 +1,24 @@
+# curl_url: https://postman-echo.com/headers
+GET /headers HTTP/1.1
+Host: postman-echo.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Mon, 09 Nov 2026 11:50:09 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 182
+Connection: close
+etag: W/"b6-GmGwZfRg/S1gxVmvfi0xsAhMbgw"
+vary: Accept-Encoding
+x-envoy-upstream-service-time: 4
+cf-cache-status: DYNAMIC
+Set-Cookie: sails.sid=s%3ALuYy38zWwpaucMy8o9v1pohL8SuBwNHz.X%2FoRbXYzSWmXLfPbLKbhdO%2B4hbVPtx02tlfikv1UvMg; Path=/; HttpOnly
+set-cookie: __cf_bm=1HSRR4lddRoINHfhHEnWmJPapanb4HCM43zuyEsOE1c-1794225009.0066638-1.0.1.1-VcZFdFsf8bhJug80plRntySDxHBphOKMFQCdO6xWQXIZ35x1WaIrMmRyDv.M4ODHdc38sm3CIdwQ7sqA3cV_WJpCPYhWPlwYN4mnTCI3RRi6zKDJa4YtTfjhq1HdkGs0; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=postman-echo.com; Expires=Mon, 09 Nov 2026 12:20:09 GMT
+set-cookie: _cfuvid=7pz5sxJWDUcH6bWZ9zsCWT6DYK2xRY1AP7OEOUXTPMU-1794225009.0066638-1.0.1.1-e2LmfS45Zj9NujE3JtrgY5y1Xvq9h6D6ar5FTqwTDEk; HttpOnly; SameSite=None; Secure; Path=/; Domain=postman-echo.com
+Server: cloudflare
+CF-RAY: a57c99224a4249a8-NRT
+
+{"headers":{"host":"postman-echo.com","accept":"*/*","user-agent":"CyberMate-2BOT-capture/2.0 (security-header self-check)","accept-encoding":"gzip, br","x-forwarded-proto":"https"}}
