@@ -39,15 +39,23 @@ def _load():
 
 preview = _load()
 
+# 测试自己的期望后缀名单（故意与实现解耦，见 _corpus_counts 的注释）
+TEST_SUFFIXES = (".raw", ".curl", ".har")
+
 
 def _corpus_counts():
-    """按后缀数一遍真实语料（排除 manifest.jsonl / .gitattributes / README）。"""
+    """按后缀数一遍真实语料（排除 manifest.jsonl / .gitattributes / README）。
+
+    ⚠ 这里**故意用测试自己的后缀名单**，不复用 `preview.CAPTURE_SUFFIXES`：
+    复用同一个常量时，把常量改错了两边会同时变，测试永远是绿的（自证）。
+    反向锚实测：早先版本复用常量，后缀回退后本条**不红**，只有 test_suffix_set 红。
+    """
     counts = {"all": 0}
     for d in sorted((PROJECT_ROOT / "data").glob("real*")):
         if not d.is_dir():
             continue
         for f in d.iterdir():
-            if f.is_file() and f.suffix.lower() in preview.CAPTURE_SUFFIXES:
+            if f.is_file() and f.suffix.lower() in TEST_SUFFIXES:
                 counts["all"] += 1
                 counts[f.suffix.lower()] = counts.get(f.suffix.lower(), 0) + 1
     return counts
