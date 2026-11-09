@@ -12,20 +12,20 @@ Server: Varnish
 Retry-After: 0
 Content-Type: text/html
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:52:14 GMT
-Set-Cookie: _pxhd=crH-gwFQ06klnXWfsCwL83iZsnvmA1ty3feF2UrsosEQge5i2DoSKPUA5F5WGw2xjBatCEz8qjv01uYYDXF7Hw==:PI8112wrOVVewdzd4OYxDQ-v5J0nSg/fOOvXSZB5Ni6sUKWb3P6wpB3zQF/j53QWVDcNehfqWIFRWtZdKaEAQKJzvOjeAEPwErBRfkvBwfs=; Secure; Max-Age=31536000; path=/; SameSite=Lax
+Date: Mon, 09 Nov 2026 12:12:42 GMT
+Set-Cookie: _pxhd=EnRk3kh3iJlMD/aUNA702zBWszP4CQ74AQrX9waul4R0VXp-QROgn-qbLMdUyBiUh5JdbCXP/LmEDmFLJ4xBjg==:s91u39j8zqHcTOAsEON/Iw6V4gutyTuvuUHI61/HmqT9ii8BO2ZUIwVhN9ODYvYU3Gr0vciy1q1kLWS/S3zbYI3TX842CR-haaW6M/S-6jI=; Secure; Max-Age=31536000; path=/; SameSite=Lax
 X-Content-Type-Options: nosniff
-X-Served-By: cache-nrt-rjaa8190021-NRT
+X-Served-By: cache-nrt-rjaa8190048-NRT
 X-Cache: MISS
 X-Cache-Hits: 0
 X-Fastly-Version: 345
 Strict-Transport-Security: max-age=31557600
 Link: <https://assets.bwbx.io>; rel=preconnect; crossorigin, <https://assets.bwbx.io>; rel=preconnect, <https://sourcepointcmp.bloomberg.com>; rel=preconnect; crossorigin, <https://tpc.googlesyndication.com	>; rel=preconnect; crossorigin, <https://www.google-analytics.com>; rel=preconnect; crossorigin, <https://www.googletagmanager.com>; rel=preconnect, <https://www.googletagmanager.com>; rel=preconnect; crossorigin
-Set-Cookie: session_id=01a1c026-dc63-771e-b042-241619feda82; path=/; max-age=31536000; domain=bloomberg.com; secure
-Set-Cookie: _session_id_backup=01a1c026-dc63-771e-b042-241619feda82; path=/; max-age=31536000; domain=bloomberg.com; secure; HttpOnly
-Set-Cookie: agent_id=01a1c026-dc63-7787-b672-06f488170b15; path=/; max-age=31536000; domain=bloomberg.com; secure
-Set-Cookie: session_key=7e0e0e1c98511b634414afd2f1b44be8e357156a; path=/; max-age=31536000; domain=bloomberg.com; secure
-Set-Cookie: visitor_id=01a1c026-dc63-7021-b1d5-d3b32f077172.614346421d0eecd09fbdd78057a1ad5e98eb395a268eb7ecc1ea811378b14f58; path=/; max-age=34214400; domain=bloomberg.com; secure; SameSite=Lax
+Set-Cookie: session_id=01a1c039-9844-799a-907c-6424a9f5848f; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: _session_id_backup=01a1c039-9844-799a-907c-6424a9f5848f; path=/; max-age=31536000; domain=bloomberg.com; secure; HttpOnly
+Set-Cookie: agent_id=01a1c039-9844-7445-aa75-0c05f5c2eed3; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: session_key=91979636cba3eef2e1af3cfcfb205ef0a2d5f19f; path=/; max-age=31536000; domain=bloomberg.com; secure
+Set-Cookie: visitor_id=01a1c039-9844-741e-a3e2-59ee6f46bd7b.7ee8920022dae96393e227fd97e71b0fa26076245414426bd782bf4129e89519; path=/; max-age=34214400; domain=bloomberg.com; secure; SameSite=Lax
 
 <!DOCTYPE html>
     <html lang="en">
@@ -244,7 +244,7 @@ Set-Cookie: visitor_id=01a1c026-dc63-7021-b1d5-d3b32f077172.614346421d0eecd09fbd
                     <h3 class="info__heading">Need Help?</h3>
                     <p class="info__text">For inquiries related to this message please <a class="info__link" href="/feedback" target="_blank">contact
                         our support team</a> and provide the reference ID below.</p>
-                    <div id="block_uuid">Block reference ID:0182fa84-dc34-11f1-8195-6154eb5f7bdc</div>
+                    <div id="block_uuid">Block reference ID:dd4df353-dc36-11f1-9c4b-1082f47d01fa</div>
                 </section>
                 <section class="info">
                     <p>Get the most important global markets news at your fingertips with a <a class="info__link" href="https://bloomberg.com" target="_blank">Bloomberg.com</a> subscription.</p>
@@ -258,7 +258,7 @@ Set-Cookie: visitor_id=01a1c026-dc63-7021-b1d5-d3b32f077172.614346421d0eecd09fbd
     })(window,document,'script','dataLayer','GTM-N67DF79H');</script>
             <script>
                 window._pxVid = '';
-                window._pxUuid = '0182fa84-dc34-11f1-8195-6154eb5f7bdc';
+                window._pxUuid = 'dd4df353-dc36-11f1-9c4b-1082f47d01fa';
                 window._pxAppId = 'PX8FCGYgk4';
                 window._pxHostUrl = '/8FCGYgk4/xhr';
                 window._pxCustomLogo = '';
@@ -266,7 +266,7 @@ Set-Cookie: visitor_id=01a1c026-dc63-7021-b1d5-d3b32f077172.614346421d0eecd09fbd
                 window._pxFirstPartyEnabled = 'true';
                 
                 var script = document.createElement('script');
-                    script.src = 'https://captcha.px-cloud.net/PX8FCGYgk4/captcha.js?a=c&u=0182fa84-dc34-11f1-8195-6154eb5f7bdc&v=&m=0&h=R0VU';
+                    script.src = 'https://captcha.px-cloud.net/PX8FCGYgk4/captcha.js?a=c&u=dd4df353-dc36-11f1-9c4b-1082f47d01fa&v=&m=0&h=R0VU';
                 
                     document.head.appendChild(script);
             </script></body></html>

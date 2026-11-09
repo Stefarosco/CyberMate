@@ -30,12 +30,12 @@ content-security-policy: default-src 'self'; script-src 'report-sample' 'self' '
 etag: "abff61291e11f546680d98e47a4bd381"
 via: 1.1 google, 1.1 varnish, 1.1 varnish, 1.1 varnish
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:52:58 GMT
-Age: 3493
-X-Served-By: cache-sin-wsss1830041-SIN, cache-sin-wsss1830041-SIN, cache-sin-wsss1830041-SIN, cache-nrt-rjtt7900042-NRT
+Date: Mon, 09 Nov 2026 12:13:54 GMT
+Age: 1149
+X-Served-By: cache-sin-wsss1830041-SIN, cache-sin-wsss1830041-SIN, cache-sin-wsss1830041-SIN, cache-nrt-rjtt7900098-NRT
 X-Cache: MISS, HIT, HIT
 X-Cache-Hits: 0, 1464, 1
-X-Timer: S1794225178.238224,VS0,VE1
+X-Timer: S1794226435.978282,VS0,VE2
 Vary: Accept-Encoding
 
 

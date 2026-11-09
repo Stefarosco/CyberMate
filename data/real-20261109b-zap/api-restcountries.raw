@@ -6,14 +6,14 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 301 Moved Permanently
-Date: Mon, 09 Nov 2026 11:54:52 GMT
+Date: Mon, 09 Nov 2026 12:16:01 GMT
 Content-Type: text/html; charset=UTF-8
 Connection: keep-alive
 Location: https://files-03.restcountries.com/countries.00/legacy.json
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=PbKOuO%2FFkkkJPyxsnh49tnz4E20B2mw635NZvL3KEm%2FdZjmum%2Blwh1P1rsLHMWZwcJzi0bCMB1MsH%2F5vEGMBUtNfXVFH4TPG5AcluucKQOTz43IhCIvO6sWXr4b1gfD5RoAblg%3D%3D"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=o6ads2Fuay%2B8p83Epe8oEj74y8eH0%2BPMSdl3VuILXoFSpCM2KQRBeKd9j0cSphC3BJm1vDJLDljBEIkEFKw8dPa0C60zXQ6iKecZqGOv7lPpNFaF2LCSuIeNgg30%2BKoR2403lA%3D%3D"}]}
 Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
 Server: cloudflare
-CF-RAY: a57ca00ef80d2848-NRT
+CF-RAY: a57cbf070d5fe357-NRT
 content-length: 167
 
 <html>

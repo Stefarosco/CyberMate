@@ -10,13 +10,13 @@ Mime-Version: 1.0
 Content-Type: text/html
 Content-Length: 366
 Cache-Control: max-age=0
-Date: Mon, 09 Nov 2026 11:53:29 GMT
+Date: Mon, 09 Nov 2026 12:14:31 GMT
 Connection: close
 Server-Timing: cdn-cache; desc=HIT
 Server-Timing: edge; dur=1
 Alt-Svc: h3=":443"; ma=93600
 X-Akam-SW-Version: 0.5.0
-Set-Cookie: akaas_production=2147483647~rv=94~id=6a22b4b1e255da9badd4eeeb495993e4; path=/; Secure; SameSite=None
+Set-Cookie: akaas_production=2147483647~rv=37~id=6367b1ec9ef63be3dfd7b3b641d85985; path=/; Secure; SameSite=None
 Strict-Transport-Security: max-age=31536000 ; includeSubDomains ; preload
 expect-ct: max-age=3600, report-uri=https://reporting.go-mpulse.net/report/FDSGP-LEB9B-T8Y2A-5V5ED-9WX2T
 nel: {"report_to":"default","max_age":3600,"include_subdomains":true}
@@ -25,9 +25,9 @@ report-to: {"max_age":3600,"endpoints":[{"url":"https://reporting.go-mpulse.net/
 X-Content-Type-Options: nosniff
 X-XSS-Protection: 1; mode=block; report=https://reporting.go-mpulse.net/report/FDSGP-LEB9B-T8Y2A-5V5ED-9WX2T
 X-Frame-Options: SAMEORIGIN
-Akamai-GRN: 0.113d3117.1794225209.50c8871
+Akamai-GRN: 0.142ec017.1794226471.dc6a91f
 Accept-CH: DPR, Downlink, Save-Data, Sec-CH-DPR, Sec-CH-Viewport-Width, Sec-CH-Width, Viewport-Width, Width
-Server-Timing: ak_p; desc="1794225209124_389102865_84707441_12_8727_1_128_-";dur=1
+Server-Timing: ak_p; desc="1794226471401_398470676_231123231_27_25689_1_348_-";dur=1
 
 <HTML><HEAD>
 <TITLE>Access Denied</TITLE>
@@ -35,7 +35,7 @@ Server-Timing: ak_p; desc="1794225209124_389102865_84707441_12_8727_1_128_-";dur
 <H1>Access Denied</H1>
  
 You don't have permission to access "http&#58;&#47;&#47;www&#46;akamai&#46;com&#47;" on this server.<P>
-Reference&#32;&#35;18&#46;113d3117&#46;1794225209&#46;50c8871
-<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;113d3117&#46;1794225209&#46;50c8871</P>
+Reference&#32;&#35;18&#46;142ec017&#46;1794226471&#46;dc6a91f
+<P>https&#58;&#47;&#47;errors&#46;edgesuite&#46;net&#47;18&#46;142ec017&#46;1794226471&#46;dc6a91f</P>
 </BODY>
 </HTML>

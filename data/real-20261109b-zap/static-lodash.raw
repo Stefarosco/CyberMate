@@ -6,12 +6,12 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:58 GMT
+Date: Mon, 09 Nov 2026 12:16:08 GMT
 Content-Type: application/javascript; charset=utf-8
 Connection: keep-alive
 CF-Cache-Status: HIT
 Access-Control-Allow-Origin: *
-Age: 1010571
+Age: 1011841
 Cache-Control: no-transform, public, s-maxage=30672000, max-age=30672000, immutable
 Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
 Last-Modified: Sat, 20 Feb 2021 17:37:18 GMT
@@ -22,9 +22,9 @@ X-Content-Type-Options: nosniff
 cf-cdnjs-via: cfworker/r2
 x-cdnjs-cache: HIT
 Strict-Transport-Security: max-age=15780000
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=pkdDoCg%2BJTtgBwhkkNWi9%2BA%2Fsw7Y3PwJBDWa2Qipp%2BHocVYE%2B0HCFroXHSeh4LG1HQP4wIjJDzCGpMR7Nu8MZgffBtph0kZeJaluavPQx7QFgWCV%2FdLS2pj4D%2FPfu%2BRzSHDWHZSm"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=MWoNqIJWFVeBSzrIO4fsxbAew92ekK998sAlhml2sQzsgpAB5og4Sh6Fr6OBGXNK1XVzs11P9L2%2BQLGVtYk%2Be%2FNRukKBoOHxYDQA7YsQGrceHvY27Q93cPMcvEf85cKObIDgfh5K"}]}
 Server: cloudflare
-CF-RAY: a57ca0357c2dccc7-NRT
+CF-RAY: a57cbf33ded6d4b3-NRT
 alt-svc: h3=":443"; ma=86400
 content-length: 73015
 

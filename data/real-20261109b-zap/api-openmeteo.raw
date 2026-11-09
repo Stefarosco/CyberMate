@@ -6,14 +6,14 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:51 GMT
+Date: Mon, 09 Nov 2026 12:15:59 GMT
 Content-Type: application/json; charset=utf-8
 Connection: keep-alive
 X-RateLimit-Cost: 1.0
 X-RateLimit-Limit: 600.0
-X-RateLimit-Remaining: 598.0
-X-RateLimit-Reset: 1794225328
+X-RateLimit-Remaining: 599.0
+X-RateLimit-Reset: 1794226588
 X-RateLimit-Window: 60
 content-length: 474
 
-{"latitude":52.512604,"longitude":13.419517,"generationtime_ms":0.10228157043457031,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":38.0,"current_weather_units":{"time":"iso8601","interval":"seconds","temperature":"°C","windspeed":"km/h","winddirection":"°","is_day":"","weathercode":"wmo code"},"current_weather":{"time":"2026-11-09T11:45","interval":900,"temperature":2.7,"windspeed":5.6,"winddirection":117,"is_day":1,"weathercode":3}}
+{"latitude":52.512604,"longitude":13.419517,"generationtime_ms":0.12278556823730469,"utc_offset_seconds":0,"timezone":"GMT","timezone_abbreviation":"GMT","elevation":38.0,"current_weather_units":{"time":"iso8601","interval":"seconds","temperature":"°C","windspeed":"km/h","winddirection":"°","is_day":"","weathercode":"wmo code"},"current_weather":{"time":"2026-11-09T12:15","interval":900,"temperature":3.0,"windspeed":5.6,"winddirection":117,"is_day":1,"weathercode":2}}

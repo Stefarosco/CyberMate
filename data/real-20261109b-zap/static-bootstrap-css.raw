@@ -6,7 +6,7 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:56 GMT
+Date: Mon, 09 Nov 2026 12:16:05 GMT
 Content-Type: text/css; charset=utf-8
 Connection: keep-alive
 access-control-allow-origin: *
@@ -19,16 +19,16 @@ strict-transport-security: max-age=31536000; includeSubDomains; preload
 x-jsd-version: 5.3.3
 x-jsd-version-type: version
 etag: W/"38d63-xawd7pYctZoEUlbsID9p4xeHL3w"
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=%2B42HA52r2bcrgtdIWshnPkxMenNieGM%2B0q5%2BgQ0T61zjpkj%2FqjSM5c44dPPvOF%2F7E7dC0V4q5UDoGlHxdUmYcKJElm2RHMYgJCPsfzbQMchDQpOdVJRb%2F4ObNJAjRHTDcR4%3D"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=to0GJYfDeF2MG9hyctjaCHsb%2BGNbAhb%2BSHDWA9UC4ALnMPNkwAywm%2BPlRATz7Cyl2uLhoLuaW%2FUnOrvabtiMGutSJwF81pEjPs2Aq%2FfywL3y4n0o80SFNEwZFpsMLkJpDtQ%3D"}]}
 x-served-by: cache-fra-eddf8230218-FRA, cache-itm1220044-ITM
 x-cache: HIT, HIT
 vary: Accept-Encoding
 alt-svc: h3=":443"; ma=86400
 Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
-Age: 1442627
+Age: 1443896
 cf-cache-status: HIT
 Server: cloudflare
-CF-RAY: a57ca025aaafe357-NRT
+CF-RAY: a57cbf23089e9280-NRT
 content-length: 232803
 
 @charset "UTF-8";/*!

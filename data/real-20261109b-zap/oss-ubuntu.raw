@@ -7,10 +7,10 @@ cache-control: no-cache
 
 HTTP/1.1 200 OK
 server: nginx/1.14.0 (Ubuntu)
-date: Mon, 09 Nov 2026 11:54:18 GMT
+date: Mon, 09 Nov 2026 12:15:24 GMT
 content-type: text/html; charset=utf-8
 content-length: 187763
-content-security-policy: default-src 'self'; img-src data: blob: *; script-src-elem 'self' 'strict-dynamic' assets.ubuntu.com www.google-analytics.com www.googletagmanager.com dev.visualwebsiteoptimizer.com www.youtube.com asciinema.org player.vimeo.com script.crazyegg.com w.usabilla.com munchkin.marketo.net serve.nrich.ai ml314.com scout-cdn.salesloft.com snippet.maze.co www.googleadservices.com js.zi-scripts.com *.g.doubleclick.net www.google.com www.gstatic.com *.googlesyndication.com js.stripe.com d3js.org www.brighttalk.com static.ads-twitter.com www.redditstatic.com snap.licdn.com connect.facebook.net cdn.livechatinc.com api.livechatinc.com secure.livechatinc.com www.tfaforms.com api.usabilla.com cdn.jsdelivr.net extend.vimeocdn.com tracking-api.g2.com 'nonce-gZhXs0vK4O6YZUT2Vjckmw'; font-src 'self' data: assets.ubuntu.com cdn.livechatinc.com secure.livechatinc.com fonts.google.com; script-src 'self' blob: *.livechatinc.com *.youtube.com *.google.com *.livechat-static.com 'unsafe-eval' 'nonce-gZhXs0vK4O6YZUT2Vjckmw'; connect-src 'self' *.googlesyndication.com www.google.com ubuntu.com analytics.google.com www.googletagmanager.com o4510662863749120.ingest.de.sentry.io www.google-analytics.com *.crazyegg.com scout.salesloft.com *.g.doubleclick.net js.zi-scripts.com *.mktoresp.com prompts.maze.co *.google-analytics.com pixel-config.reddit.com www.redditstatic.com conversions-config.reddit.com px.ads.linkedin.com ws.zoominfo.com youtube.com google.com www.google.com www.google.ad www.google.ae www.google.com.af www.google.com.ag www.google.al www.google.am www.google.co.ao www.google.com.ar www.google.as www.google.at www.google.com.au www.google.az www.google.ba www.google.com.bd www.google.be www.google.bf www.google.bg www.google.com.bh www.google.bi www.google.bj www.google.com.bn www.google.com.bo www.google.com.br www.google.bs www.google.bt www.google.co.bw www.google.by www.google.com.bz www.google.ca www.google.cd www.google.cf www.google.cg www.google.ch www.google.ci www.google.co.ck www.google.cl www.google.cm www.google.cn www.google.com.co www.google.co.cr www.google.com.cu www.google.cv www.google.com.cy www.google.cz www.google.de www.google.dj www.google.dk www.google.dm www.google.com.do www.google.dz www.google.com.ec www.google.ee www.google.com.eg www.google.es www.google.com.et www.google.fi www.google.com.fj www.google.fm www.google.fr www.google.ga www.google.ge www.google.gg www.google.com.gh www.google.com.gi www.google.gl www.google.gm www.google.gr www.google.com.gt www.google.gy www.google.com.hk www.google.hn www.google.hr www.google.ht www.google.hu www.google.co.id www.google.ie www.google.co.il www.google.im www.google.co.in www.google.iq www.google.is www.google.it www.google.je www.google.com.jm www.google.jo www.google.co.jp www.google.co.ke www.google.com.kh www.google.ki www.google.kg www.google.co.kr www.google.com.kw www.google.kz www.google.la www.google.com.lb www.google.li www.google.lk www.google.co.ls www.google.lt www.google.lu www.google.lv www.google.com.ly www.google.co.ma www.google.md www.google.me www.google.mg www.google.mk www.google.ml www.google.com.mm www.google.mn www.google.com.mt www.google.mu www.google.mv www.google.mw www.google.com.mx www.google.com.my www.google.co.mz www.google.com.na www.google.com.ng www.google.com.ni www.google.ne www.google.nl www.google.no www.google.com.np www.google.nr www.google.nu www.google.co.nz www.google.com.om www.google.com.pa www.google.com.pe www.google.com.pg www.google.com.ph www.google.com.pk www.google.pl www.google.pn www.google.com.pr www.google.ps www.google.pt www.google.com.py www.google.com.qa www.google.ro www.google.ru www.google.rw www.google.com.sa www.google.com.sb www.google.sc www.google.se www.google.com.sg www.google.sh www.google.si www.google.sk www.google.com.sl www.google.sn www.google.so www.google.sm www.google.sr www.google.st www.google.com.sv www.google.td www.google.tg www.google.co.th www.google.com.tj www.google.tl www.google.tm www.google.tn www.google.to www.google.com.tr www.google.tt www.google.com.tw www.google.co.tz www.google.com.ua www.google.co.ug www.google.co.uk www.google.com.uy www.google.co.uz www.google.com.vc www.google.co.ve www.google.co.vi www.google.com.vn www.google.vu www.google.ws www.google.rs www.google.co.za www.google.co.zm www.google.co.zw www.google.cat fonts.google.com api.text.com raw.githubusercontent.com *.analytics.google.com ad.doubleclick.net www.googleadservices.com www.facebook.com *.livechatinc.com *.text.com *.youtube.com *.google.com cdn.jsdelivr.net bat.bing.com bat.bing.net *.clarity.ms tracking-api.g2.com; frame-src 'self' *.doubleclick.net www.youtube.com/ asciinema.org player.vimeo.com js.stripe.com www.googletagmanager.com www.google.com www.brighttalk.com cdn.livechatinc.com secure.livechatinc.com cdn.livechat-static.com app3.trueability.com app.trueability.com pay.stripe.com www.facebook.com; style-src cdn.jsdelivr.net 'self' *.livechatinc.com *.youtube.com *.google.com 'unsafe-inline'; media-src 'self' res.cloudinary.com cdn.livechatinc.com secure.livechatinc.com cdn.livechat-static.com images.zenhubusercontent.com assets.ubuntu.com *.livechatinc.com *.youtube.com *.google.com *.livechat-static.com ubuntu.com; child-src api.livechatinc.com cdn.livechatinc.com secure.livechatinc.com youtube.com google.com fonts.google.com 'self' *.livechatinc.com *.youtube.com *.google.com blob:; object-src 'self' *.livechatinc.com *.youtube.com *.google.com; frame-ancestors https://edge-billing.stripe.com https://edge-connect.stripe.com https://edge-dashboard-admin.stripe.com https://edge-dashboard.stripe.com https://edge-docs.stripe.com https://edge-marketplace.stripe.com https://edge-support.stripe.com https://billing.stripe.com https://connect.stripe.com https://dashboard-admin.stripe.com https://dashboard.stripe.com https://docs.stripe.com https://edge-support-conversations.stripe.com https://edge.stripe.com https://marketplace.stripe.com https://stripe.com https://support-admin.corp.stripe.com https://support-conversations.stripe.com https://support.stripe.com; report-uri /csp-report;
+content-security-policy: default-src 'self'; img-src data: blob: *; script-src-elem 'self' 'strict-dynamic' assets.ubuntu.com www.google-analytics.com www.googletagmanager.com dev.visualwebsiteoptimizer.com www.youtube.com asciinema.org player.vimeo.com script.crazyegg.com w.usabilla.com munchkin.marketo.net serve.nrich.ai ml314.com scout-cdn.salesloft.com snippet.maze.co www.googleadservices.com js.zi-scripts.com *.g.doubleclick.net www.google.com www.gstatic.com *.googlesyndication.com js.stripe.com d3js.org www.brighttalk.com static.ads-twitter.com www.redditstatic.com snap.licdn.com connect.facebook.net cdn.livechatinc.com api.livechatinc.com secure.livechatinc.com www.tfaforms.com api.usabilla.com cdn.jsdelivr.net extend.vimeocdn.com tracking-api.g2.com 'nonce-l7ZccBd8MW3a8uulHNAJwA'; font-src 'self' data: assets.ubuntu.com cdn.livechatinc.com secure.livechatinc.com fonts.google.com; script-src 'self' blob: *.livechatinc.com *.youtube.com *.google.com *.livechat-static.com 'unsafe-eval' 'nonce-l7ZccBd8MW3a8uulHNAJwA'; connect-src 'self' *.googlesyndication.com www.google.com ubuntu.com analytics.google.com www.googletagmanager.com o4510662863749120.ingest.de.sentry.io www.google-analytics.com *.crazyegg.com scout.salesloft.com *.g.doubleclick.net js.zi-scripts.com *.mktoresp.com prompts.maze.co *.google-analytics.com pixel-config.reddit.com www.redditstatic.com conversions-config.reddit.com px.ads.linkedin.com ws.zoominfo.com youtube.com google.com www.google.com www.google.ad www.google.ae www.google.com.af www.google.com.ag www.google.al www.google.am www.google.co.ao www.google.com.ar www.google.as www.google.at www.google.com.au www.google.az www.google.ba www.google.com.bd www.google.be www.google.bf www.google.bg www.google.com.bh www.google.bi www.google.bj www.google.com.bn www.google.com.bo www.google.com.br www.google.bs www.google.bt www.google.co.bw www.google.by www.google.com.bz www.google.ca www.google.cd www.google.cf www.google.cg www.google.ch www.google.ci www.google.co.ck www.google.cl www.google.cm www.google.cn www.google.com.co www.google.co.cr www.google.com.cu www.google.cv www.google.com.cy www.google.cz www.google.de www.google.dj www.google.dk www.google.dm www.google.com.do www.google.dz www.google.com.ec www.google.ee www.google.com.eg www.google.es www.google.com.et www.google.fi www.google.com.fj www.google.fm www.google.fr www.google.ga www.google.ge www.google.gg www.google.com.gh www.google.com.gi www.google.gl www.google.gm www.google.gr www.google.com.gt www.google.gy www.google.com.hk www.google.hn www.google.hr www.google.ht www.google.hu www.google.co.id www.google.ie www.google.co.il www.google.im www.google.co.in www.google.iq www.google.is www.google.it www.google.je www.google.com.jm www.google.jo www.google.co.jp www.google.co.ke www.google.com.kh www.google.ki www.google.kg www.google.co.kr www.google.com.kw www.google.kz www.google.la www.google.com.lb www.google.li www.google.lk www.google.co.ls www.google.lt www.google.lu www.google.lv www.google.com.ly www.google.co.ma www.google.md www.google.me www.google.mg www.google.mk www.google.ml www.google.com.mm www.google.mn www.google.com.mt www.google.mu www.google.mv www.google.mw www.google.com.mx www.google.com.my www.google.co.mz www.google.com.na www.google.com.ng www.google.com.ni www.google.ne www.google.nl www.google.no www.google.com.np www.google.nr www.google.nu www.google.co.nz www.google.com.om www.google.com.pa www.google.com.pe www.google.com.pg www.google.com.ph www.google.com.pk www.google.pl www.google.pn www.google.com.pr www.google.ps www.google.pt www.google.com.py www.google.com.qa www.google.ro www.google.ru www.google.rw www.google.com.sa www.google.com.sb www.google.sc www.google.se www.google.com.sg www.google.sh www.google.si www.google.sk www.google.com.sl www.google.sn www.google.so www.google.sm www.google.sr www.google.st www.google.com.sv www.google.td www.google.tg www.google.co.th www.google.com.tj www.google.tl www.google.tm www.google.tn www.google.to www.google.com.tr www.google.tt www.google.com.tw www.google.co.tz www.google.com.ua www.google.co.ug www.google.co.uk www.google.com.uy www.google.co.uz www.google.com.vc www.google.co.ve www.google.co.vi www.google.com.vn www.google.vu www.google.ws www.google.rs www.google.co.za www.google.co.zm www.google.co.zw www.google.cat fonts.google.com api.text.com raw.githubusercontent.com *.analytics.google.com ad.doubleclick.net www.googleadservices.com www.facebook.com *.livechatinc.com *.text.com *.youtube.com *.google.com cdn.jsdelivr.net bat.bing.com bat.bing.net *.clarity.ms tracking-api.g2.com; frame-src 'self' *.doubleclick.net www.youtube.com/ asciinema.org player.vimeo.com js.stripe.com www.googletagmanager.com www.google.com www.brighttalk.com cdn.livechatinc.com secure.livechatinc.com cdn.livechat-static.com app3.trueability.com app.trueability.com pay.stripe.com www.facebook.com; style-src cdn.jsdelivr.net 'self' *.livechatinc.com *.youtube.com *.google.com 'unsafe-inline'; media-src 'self' res.cloudinary.com cdn.livechatinc.com secure.livechatinc.com cdn.livechat-static.com images.zenhubusercontent.com assets.ubuntu.com *.livechatinc.com *.youtube.com *.google.com *.livechat-static.com ubuntu.com; child-src api.livechatinc.com cdn.livechatinc.com secure.livechatinc.com youtube.com google.com fonts.google.com 'self' *.livechatinc.com *.youtube.com *.google.com blob:; object-src 'self' *.livechatinc.com *.youtube.com *.google.com; frame-ancestors https://edge-billing.stripe.com https://edge-connect.stripe.com https://edge-dashboard-admin.stripe.com https://edge-dashboard.stripe.com https://edge-docs.stripe.com https://edge-marketplace.stripe.com https://edge-support.stripe.com https://billing.stripe.com https://connect.stripe.com https://dashboard-admin.stripe.com https://dashboard.stripe.com https://docs.stripe.com https://edge-support-conversations.stripe.com https://edge.stripe.com https://marketplace.stripe.com https://stripe.com https://support-admin.corp.stripe.com https://support-conversations.stripe.com https://support.stripe.com; report-uri /csp-report;
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-embedder-policy: unsafe-none
 cross-origin-opener-policy: same-origin-allow-popups
@@ -41,16 +41,16 @@ accept-ranges: bytes
     
     <link rel="preconnect" href="https://assets.ubuntu.com" crossorigin />
     <link rel="preconnect" href="https://res.cloudinary.com" />
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA"
             src="/static/js/src/navigation.js?v=5ac8136"
             defer></script>
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA"
             src="/static/js/dist/main.js?v=ff1d02e"
             defer></script>
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA"
             src="/static/js/src/infer-preferred-language.js?v=b69e09e"
             defer></script>
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA"
             src="/static/js/src/csp-event-handlers.js?v=5ad285e"
             defer></script>
 
@@ -62,7 +62,7 @@ accept-ranges: bytes
           type="text/css"
           media="print"
           href="/static/css/print.css?v=b63170c" />
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA">
       performance.mark("Stylesheets finished");
     </script>
 
@@ -185,9 +185,9 @@ accept-ranges: bytes
 
           <!-- Cookie policy; its stylesheet is at the end of <body>. Not
                deferred: it sets up dataLayer and the consent default -->
-          <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+          <script nonce="l7ZccBd8MW3a8uulHNAJwA"
                   src="/static/js/dist/cookie-policy.js?v=c02bfb9"></script>
-          <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+          <script nonce="l7ZccBd8MW3a8uulHNAJwA"
                   src="/static/js/dist/cookie-policy-with-callback.js?v=b97ebd6"
                   defer></script>
           
@@ -236,7 +236,7 @@ accept-ranges: bytes
           <!-- end google tag manager -->
 
           <!-- begin usabilla live embed code -->
-<script nonce="gZhXs0vK4O6YZUT2Vjckmw" defer src="/static/js/src/usabilla-loader.js?v=5df61c1"></script>
+<script nonce="l7ZccBd8MW3a8uulHNAJwA" defer src="/static/js/src/usabilla-loader.js?v=5df61c1"></script>
 <!-- end usabilla live embed code -->
           <div id="success" class="p-popup-notification">
   <div class="p-notification--positive u-no-margin--bottom">
@@ -1559,9 +1559,9 @@ accept-ranges: bytes
     </div>
   </template>
 
-  <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+  <script nonce="l7ZccBd8MW3a8uulHNAJwA"
           src="/static/js/dist/latest-news.js?v=f4905df"></script>
-  <script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+  <script nonce="l7ZccBd8MW3a8uulHNAJwA">
     canonicalLatestNews.fetchLatestNews({
       articlesContainerSelector: "#homepage-latest-articles",
       articleTemplateSelector: "#homepage-latest-article-template",
@@ -1729,10 +1729,10 @@ accept-ranges: bytes
       
     
 
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw"
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA"
             src="/static/js/dist/homepage.js?v=05cece0"
             defer></script>
-    <script nonce="gZhXs0vK4O6YZUT2Vjckmw" type="module">
+    <script nonce="l7ZccBd8MW3a8uulHNAJwA" type="module">
       // get the users language and remove any extra detail suffix (e.g. -gb)
       var primaryParentLanguage = getPrimaryParentLanguage();
 
@@ -3520,7 +3520,7 @@ accept-ranges: bytes
   </div>
 
 
-<script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+<script nonce="l7ZccBd8MW3a8uulHNAJwA">
   document.querySelector('form[id^="mktoForm_"]').addEventListener('submit', function(event) {
     dataLayer.push({
       'event': 'GAEvent',
@@ -4639,7 +4639,7 @@ accept-ranges: bytes
         <a href="#">Back to top</a>
       </p>
 
-      <script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+      <script nonce="l7ZccBd8MW3a8uulHNAJwA">
         /* Add the page to the report a bug link */
         var bugLink = document.querySelector('#report-a-bug');
         bugLink.href += '&reported_from=' + location.href;
@@ -4654,7 +4654,7 @@ accept-ranges: bytes
 
               
             
-          <script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+          <script nonce="l7ZccBd8MW3a8uulHNAJwA">
   const userIDCookie = document.cookie.match(new RegExp("(^| )" + "user_id" + "=([^;]+)"));
   if (userIDCookie !== null) {
     let idValue = userIDCookie[2];
@@ -4666,7 +4666,7 @@ accept-ranges: bytes
   }
 </script>
 <!-- Google Tag Manager -->
-<script nonce="gZhXs0vK4O6YZUT2Vjckmw">
+<script nonce="l7ZccBd8MW3a8uulHNAJwA">
   document.addEventListener('DOMContentLoaded', () => {
     /** init gtm after 2 seconds - can be adjusted */
     setTimeout(initGTM, 2000);
@@ -4692,8 +4692,8 @@ accept-ranges: bytes
       script.type = 'text/javascript';
       script.async = true;
       // nonce lets gtm.js propagate it to tags the container injects
-      script.setAttribute('nonce', 'gZhXs0vK4O6YZUT2Vjckmw');
-      script.nonce = 'gZhXs0vK4O6YZUT2Vjckmw';
+      script.setAttribute('nonce', 'l7ZccBd8MW3a8uulHNAJwA');
+      script.nonce = 'l7ZccBd8MW3a8uulHNAJwA';
       // ensure PageViews is always tracked (on script load)
       script.onload = () => {
         dataLayer.push({

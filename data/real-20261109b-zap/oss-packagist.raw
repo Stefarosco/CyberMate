@@ -6,28 +6,28 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:32 GMT
+Date: Mon, 09 Nov 2026 12:15:41 GMT
 Content-Type: text/html; charset=UTF-8
 Connection: keep-alive
 Vary: Accept-Encoding
-Server: BunnyCDN-SG1-944
+Server: BunnyCDN-SG1-989
 CDN-PullZone: 3535225
 CDN-RequestCountryCode: JP
 Cache-Control: max-age=0, must-revalidate, private
-Expires: Mon, 09 Nov 2026 11:54:32 GMT
+Expires: Mon, 09 Nov 2026 12:15:41 GMT
 Strict-Transport-Security: max-age=31104000; includeSubDomains; preload
 X-Frame-Options: DENY
-Content-Security-Policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-9x8bsYZNDtlJXNqyymu1aw=='; style-src 'self' 'unsafe-inline'
-x-content-security-policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-9x8bsYZNDtlJXNqyymu1aw=='; style-src 'self' 'unsafe-inline'
+Content-Security-Policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-3bN9HWCEU007ZlRhd+z/+w=='; style-src 'self' 'unsafe-inline'
+x-content-security-policy: default-src 'self'; base-uri 'none'; block-all-mixed-content; connect-src 'self' https://*.algolia.net https://*.algolianet.com; form-action 'self'; frame-src https://www.google.com/recaptcha/; img-src 'self' https: data:; object-src 'none'; script-src https: 'strict-dynamic' 'unsafe-inline' 'nonce-3bN9HWCEU007ZlRhd+z/+w=='; style-src 'self' 'unsafe-inline'
 X-XSS-Protection: 1; mode=block
 Referrer-Policy: strict-origin-when-cross-origin
 X-Content-Type-Options: nosniff
 CDN-ProxyVer: 1.72
 CDN-RequestPullSuccess: True
 CDN-RequestPullCode: 200
-CDN-CachedAt: 11/09/2026 11:54:32
+CDN-CachedAt: 11/09/2026 12:15:41
 CDN-EdgeStorageId: 714
-CDN-RequestId: 21504d04d6c63e605308aecfd4a1887b
+CDN-RequestId: c8dbb5e532ca394955db50a51016e431
 CDN-Cache: MISS
 CDN-Status: 200
 CDN-RequestTime: 0
@@ -53,7 +53,7 @@ content-length: 18028
         
         <link rel="search" type="application/opensearchdescription+xml" href="/search.osd?v=1794221394" title="Packagist.org" />
 
-        <script nonce="9x8bsYZNDtlJXNqyymu1aw==">
+        <script nonce="3bN9HWCEU007ZlRhd+z/+w==">
             var onloadRecaptchaCallback = function() {
                 document.querySelectorAll('.recaptcha-protected').forEach((el) => {
                     el.closest('form').querySelectorAll('button, input[type="submit"]').forEach((submit) => {
@@ -149,7 +149,7 @@ content-length: 18028
         </form>            <div class="hero-search-footer">                    <ul class="hero-search-stats">
                         <li><strong>479 556</strong> packages published</li>
                         <li><strong>6 047 185</strong> versions</li>
-                        <li><strong>212 058 930 089</strong> installs</li>
+                        <li><strong>212 070 268 927</strong> installs</li>
                     </ul>                <div class="hero-search-actions">
                     <a href="https://getcomposer.org/download/" class="hero-btn hero-btn-primary">Install Composer</a>
                     <a href="/about" class="hero-btn hero-btn-secondary">Discover Packagist</a>
@@ -314,11 +314,11 @@ php composer.phar install</code></pre>
 
         <div class="notifications-container toast-container position-fixed top-0 start-50 translate-middle-x p-3"></div>
 
-        <script nonce="9x8bsYZNDtlJXNqyymu1aw==">
+        <script nonce="3bN9HWCEU007ZlRhd+z/+w==">
                         var algoliaConfig = {"app_id":"M58222SH95","search_key":"0cdb98d788b15a422a65e7f2fcecff5b","index_name":"packagist"};
                     </script>
         
-        <script nonce="9x8bsYZNDtlJXNqyymu1aw==" src="/build/app.js?v=1794221394"></script>
+        <script nonce="3bN9HWCEU007ZlRhd+z/+w==" src="/build/app.js?v=1794221394"></script>
 
             </body>
 </html>

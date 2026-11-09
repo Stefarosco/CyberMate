@@ -16,12 +16,12 @@ x-clacks-overhead: GNU Terry Pratchett
 strict-transport-security: max-age=315360000; includeSubDomains; preload
 Via: 1.1 varnish, 1.1 varnish
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:52:59 GMT
-Age: 160
-X-Served-By: cache-lga-kjfk8660071-LGA, cache-nrt-rjtf7700058-NRT
+Date: Mon, 09 Nov 2026 12:13:55 GMT
+Age: 1416
+X-Served-By: cache-lga-kjfk8660071-LGA, cache-nrt-rjtt7900053-NRT
 X-Cache: MISS, HIT
 X-Cache-Hits: 0, 1
-X-Timer: S1794225179.473904,VS0,VE1
+X-Timer: S1794226436.969249,VS0,VE1
 Vary: Accept-Encoding
 
 <!DOCTYPE html>

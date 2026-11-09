@@ -113,6 +113,21 @@ def value_corpus_real() -> str:
     return str(len(files))
 
 
+def value_corpus_real_all() -> str:
+    """全部**真实站点**抓包份数（data/real* 目录合计）。
+
+    与 ``corpus_real`` 的区别：``corpus_real`` 是 20+ 个守卫写死的**冻结基线**
+    （只数 ``data/real``），这里是"现在到底有多少份真站点语料"。
+    两者都要能现算——文档不能再用一个旧数代表全部。
+    """
+    total = 0
+    for sub in sorted(p for p in (ROOT / "data").iterdir()
+                      if p.is_dir() and p.name.startswith("real")):
+        total += len([p for p in sub.iterdir()
+                      if p.is_file() and p.suffix.lower() in CORPUS_SUFFIXES])
+    return str(total)
+
+
 def value_tests() -> str:
     import unittest  # noqa: WPS433
 
@@ -141,6 +156,7 @@ VALUES = {
     "corpus": value_corpus,
     "corpus_detail": value_corpus_detail,
     "corpus_real": value_corpus_real,
+    "corpus_real_all": value_corpus_real_all,
     "tests": value_tests,
     "gate": value_gate,
 }

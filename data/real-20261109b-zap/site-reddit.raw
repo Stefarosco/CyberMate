@@ -12,14 +12,14 @@ Retry-After: 0
 Content-Type: text/html
 Cache-Control: private, no-store
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:54:07 GMT
+Date: Mon, 09 Nov 2026 12:15:13 GMT
 Via: 1.1 varnish
 server-timing: reddit-ct;desc="dn=FT,p=NRT,cs=MISS"
 Strict-Transport-Security: max-age=31536000; includeSubdomains
 X-Content-Type-Options: nosniff
 X-Frame-Options: SAMEORIGIN
 X-XSS-Protection: 1; mode=block
-Set-Cookie: edgebucket=dIjvTFb6D1Ug4YTzje; Domain=reddit.com; Max-Age=63071999; Path=/;  secure
+Set-Cookie: edgebucket=1YQnETE6XkvmuidYSM; Domain=reddit.com; Max-Age=63071999; Path=/;  secure
 Server: snooserv
 Report-To: {"group": "w3-reporting-nel", "max_age": 14400, "include_subdomains": true,  "endpoints": [{ "url": "https://w3-reporting-nel.reddit.com/reports" }]}, {"group": "w3-reporting", "max_age": 14400, "include_subdomains": true, "endpoints": [{ "url": "https://w3-reporting.reddit.com/reports" }]}, {"group": "w3-reporting-csp", "max_age": 14400, "include_subdomains": true, "endpoints": [{ "url": "https://w3-reporting-csp.reddit.com/reports" }]}
 NEL: {"report_to": "w3-reporting-nel", "max_age": 14400, "include_subdomains": false, "success_fraction": 1.0, "failure_fraction": 1.0}

@@ -9,14 +9,14 @@ HTTP/1.1 403
 Connection: keep-alive
 Content-Length: 1061
 content-type: text/html; charset=utf-8
-x-content-type-options: nosniff
 content-security-policy: upgrade-insecure-requests;
-set-cookie: _centinel=781eada8-10c5-4c9e-a68a-9ceafb757871; Path=/; SameSite=Lax; Secure
-set-cookie: creid=1881381455003764509; expires=Thu, 31-Dec-37 23:55:55 GMT; domain=.zeit.de; path=/; SameSite=Lax; Secure
-traceparent: 00-24cdda5490896145fa677021f415f7bf-d0c7c22bd2a5d5ff-01
+x-content-type-options: nosniff
+set-cookie: _centinel=fd5de37b-9eb8-4006-bdc4-ddf116f2c2b7; Path=/; SameSite=Lax; Secure
+set-cookie: creid=1881382774112819971; expires=Thu, 31-Dec-37 23:55:55 GMT; domain=.zeit.de; path=/; SameSite=Lax; Secure
+traceparent: 00-37291f701d3b036cba8f3b61210e03b5-7556a07e112db2fe-01
 vary: accept-encoding, user-agent
-x-served-by: cache-nrt-rjaa8190033-NRT
-date: Mon, 09 Nov 2026 11:52:53 GMT
+x-served-by: cache-nrt-rjtf7700045-NRT
+date: Mon, 09 Nov 2026 12:13:51 GMT
 
 <!DOCTYPE html>
 <html lang="en">
@@ -33,8 +33,8 @@ date: Mon, 09 Nov 2026 11:52:53 GMT
 		html, body { height: 100%; }
 		body { margin: 0; background-color: var(--bg); color: var(--color); }
 	</style>
-<script nonce="/d+3STPORUy+3i8Jf1Hvvg==">document.cookie="_centinel=781eada8-10c5-4c9e-a68a-9ceafb757871; Path=/; Max-Age=10800; SameSite=Lax; Secure";window.__centinel={sessionId:"781eada8-10c5-4c9e-a68a-9ceafb757871",se:"_djyHhhYSqa1elwtoOTBhkRVBIcGJuupMQZsfHfPvTXdNY0njkjB8jhWT9ZUTgEeGXVh9w",ks:[1856972766,2925448738]}</script>
-<script src="https://collector.tokyo.public.centinelanalytica.com/script.js?m=i&site_key=pk_live_msf4hhvqxnv0okapeksrn&se=_djyHhhYSqa1elwtoOTBhkRVBIcGJuupMQZsfHfPvTXdNY0njkjB8jhWT9ZUTgEeGXVh9w" defer></script>
+<script nonce="EBZb6lzqRxmqO5skdmPG/g==">document.cookie="_centinel=fd5de37b-9eb8-4006-bdc4-ddf116f2c2b7; Path=/; Max-Age=10800; SameSite=Lax; Secure";window.__centinel={sessionId:"fd5de37b-9eb8-4006-bdc4-ddf116f2c2b7",se:"6nVnRskkQTq-6PLCVrvqO2AXdcJNdFSk1CDAfYy_qPmV7O-vuf6JVFKSiw1YoIl-OGd5xg",ks:[1856972766,2925448738]}</script>
+<script src="https://collector.tokyo.public.centinelanalytica.com/script.js?m=i&site_key=pk_live_msf4hhvqxnv0okapeksrn&se=6nVnRskkQTq-6PLCVrvqO2AXdcJNdFSk1CDAfYy_qPmV7O-vuf6JVFKSiw1YoIl-OGd5xg" defer></script>
 </head>
 <body>
 </body>

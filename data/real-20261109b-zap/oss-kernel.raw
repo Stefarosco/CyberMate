@@ -16,13 +16,13 @@ X-Content-Type-Options: nosniff
 Referrer-Policy: same-origin
 Content-Security-Policy: default-src 'self' *.kernel.org; img-src https: data:
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:54:24 GMT
+Date: Mon, 09 Nov 2026 12:15:31 GMT
 Via: 1.1 varnish
-Age: 43
-X-Served-By: cache-nrt-rjaa8190061-NRT
+Age: 525
+X-Served-By: cache-nrt-rjaa8190032-NRT
 X-Cache: HIT
 X-Cache-Hits: 1
-X-Timer: S1794225265.913148,VS0,VE2
+X-Timer: S1794226531.054998,VS0,VE2
 Vary: Accept-Encoding
 Strict-Transport-Security: max-age=31557600
 alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400

@@ -12,23 +12,23 @@ server: ATS/9.2.16
 etag: W/"1de35-65f0f30bb66c0"
 last-modified: Fri, 30 Oct 2026 13:58:27 GMT
 content-type: text/html
-age: 33887
+age: 35153
 accept-ranges: bytes
-x-cache: cp5024 miss, cp5024 hit/514046
+x-cache: cp5024 miss, cp5024 hit/531553
 x-cache-status: hit-front
 strict-transport-security: max-age=106384710; includeSubDomains; preload
 report-to: { "group": "wm_nel", "max_age": 604800, "endpoints": [{ "url": "https://intake-logging.wikimedia.org/v1/events?stream=w3c.reportingapi.network_error&schema_uri=/w3c/reportingapi/network_error/1.0.0" }] }
 nel: { "report_to": "wm_nel", "max_age": 604800, "failure_fraction": 0.05, "success_fraction": 0.0}
-set-cookie: WMF-Last-Access=09-Nov-2026;Path=/;HttpOnly;secure;Expires=Fri, 11 Dec 2026 00:00:00 GMT
-set-cookie: WMF-Last-Access-Global=09-Nov-2026;Path=/;Domain=.wikipedia.org;HttpOnly;secure;Expires=Fri, 11 Dec 2026 00:00:00 GMT
+set-cookie: WMF-Last-Access=09-Nov-2026;Path=/;HttpOnly;secure;Expires=Fri, 11 Dec 2026 12:00:00 GMT
+set-cookie: WMF-Last-Access-Global=09-Nov-2026;Path=/;Domain=.wikipedia.org;HttpOnly;secure;Expires=Fri, 11 Dec 2026 12:00:00 GMT
 x-client-ip: 114.42.193.26
 set-cookie: GeoIP=TW:CHA:Chang-hua:24.08:120.56:v4; Path=/; secure; Domain=.wikipedia.org
 set-cookie: NetworkProbeLimit=0.001;Path=/;Secure;SameSite=None;Max-Age=3600
-set-cookie: WMF-Uniq=ii9jHi-FUBMvYp8kUTlrmgQTAAAAAFvd0leFsaLJRR6ShBxvBaBQzNx-tNCiNYy5;Domain=.wikipedia.org;Path=/;HttpOnly;secure;SameSite=None;Expires=Tue, 09 Nov 2027 00:00:00 GMT
+set-cookie: WMF-Uniq=Dh9-9YHh5IR4KoYbvZfwJQQTAAAAAFvdP44MYUa3iSutI-LeewGOfx-aUkh_3B7Q;Domain=.wikipedia.org;Path=/;HttpOnly;secure;SameSite=None;Expires=Tue, 09 Nov 2027 00:00:00 GMT
 content-length: 122421
-x-request-id: 2e907368-5202-4915-8127-cc9b01dd4b97
+x-request-id: 77167aad-1e63-4699-abf9-c3ce0bd81c44
 x-analytics: 
-server-timing: cache;desc="hit-front", host;desc="cp5024",co_id;desc="3477121911"
+server-timing: cache;desc="hit-front", host;desc="cp5024",co_id;desc="3365514821"
 
 <!DOCTYPE html>
 <html lang="en" class="no-js">

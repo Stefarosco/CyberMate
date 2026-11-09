@@ -6,17 +6,17 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 307 Temporary Redirect
-Date: Mon, 09 Nov 2026 11:53:58 GMT
+Date: Mon, 09 Nov 2026 12:15:00 GMT
 Content-Length: 0
 Connection: keep-alive
 Location: https://www.notion.com/
 Set-Cookie: cf_redirect_migration=redirected; Domain=.www.notion.so; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax
-set-cookie: __cf_bm=AZIhdk0g5kDD3QEdKzv65MX3gBN0qkk_u1j5ByotQCY-1794225238.0047846-1.0.1.1-2sCKZX7Iwv600UdCbe.fKZJhCVD1JD1AvO63TMWefZRnBSySFNSNZyZY8gYJAlsU.lIpcSNsYR3IMsfjWkrwVf.S2a37uk9xynjXFVhQhDUfzrQM9HeToRNbXOEhVkh2; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=notion.so; Expires=Mon, 09 Nov 2026 12:23:58 GMT
-set-cookie: _cfuvid=MQpEZlRlwmao4o0s9Wy.fqQYF0I6J3ivBLA9nal0ndI-1794225238.0047846-1.0.1.1-d4QkvcZrYzF_rkR1lPGRPg1664bwr25ZYuktv9QlkO8; HttpOnly; SameSite=None; Secure; Path=/; Domain=notion.so
+set-cookie: __cf_bm=kJXPmN_W7mUshLI4S_V0q4wTt3Ctdrsxxwm4tKcA8lU-1794226500.9765375-1.0.1.1-2idrbPJU4dDjzsoKXq9u0x6kNXBiy9psN2yRpHCYMvNF2hsOkT2Zp6l755rtczWr1oKc1i3cfQ1jh_5Y4G4h2FTaAMQXlUBRwI82TcNqCWStQwAfhX_ZKJTWaYa9tBe5; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=notion.so; Expires=Mon, 09 Nov 2026 12:45:00 GMT
+set-cookie: _cfuvid=NClfAFyvaAaXayZG7sMa1UpFzb8wQuTE9VLZiaQlwQY-1794226500.9765375-1.0.1.1-GA8yiKIFrC3bMxuedqitm9KWtmZsoZ1wwgkYUTsr2m0; HttpOnly; SameSite=None; Secure; Path=/; Domain=notion.so
 X-Content-Type-Options: nosniff
 Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=%2BLHhKzsqPANB51rvt90ZWjA88QTp8Et22mFaKSe%2F3FYodDxXNcvQLGNcE6kAqhsK8kMBMolWd%2FxnkNCVVThiTTBHfLbsNKox7EiZErsf3s3swTNkf8YGjOt1jhMdm%2Fc%3D"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=R6If4fOL6gO%2FjB1OL%2BMeYiJgsJNQU1%2Fy4wEAeyuz1hywMsh%2BcYF4FqX2mdiPaSywYhO%2F0O6Vlu6HP8sXLeenF0qnj33%2F33cNbCcTdOYTytp1%2Fl7OIViT7L1%2BB7tHvWM%3D"}]}
 Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
 Server: cloudflare
-CF-RAY: a57c9eb98b1c611d-NRT
+CF-RAY: a57cbd8f1fa219c3-NRT
 

@@ -6,7 +6,7 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:55:00 GMT
+Date: Mon, 09 Nov 2026 12:16:14 GMT
 Content-Type: text/css
 Connection: keep-alive
 last-modified: Mon, 16 May 2005 15:59:15 GMT
@@ -19,11 +19,11 @@ x-request-id: a4e2979d3d7609e5
 strict-transport-security: max-age=15552000; includeSubdomains; preload
 content-security-policy: frame-ancestors 'self' https://cms.w3.org/ https://cms-dev.w3.org/; upgrade-insecure-requests
 X-Content-Type-Options: nosniff
-set-cookie: __cf_bm=zSElv0YLnJoNFLD9dLkwD429bZ5hwTieknEOtZvayoQ-1794225300.8308535-1.0.1.1-zIgnRA2N2yUxic0TVm24ruOu0c7l2hgKbxEowKOhQ7N8kquUbNH8RLxgLAEODxd0s86dIn3y8AQgkhgJscXBEFCmLGZ8M70QZBqzQ8__ZPfAMpah2ziy844qhBqRf3LW; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=w3.org; Expires=Mon, 09 Nov 2026 12:25:00 GMT
-Age: 1615161
+set-cookie: __cf_bm=Kt3aPCVjdpRTrNKvDAFroLMGB7JPsLiCUo30qnFAH0s-1794226574.6253576-1.0.1.1-b4BxL7Q3IjBVxhy4XaVm2D5x59.RCLCjhfTYoSgyZd1DS_qC9ah7Z6gq3fASXFcoXI9Zpv2mJ.HIhrgA7fzPq9lAe3iQvWU5ojaHTor8dkGHRn0FfpNrxxGHWqziDtOm; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=w3.org; Expires=Mon, 09 Nov 2026 12:46:14 GMT
+Age: 1616434
 cf-cache-status: HIT
 Server: cloudflare
-CF-RAY: a57ca0422c90d798-NRT
+CF-RAY: a57cbf5b6e89afaf-NRT
 alt-svc: h3=":443"; ma=86400
 content-length: 1545
 

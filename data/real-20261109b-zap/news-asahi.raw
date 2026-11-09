@@ -8,18 +8,18 @@ cache-control: no-cache
 HTTP/1.1 200 OK
 Server: nginx
 Content-Type: text/html
-Set-Cookie: LocChecked=1;expires=Mon, 09 Nov 2026 11:52:30 GMT; path=/;
-ETag: W/"6af1b37a-fe68"
-X-Akamai-Transformed: 0 285859 0 -
-Expires: Mon, 09 Nov 2026 11:52:29 GMT
+Set-Cookie: LocChecked=1;expires=Mon, 09 Nov 2026 12:13:07 GMT; path=/;
+ETag: W/"6af1b81e-fe68"
+X-Akamai-Transformed: 0 285884 0 -
+Expires: Mon, 09 Nov 2026 12:13:06 GMT
 Cache-Control: max-age=0, no-cache
 Pragma: no-cache
-Date: Mon, 09 Nov 2026 11:52:29 GMT
+Date: Mon, 09 Nov 2026 12:13:06 GMT
 Connection: keep-alive
 Connection: Transfer-Encoding
-Set-Cookie: bm_s=YAAQi7gpFy4Jzq+hAQAAIBcnwAaOLoZL+G8B/0mzhK2WmSZ8W/e3YFwAXO3CJ3K77ceP1JEjVsC/lddRG3UXfvWJs+UdICpVd9siyzLLd4BsBQdNmEQAO/W0IdZKcZ+5Z6cFnf9TSacNc2gogDGVGCXpSOEDMlAaWCRx7clL0YjVDAWV4pMCTCy2YK7k4a2qCtO8qWhm24l2DfvZQIpjib1i+1nKuccse80zuWo0ZMJux1F4dMRSax2egmQ4BAaFfsMLYn/uKLlCERSzfbxh2vK4PudUD4mEgcH/WhgG+22+OyVXTo4PQtbJCzMCYJPy1SA06N8VkZ0f9HQgz8u/0Hvh+s30ZVk3udDb40eYWPs3KRN4BlXdH2Y5Iku8O1jOEP2TH1mqj/KKyV5Y464O5ewbz9zFrYdJb+c4SIr85PExCSonGLR0CtsqfLAHqwIPbxhlGbuIDrxAbKUmKu4vuYwKX/VKH2Zkw+mkvyvpG9gA2SLCpvnq+YN9ChI+aANRfJQV+PJZcyNZxpGJdrvT3L23rsS02Tdhyd15nO5YWkQCazgY2Zn7ryrnIVqyu5IbynyurKuJVklpLgfLWiyODa2Iy2IadBgw7Gg9fdcN+VybcsSx; Domain=.www.asahi.com; Path=/; Expires=Thu, 10 Dec 2026 11:52:29 GMT; Max-Age=2678400; SameSite=None; Secure; HttpOnly
-Set-Cookie: bm_so=FE41AB3817564ED11E287E14F05D30D7A46AB53E0E0FE49AB1C9CF30551C0CFE~YAAQi7gpFy8Jzq+hAQAAIBcnwAmm8SC76xhXL+u4fVSBtCtdzJehGpyi1h6J/gNwUbNRKhg8M6n3uwaQ+GDGzFiOqTuvsr7aII3JwjKx5dhYSoG1gV2ucd8CHAZ9eHunk+8vVoB2efT8cDCbijjOCO9kEmA2yIdZxAUoD1lYD5zmcz/JfB26TmBn8HYClfGXvie0+Qsk6Ly0Qfy63vcpa8ppaVJwi2Vr/azGlae7czmGCWcxjVxj1IolPwJFEbMt4P6+9+fakC26L9YkLa/Io2+BZjaxDhYeObe3elr405dipsITLm6NnROSG2nXRoxUS3vLw/Qi3JivsvYZIP5TV+EZqyue1GKz1R6vvmYheQOecolMgLadNog8qK2gIbL5hXhbtqCgo9SHMb+jyJLr6kHCL4I+qw9h/OtmeZVMPYEBlvtXBCbMwi/PIjrCJeIrFMVOEXHGsLEI6IdLwhtuhCJ9ruIupxpmOZKJdakNnk7wU4f/DLw=~1; Domain=.www.asahi.com; Path=/; Expires=Tue, 10 Nov 2026 11:52:29 GMT; Max-Age=86400; SameSite=None; Secure
-content-length: 286015
+Set-Cookie: bm_s=YAAQi7gpF7/szq+hAQAALvY5wAayP2zw0PrxdupYOOmwaRQcypzlGZ+mQHQd9nVkBC+6mM9SWbtbZJsizbhEN5bhXvc2OWBwklj7XUvdMiykwMbIWiQtHB4F6bgN/2cttjkzbrpEuzdD2ssFBtv26LiJd2jaJ3QKCcKfXVtjcSJWKgdRLfGcZVFPUXo9vxoGsS0QqS8TlHAKbeQ3oqwWtYx+Ko3eER/U5LFefxW4Kb0rE6FJO4/0715rdQ6r54+7T9XlJmBhVAeB1BXC3dzuopvPTxs7/2sVI7mgsmlxh/gN43YucffcWLbR3/wiPEhQmggD5Oax9kps9a9xZs/6fDvet7oum6pfIfvpzQCLxtHxIGrhUs60rqiFQO3M3hJjqmQjdQi05njT+zHAHc4wMV+HBghNkqlVF+ORl+lCsePzZ/yCCImLEZXybaMZi5P1nQ6FeTtqoJXwqhg3lHOy9kC2Wo7+Iu7IuZZL1UDvzKOtx1AtsLFCgdGJIC/6qLAh7YH/z2sShpM24DhSpQWxAv5Hd2+il6/u7N8YU3adVv4w1VfJNXhMTu12HXvgfRcs8kdjzS3NPpyk5F7XPF15cveFRn+VVKGSOhFCTA9QpwDf5J+8; Domain=.www.asahi.com; Path=/; Expires=Thu, 10 Dec 2026 12:13:06 GMT; Max-Age=2678400; SameSite=None; Secure; HttpOnly
+Set-Cookie: bm_so=C7E074DF47475BCD4FF61AFFD95C6D02DF407D673EF72002AEEB78497884D8E7~YAAQi7gpF8Dszq+hAQAALvY5wAnRqWWBHGurDa0eqjAe62wYU8cuRYmLZEud/HL6SKzGFnzHaBTmsCOnIQA73zTPxreNs4M6VO424hXLmFYCNA1u2mPNQHjOJdW1AbnSTXSuT2I+m6qZbP4o8cYSQFTATFUVQTuZVPyCUIy76Igo0iltwwmWHWBa2DDDiVi++1KjbbyGPlJpBzQnOYkYCv9DqA2jrTgey3YIMI7wQr8pil8BKiB66BYocO89vkuTYps3Vg7L7bZDWY91DoEUhYhX4x/0yz4A2qXQ08Lj00ZeEyI9UAW6l2zKuGTSO51UVG+Q9HoHU8xJRQYr0HAV1/ns9rMLyx+3Ct0HLwOZXR5dcz5DPumGsFcpspVkDWT4pDdtCFyH7U/f0GNl1+Uo2+qgYrMCzZ+db0WKBoR7WbQyxVkgJUX9BruUCKzzQo3R0btA9gkZDu404SzmicI5sC23GXcDXd44ePM1vwWIjOssVLD9V40=~2; Domain=.www.asahi.com; Path=/; Expires=Tue, 10 Nov 2026 12:13:06 GMT; Max-Age=86400; SameSite=None; Secure
+content-length: 286040
 
 <!DOCTYPE html>
 <html lang="ja">
@@ -551,7 +551,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 </div>
 <!-- gnavi_wrapper END -->
 </div>
-<!-- Header END 2050 -->
+<!-- Header END 2110 -->
 <!-- cxenseparse_start --><!-- cxenseparse_end -->
 <div class="l-section u-m0">
 <div class="l-section__container">
@@ -626,10 +626,30 @@ ASAHI_QUAKE.send();
     <ul class="p-breaking__List">
       <li class="p-breaking__listItem">
         <a
+          href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_BreakingNews_list"
+          class="l-row l-row--justify"
+        >
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">5分前</span>
+
+          <span>サカナAI、上場へ準備開始　日米市場を視野、2027年秋にも</span>
+        </a>
+      </li>
+      <li class="p-breaking__listItem">
+        <a
+          href="/articles/ASVC93Q9HVC9ULFA018M.html?iref=comtop_BreakingNews_list"
+          class="l-row l-row--justify"
+        >
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">16分前</span>
+
+          <span>無印良品ネットストア、不正ログイン27万件　氏名や住所が流出か</span>
+        </a>
+      </li>
+      <li class="p-breaking__listItem">
+        <a
           href="/articles/ASVC93JY7VC9TIPE00XM.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">3分前</span>
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">26分前</span>
 
           <span>生後4カ月の女児に自宅でわいせつ容疑　行為をスマホで撮影か、福岡</span>
         </a>
@@ -639,7 +659,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">18分前</span>
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">41分前</span>
 
           <span>次の地震へのエネルギー、たまり始める　東日本大震災の震源域で確認</span>
         </a>
@@ -649,7 +669,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC93J5HVC9UTNB00MM.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">28分前</span>
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">51分前</span>
 
           <span>性加害問題の補償額めぐる訴訟　スマイル社と石丸志門さんが和解</span>
         </a>
@@ -659,7 +679,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">52分前</span>
+          <span class="p-breaking__timeCell p-breaking__timeCell--latest">1時間前</span>
 
           <span>会社に私有車、秘書が別荘探し…フクダ電子元会長めぐり第三者委報告</span>
         </a>
@@ -699,7 +719,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC90TN6VC9ULFA004M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">1時間前</span>
+          <span class="p-breaking__timeCell">2時間前</span>
 
           <span>三井化学、半導体材料大手JSRを買収へ　約1.8兆円でJICから</span>
         </a>
@@ -709,7 +729,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC924MHVC9UGTB00BM.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell p-breaking__timeCell--latest">1時間前</span>
+          <span class="p-breaking__timeCell">2時間前</span>
 
           <span>交際相手の3歳息子死亡、腹踏むなどの傷害容疑で同居の男逮捕　福島</span>
         </a>
@@ -729,7 +749,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC92T9PVC9PLFA007M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell">2時間前</span>
+          <span class="p-breaking__timeCell">3時間前</span>
 
           <span>ハウス食品、「マロニーちゃん」など値上げへ　来年2月から</span>
         </a>
@@ -769,7 +789,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC92G98VC9ULFA00HM.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell">3時間前</span>
+          <span class="p-breaking__timeCell">4時間前</span>
 
           <span>ホンダ、米国に新工場建設へ　HVシフト鮮明に、29年にも稼働</span>
         </a>
@@ -779,7 +799,7 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC92J2FVC9UTIL012M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell">3時間前</span>
+          <span class="p-breaking__timeCell">4時間前</span>
 
           <span>愛子さま、犯罪被害者支援行事に出席　遺族の講演に熱心にメモ取る姿</span>
         </a>
@@ -799,29 +819,9 @@ ASAHI_QUAKE.send();
           href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_BreakingNews_list"
           class="l-row l-row--justify"
         >
-          <span class="p-breaking__timeCell">4時間前</span>
+          <span class="p-breaking__timeCell">5時間前</span>
 
           <span>産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span>
-        </a>
-      </li>
-      <li class="p-breaking__listItem">
-        <a
-          href="/articles/ASV9Y234ZV9YDIFI00BM.html?iref=comtop_BreakingNews_list"
-          class="l-row l-row--justify"
-        >
-          <span class="p-breaking__timeCell">4時間前</span>
-
-          <span>カルーセル麻紀さんの半生を、本人の声で　デジタル版に新コンテンツ</span>
-        </a>
-      </li>
-      <li class="p-breaking__listItem">
-        <a
-          href="/articles/ASVC91CKDVC9UCVL01WM.html?iref=comtop_BreakingNews_list"
-          class="l-row l-row--justify"
-        >
-          <span class="p-breaking__timeCell">4時間前</span>
-
-          <span>河野有理さん、難波優輝さんら7人が受賞　第48回サントリー学芸賞</span>
         </a>
       </li>
     </ul>
@@ -1130,19 +1130,19 @@ ASAHI_QUAKE.send();
 </div><!-- c-articleModule -->
 </div><!-- p-topNews__listItem -->
 <div class="p-topNews2__listItem">
-<div class="c-articleModule"><a href="https://www.asahi.com/articles/ASVC42CHCVC4UHBI01VM.html?comment_id=50643&iref=comtop_Appeal3#expertsComments" class="c-articleModule__link" tabindex="-1" ><span aria-hidden="true">トランプ共和党なぜ大敗　「振り子が戻っただけでなく…」</span></a>
+<div class="c-articleModule"><a href="https://www.asahi.com/articles/ASVC63H5GVC6UTFK01CM.html?comment_id=50737&iref=comtop_Appeal4#expertsComments" class="c-articleModule__link" tabindex="-1" ><span aria-hidden="true">消費減税めぐり自民からも退席者　高市総理に対する「巻き返し」か</span></a>
 <div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--landscape"><a href="https://www.asahi.com/articles/ASVC42CHCVC4UHBI01VM.html?comment_id=50643&iref=comtop_Appeal3#expertsComments"><img src="https://www.asahicom.jp/images/logo/top/logo_comment_egawa_shoko.jpg" alt="トランプ共和党なぜ大敗　「振り子が戻っただけでなく…」" class="landscape" oncontextmenu="return false"></a></figure>
-<div class="c-articleModule__txt"><h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC42CHCVC4UHBI01VM.html?comment_id=50643&iref=comtop_Appeal3#expertsComments" >トランプ共和党なぜ大敗　「振り子が戻っただけでなく…」</a></h2>
+<figure class="c-articleModule__image c-articleModule__image--landscape"><a href="https://www.asahi.com/articles/ASVC63H5GVC6UTFK01CM.html?comment_id=50737&iref=comtop_Appeal4#expertsComments"><img src="https://www.asahicom.jp/images/logo/top/logo_comment_kinoshita_chigaya.jpg" alt="消費減税めぐり自民からも退席者　高市総理に対する「巻き返し」か" class="landscape" oncontextmenu="return false"></a></figure>
+<div class="c-articleModule__txt"><h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC63H5GVC6UTFK01CM.html?comment_id=50737&iref=comtop_Appeal4#expertsComments" >消費減税めぐり自民からも退席者　高市総理に対する「巻き返し」か</a></h2>
 </div><!-- c-articleModule__txt -->
 </div><!-- c-articleModule__cont -->
 </div><!-- c-articleModule -->
 </div>
 <div class="p-topNews2__listItem">
-<div class="c-articleModule"><a href="https://www.asahi.com/rensai/list.html?id=3432&iref=comtop_Astories" class="c-articleModule__link" tabindex="-1" ><span aria-hidden="true">Aストーリーズ　憲法前文を書いた男　全6回</span></a>
+<div class="c-articleModule"><a href="https://www.asahi.com/rensai/list.html?id=3440&iref=comtop_Astories" class="c-articleModule__link" tabindex="-1" ><span aria-hidden="true">Aストーリーズ　蝕まれるアマゾン　11月9日から全6回</span></a>
 <div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--landscape"><a href="https://www.asahi.com/rensai/list.html?id=3432&iref=comtop_Astories"><img src="https://www.asahicom.jp/images23/fbox/edit5/202303/2026hussey_300_200.jpg" alt="Aストーリーズ　憲法前文を書いた男　全6回" class="landscape" oncontextmenu="return false"></a></figure>
-<div class="c-articleModule__txt"><h2 class="c-articleModule__title"><a href="https://www.asahi.com/rensai/list.html?id=3432&iref=comtop_Astories" >Aストーリーズ　憲法前文を書いた男　全6回</a></h2>
+<figure class="c-articleModule__image c-articleModule__image--landscape"><a href="https://www.asahi.com/rensai/list.html?id=3440&iref=comtop_Astories"><img src="https://www.asahicom.jp/images23/fbox/edit5/202303/2026mushibamareru_amazon_300_200.jpg" alt="Aストーリーズ　蝕まれるアマゾン　11月9日から全6回" class="landscape" oncontextmenu="return false"></a></figure>
+<div class="c-articleModule__txt"><h2 class="c-articleModule__title"><a href="https://www.asahi.com/rensai/list.html?id=3440&iref=comtop_Astories" >Aストーリーズ　蝕まれるアマゾン　11月9日から全6回</a></h2>
 </div><!-- c-articleModule__txt -->
 </div><!-- c-articleModule__cont -->
 </div><!-- c-articleModule -->
@@ -1192,46 +1192,46 @@ ASAHI_QUAKE.send();
 <div class="c-titleText p-listModule__header">
 <h4 class="c-titleText__heading">
 <div class="c-titleText__heading__label">特集</div>
-<a data-realizer-area="ThemeLeftLink" data-realizer-title="11/9は｢いい句｣の日"><span class="c-iconText">11/9は｢いい句｣の日</span></a>
+<a href="https://www.asahi.com/articles/ASVC90BJQVC9PLZB00KM.html?iref=comtop_ThemeLeft_link" data-realizer-area="ThemeLeftLink" data-realizer-title="市長の「産休」めぐる議論"><span class="c-iconText c-iconText--lineArrow">市長の「産休」めぐる議論</span></a>
 </h4>
 </div><!-- /c-titleText p-listModule__header -->
 <!-- /特集タイトル -->
 	<div class="l-section__container l-section__container--inner p-listModule__body">
 	<!-- 左ブロック｜ここから -->
-	 <!-- listparts=4229458 / number of list =3 -->
+	 <!-- listparts=4229457 / number of list =3 -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASQ745285Q6ZUCVL00F.html?iref=comtop_ThemeLeftS_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:1" data-realizer-title="今も読まれる「サラダ記念日」　異例のブーム、俵万智さん恩師が分析"><span aria-hidden="true">今も読まれる「サラダ記念日」　異例のブーム、俵万智さん恩師が分析</span></a>
+	<a href="https://www.asahi.com/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_ThemeLeftS_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:1" data-realizer-title="産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰"><span aria-hidden="true">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASQ745285Q6ZUCVL00F.html?iref=comtop_ThemeLeftS_01"><img data-src="https://www.asahicom.jp/articles/images/AS20220704001924_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_ThemeLeftS_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002436_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASQ745285Q6ZUCVL00F.html?iref=comtop_ThemeLeftS_01">今も読まれる「サラダ記念日」　異例のブーム、俵万智さん恩師が分析</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_ThemeLeftS_01">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASV7R1S62V7RUTIL00LM.html?iref=comtop_ThemeLeftS_02" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:2" data-realizer-title="キャッシュレスを題材に「サラ川」1位　25歳が感じた不安と盲点"><span aria-hidden="true">キャッシュレスを題材に「サラ川」1位　25歳が感じた不安と盲点</span></a>
+	<a href="https://www.asahi.com/articles/ASV7K3CP9V7KPTIL00JM.html?iref=comtop_ThemeLeftS_02" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:2" data-realizer-title="「選ばれた首長なのに」産休めぐりSNS賛否　市長が語った組織論"><span aria-hidden="true">「選ばれた首長なのに」産休めぐりSNS賛否　市長が語った組織論</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASV7R1S62V7RUTIL00LM.html?iref=comtop_ThemeLeftS_02"><img data-src="https://www.asahicom.jp/articles/images/AS20260723002034_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASV7K3CP9V7KPTIL00JM.html?iref=comtop_ThemeLeftS_02"><img data-src="https://www.asahicom.jp/articles/images/AS20260717003757_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASV7R1S62V7RUTIL00LM.html?iref=comtop_ThemeLeftS_02">キャッシュレスを題材に「サラ川」1位　25歳が感じた不安と盲点</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASV7K3CP9V7KPTIL00JM.html?iref=comtop_ThemeLeftS_02">「選ばれた首長なのに」産休めぐりSNS賛否　市長が語った組織論</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASS375V92S36ULZU012.html?iref=comtop_ThemeLeftS_03" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:3" data-realizer-title="「おかん」が泣いていた夜に　22歳になったランドセル俳人の現在地"><span aria-hidden="true">「おかん」が泣いていた夜に　22歳になったランドセル俳人の現在地</span></a>
+	<a href="https://www.asahi.com/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_ThemeLeftS_03" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeLeftS:3" data-realizer-title="休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声"><span aria-hidden="true">休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASS375V92S36ULZU012.html?iref=comtop_ThemeLeftS_03"><img data-src="https://www.asahicom.jp/articles/images/AS20240307002424_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_ThemeLeftS_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109001292_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASS375V92S36ULZU012.html?iref=comtop_ThemeLeftS_03">「おかん」が泣いていた夜に　22歳になったランドセル俳人の現在地</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_ThemeLeftS_03">休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
@@ -1259,46 +1259,46 @@ ASAHI_QUAKE.send();
 <div class="c-titleText p-listModule__header">
 <h4 class="c-titleText__heading">
 <div class="c-titleText__heading__label">特集</div>
-<a data-realizer-area="ThemeRightLink" data-realizer-title="母乳育児を考える"><span class="c-iconText">母乳育児を考える</span></a>
+<a href="https://www.asahi.com/articles/ASVC936Q3VC9UTFL005M.html?iref=comtop_ThemeRight_link" data-realizer-area="ThemeRightLink" data-realizer-title="COP31が開幕　温暖化対策の行方は"><span class="c-iconText c-iconText--lineArrow">COP31が開幕　温暖化対策の行方は</span></a>
 </h4>
 </div><!-- /c-titleText p-listModule__header -->
 <!-- /特集タイトル -->
 	<div class="l-section__container l-section__container--inner p-listModule__body">
 	<!-- 右ブロック｜ここから -->
-	 <!-- listparts=4229459 / number of list =3 -->
+	 <!-- listparts=4229460 / number of list =3 -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASVC51SHPVC5PTIL00CM.html?iref=comtop_ThemeRightS_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:1" data-realizer-title="ロケバスに響いた搾乳音…長女3歳まで授乳した平野ノラさんの思い"><span aria-hidden="true">ロケバスに響いた搾乳音…長女3歳まで授乳した平野ノラさんの思い</span></a>
+	<a href="https://www.asahi.com/articles/ASVC553YMVC5UTFL022M.html?iref=comtop_ThemeRightS_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:1" data-realizer-title="COPは無力なのか？　気候危機進行と国際交渉の速度にギャップ"><span aria-hidden="true">COPは無力なのか？　気候危機進行と国際交渉の速度にギャップ</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASVC51SHPVC5PTIL00CM.html?iref=comtop_ThemeRightS_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261105002062_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASVC553YMVC5UTFL022M.html?iref=comtop_ThemeRightS_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261106000177_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC51SHPVC5PTIL00CM.html?iref=comtop_ThemeRightS_01">ロケバスに響いた搾乳音…長女3歳まで授乳した平野ノラさんの思い</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC553YMVC5UTFL022M.html?iref=comtop_ThemeRightS_01">COPは無力なのか？　気候危機進行と国際交渉の速度にギャップ</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASVC411CKVC4OXIE03MM.html?iref=comtop_ThemeRightS_02" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:2" data-realizer-title="子どもが欲しがる限り授乳「もちろん良いことだけど」小児科医の懸念"><span aria-hidden="true">子どもが欲しがる限り授乳「もちろん良いことだけど」小児科医の懸念</span></a>
+	<a href="https://www.asahi.com/articles/ASVC613H5VC6UTFL004M.html?iref=comtop_ThemeRightS_02" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:2" data-realizer-title="1.5度超えの世界にどう向き合う？　COP31で注目される議論は"><span aria-hidden="true">1.5度超えの世界にどう向き合う？　COP31で注目される議論は</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASVC411CKVC4OXIE03MM.html?iref=comtop_ThemeRightS_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261104001581_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASVC613H5VC6UTFL004M.html?iref=comtop_ThemeRightS_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261106001866_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC411CKVC4OXIE03MM.html?iref=comtop_ThemeRightS_02">子どもが欲しがる限り授乳「もちろん良いことだけど」小児科医の懸念</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC613H5VC6UTFL004M.html?iref=comtop_ThemeRightS_02">1.5度超えの世界にどう向き合う？　COP31で注目される議論は</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
 <!-- if size more than 3 / use top 3 lines / skip lines after 4 -->
 	<div class="c-articleModule p-articleModule--themeS">
-	<a href="https://www.asahi.com/articles/ASVBY25B4VBYOXIE02WM.html?iref=comtop_ThemeRightS_03" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:3" data-realizer-title="母乳育児と仕事の両立、わがままじゃない「環境と意識の改革を」"><span aria-hidden="true">母乳育児と仕事の両立、わがままじゃない「環境と意識の改革を」</span></a>
+	<a href="https://www.asahi.com/articles/ASVC55CVBVC5UTFL01HM.html?iref=comtop_ThemeRightS_03" class="c-articleModule__link" tabindex="-1" data-realizer-area="ThemeRightS:3" data-realizer-title="30兆円が燃料代で海外流出、でいいのか？　気候変動対策は安全保障"><span aria-hidden="true">30兆円が燃料代で海外流出、でいいのか？　気候変動対策は安全保障</span></a>
 		<div class="c-articleModule__cont">
 				<figure class="c-articleModule__image">
-		<a href="https://www.asahi.com/articles/ASVBY25B4VBYOXIE02WM.html?iref=comtop_ThemeRightS_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261029003081_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
+		<a href="https://www.asahi.com/articles/ASVC55CVBVC5UTFL01HM.html?iref=comtop_ThemeRightS_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261106000278_comm.jpg" alt="画像" class="lazyload landscape" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
 		</figure>
 				<div class="c-articleModule__txt">
-		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVBY25B4VBYOXIE02WM.html?iref=comtop_ThemeRightS_03">母乳育児と仕事の両立、わがままじゃない「環境と意識の改革を」</a></h2>
+		<h2 class="c-articleModule__title"><a href="https://www.asahi.com/articles/ASVC55CVBVC5UTFL01HM.html?iref=comtop_ThemeRightS_03">30兆円が燃料代で海外流出、でいいのか？　気候変動対策は安全保障</a></h2>
 		</div><!-- c-articleModule__txt -->
 		</div><!-- /c-articleModule__cont -->
 	</div><!-- /c-articleModule p-articleModule--themeS -->
@@ -1582,28 +1582,28 @@ ASAHI_QUAKE.send();
       <div class="p-opinion__listItem l-row__col3">
           <div class="c-articleModule">
               <a
-                href="https://www.asahi.com/articles/ASVBR362SVBRULLI00XM.html?iref=comtop_Opinion_06"
+                href="https://www.asahi.com/articles/ASVBR0P7DVBRUTFL007M.html?iref=comtop_Opinion_06"
                 class="c-articleModule__link"
                 tabindex="-1"
                 data-realizer-area="Opinion:6"
-                data-realizer-title="デジタル世代の「忘れられた民意」を聞け　煽動政治への苦言と展望　若い世代の不満はマグマのように蓄積"
+                data-realizer-title="「路上で生きる」をどう見る？　対話で変わった「お邪魔ですか？」展　当事者の視点からも考えるきっかけに"
               >
                   <span aria-hidden="true">
-                    デジタル世代の「忘れられた民意」を聞け　煽動政治への苦言と展望　若い世代の不満はマグマのように蓄積
+                    「路上で生きる」をどう見る？　対話で変わった「お邪魔ですか？」展　当事者の視点からも考えるきっかけに
                   </span>
               </a>
               <div class="c-articleModule__cont">
                   <figure class="c-articleModule__image c-articleModule__image--squareS">
-                      <a href="https://www.asahi.com/articles/ASVBR362SVBRULLI00XM.html?iref=comtop_Opinion_06">
-                        <img data-src="https://www.asahicom.jp/images23/fbox/reron/20261029kamikubomasato_300_168.jpg" alt="画像" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy">
+                      <a href="https://www.asahi.com/articles/ASVBR0P7DVBRUTFL007M.html?iref=comtop_Opinion_06">
+                        <img data-src="https://www.asahicom.jp/images23/fbox/reron/20261027inabamotohashi2_300_168.jpg" alt="画像" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy">
                       </a>
                   </figure>
                   <div class="c-articleModule__txt">
                       <h2 class="c-articleModule__title">
                           <a
-                            href="https://www.asahi.com/articles/ASVBR362SVBRULLI00XM.html?iref=comtop_Opinion_06"
+                            href="https://www.asahi.com/articles/ASVBR0P7DVBRUTFL007M.html?iref=comtop_Opinion_06"
                           >
-                            デジタル世代の「忘れられた民意」を聞け　煽動政治への苦言と展望　若い世代の不満はマグマのように蓄積
+                            「路上で生きる」をどう見る？　対話で変わった「お邪魔ですか？」展　当事者の視点からも考えるきっかけに
                           </a>
                       </h2>
                       <div class="c-articleModule__genre">
@@ -1613,7 +1613,7 @@ ASAHI_QUAKE.send();
                             <img src="//www.asahicom.jp/images/logo/top/logo_reron.svg" class="c-logo__reron" alt="Re:Ron リロン" oncontextmenu="return false">
                           </a>
                       </div>
-                      <div class="c-articleModule__author c-note c-note--gray u-mb6">上久保誠人　政治学者</div>
+                      <div class="c-articleModule__author c-note c-note--gray u-mb6">稲葉剛（ビッグイシュー日本）、本橋仁（金沢21世紀美術館キュレーター）</div>
                   </div>
               </div>
           </div>
@@ -1630,11 +1630,24 @@ ASAHI_QUAKE.send();
 		<div class="p-kurashi__list l-row">
 			<div class="p-kurashi__listItem l-row__col3">
 				<div class="c-articleModule">
-					<a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_01" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">突然の逮捕劇　｢55番｣と呼ばれたカルーセル麻紀さんの留置所生活</span></a>
+					<a href="/articles/AST7134VFT71UCVL00YM.html?iref=comtop_Topic_01" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">父の思い知ったカルーセル麻紀さん　素顔さらした映画で手にした栄誉</span></a>
 					<div class="c-articleModule__cont">
-						<figure class="c-articleModule__image" data-order="1"><a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_01"><img data-src="https://www.asahicom.jp/articles/images/AS20250701003695_top_0000045228.jpg" alt="1990年代、イベント「クレイジーサマー」の舞台から（中央）。昭和から平成へ移る中、性を謳歌するショーを繰り広げた=本人提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+						<figure class="c-articleModule__image" data-order="1"><a href="/articles/AST7134VFT71UCVL00YM.html?iref=comtop_Topic_01"><img data-src="https://www.asahicom.jp/articles/images/AS20250701004546_commL.jpg" alt="贈呈式を前にドレスアップ。30年ほど前に仕立てた衣装を着る。「人生、何があるか分かんないね」「宝石に合わせてドレスを作ってるの。お金に困ったら売ろうと思ってるけど、まだね」=東京都目黒区、篠田英美撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
 						<div class="c-articleModule__txt">
-						<h2 class="c-articleModule__title"><a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_01">突然の逮捕劇　｢55番｣と呼ばれたカルーセル麻紀さんの留置所生活</a></h2>
+						<h2 class="c-articleModule__title"><a href="/articles/AST7134VFT71UCVL00YM.html?iref=comtop_Topic_01">父の思い知ったカルーセル麻紀さん　素顔さらした映画で手にした栄誉</a></h2>
+						<div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:04:00+09:00" aria-label="2026-11-09T16:04:00+09:00">2026年11月9日 16時04分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="p-kurashi__listItem l-row__col3">
+				<div class="c-articleModule">
+					<a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_02" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">突然の逮捕劇　｢55番｣と呼ばれたカルーセル麻紀さんの留置所生活</span></a>
+					<div class="c-articleModule__cont">
+						<figure class="c-articleModule__image" data-order="1"><a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_02"><img data-src="https://www.asahicom.jp/articles/images/AS20250701003695_top_0000045228.jpg" alt="1990年代、イベント「クレイジーサマー」の舞台から（中央）。昭和から平成へ移る中、性を謳歌するショーを繰り広げた=本人提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+						<div class="c-articleModule__txt">
+						<h2 class="c-articleModule__title"><a href="/articles/AST7134J5T71UCVL00WM.html?iref=comtop_Topic_02">突然の逮捕劇　｢55番｣と呼ばれたカルーセル麻紀さんの留置所生活</a></h2>
 						<div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:03:00+09:00" aria-label="2026-11-09T16:03:00+09:00">2026年11月9日 16時03分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
 						</div>
@@ -1643,25 +1656,12 @@ ASAHI_QUAKE.send();
 			</div>
 			<div class="p-kurashi__listItem l-row__col3">
 				<div class="c-articleModule">
-					<a href="/articles/AST7133KXT71UCVL00SM.html?iref=comtop_Topic_02" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">胸にカミソリ、素肌には蛇　あたしはストリッパー「カルーセル麻紀」</span></a>
+					<a href="/articles/AST71342PT71UCVL00TM.html?iref=comtop_Topic_03" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">トランクに1千万円　カルーセル麻紀さん、命がけの性別適合手術</span></a>
 					<div class="c-articleModule__cont">
-						<figure class="c-articleModule__image" data-order="1"><a href="/articles/AST7133KXT71UCVL00SM.html?iref=comtop_Topic_02"><img data-src="https://www.asahicom.jp/articles/images/AS20250701003624_commL.jpg" alt="20代、生きた蛇を首に巻いて。名を変え、体を変え、服を脱ぎ捨て。脱皮しながら生きてきた=本人提供" class="lazyload portrait" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+						<figure class="c-articleModule__image" data-order="1"><a href="/articles/AST71342PT71UCVL00TM.html?iref=comtop_Topic_03"><img data-src="https://www.asahicom.jp/articles/images/AS20250701003656_commL.jpg" alt="モロッコで受けた性別適合手術。生死をさまよった=本人提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
 						<div class="c-articleModule__txt">
-						<h2 class="c-articleModule__title"><a href="/articles/AST7133KXT71UCVL00SM.html?iref=comtop_Topic_02">胸にカミソリ、素肌には蛇　あたしはストリッパー「カルーセル麻紀」</a></h2>
-						<div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:01:00+09:00" aria-label="2026-11-09T16:01:00+09:00">2026年11月9日 16時01分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
-
-						</div>
-					</div>
-				</div>
-			</div>
-			<div class="p-kurashi__listItem l-row__col3">
-				<div class="c-articleModule">
-					<a href="/articles/ASVC61CWXVC6UCVL010M.html?iref=comtop_Topic_03" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">VIVANT人気の理由と、気になった「ご都合主義」　識者が分析</span></a>
-					<div class="c-articleModule__cont">
-						<figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC61CWXVC6UCVL010M.html?iref=comtop_Topic_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261106002031_commL.jpg" alt="VIVANTのモニュメント=東京・赤坂" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-						<div class="c-articleModule__txt">
-						<h2 class="c-articleModule__title"><a href="/articles/ASVC61CWXVC6UCVL010M.html?iref=comtop_Topic_03">VIVANT人気の理由と、気になった「ご都合主義」　識者が分析</a></h2>
-						<div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-08T06:00:00+09:00" aria-label="2026-11-08T06:00:00+09:00">2026年11月8日 6時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+						<h2 class="c-articleModule__title"><a href="/articles/AST71342PT71UCVL00TM.html?iref=comtop_Topic_03">トランクに1千万円　カルーセル麻紀さん、命がけの性別適合手術</a></h2>
+						<div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:02:00+09:00" aria-label="2026-11-09T16:02:00+09:00">2026年11月9日 16時02分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
 						</div>
 					</div>
@@ -1776,11 +1776,11 @@ ASAHI_QUAKE.send();
 <ul class="l-row">
 <li class="l-row__col2 p-movieNews__item">
 <div class="c-articleModule">
-<a href="https://www.asahi.com/video/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Movie_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="Movie:1" data-realizer-title="アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃"><span aria-hidden="true">アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃</span></a>
+<a href="https://www.asahi.com/video/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Movie_01" class="c-articleModule__link" tabindex="-1" data-realizer-area="Movie:1" data-realizer-title="産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰"><span aria-hidden="true">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span></a>
 <div class="c-articleModule__cont c-articleModule__cont--vertical">
-<figure class="c-articleModule__image c-articleModule__image--landscape-half c-articleModule__image--hasPlayButton"><a href="https://www.asahi.com/video/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Movie_01"><img data-src="https://i.ytimg.com/vi/Jiya0YfbHbA/mqdefault.jpg" alt="アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+<figure class="c-articleModule__image c-articleModule__image--landscape-half c-articleModule__image--hasPlayButton"><a href="https://www.asahi.com/video/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Movie_01"><img data-src="https://i.ytimg.com/vi/ZNyzklkFBH0/mqdefault.jpg" alt="産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
 <div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="https://www.asahi.com/video/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Movie_01"><span aria-hidden="true">アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃</span></a></h2>
+<h2 class="c-articleModule__title"><a href="https://www.asahi.com/video/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Movie_01"><span aria-hidden="true">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span></a></h2>
 </div>
 </div>
 </div>
@@ -1933,12 +1933,12 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 <div class="l-section__body">
 
 <div class="p-info__contents">
-<a href="https://digital.asahi.com/pr/cp/double/?ref=asasales_2025whikaku_own_promo_viewer&iref=comtop_Campaign" class="p-info__contents__link"></a>
+<a href="https://digital.asahi.com/info/information/articles/SDI202610130003.html?iref=comtop_Campaign" class="p-info__contents__link"></a>
 <div class="p-info__contents__header">
-【紙面購読者限定】<br class="u-sp">同居家族4人まで、デジタル版がお得に使える
+秋のコメントプラス、<br class="u-sp">新コメンテーター12人に注目
 </div>
 <div class="p-info__contents__body">
-<strong>紙でじっくり、スマホでさっと。<br class="u-sp">あなたに合ったコースは</strong>
+<strong>松尾豪さん・坂梨祥さんら加入！<br class="u-sp">専門家は総勢111人に</strong>
 <span class="c-iconText c-iconText--triangleArrow">詳しくはこちら</span>
 </div>
 </div>
@@ -1956,7 +1956,7 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 <div class="l-section p-ranking">
 <div class="l-section__container l-section__container--inner">
 <div class="l-section__header c-titleText"><h3 class="c-titleText__heading"><a href="/whatsnew/ranking/?iref=comtop_AcsRank_link" class="c-iconText c-iconText--lineArrow" >アクセスランキング</a></h3>
-<span class="c-note c-note--gray">11月9日20時47分更新</span>
+<span class="c-note c-note--gray">11月9日21時04分更新</span>
 </div>
 <div class="l-section__body">
 <ol class="p-ranking__list">
@@ -2227,56 +2227,56 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 </div>
     <div class="p-listModule__body">
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_01" class="c-articleModule__link"><span>会社に私有車、秘書が別荘探し…フクダ電子元会長めぐり第三者委報告</span></a>
+            <a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Business_01" class="c-articleModule__link"><span>サカナAI、上場へ準備開始　日米市場を視野、2027年秋にも</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003560_commL.jpg" alt="元会長による経費の不正利用で揺れるフクダ電子=東京都文京区、堀篭俊材撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Business_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003908_commL.jpg" alt="AI開発企業「サカナAI」本社のロゴ=東京都港区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_01">会社に私有車、秘書が別荘探し…フクダ電子元会長めぐり第三者委報告</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Business_01">サカナAI、上場へ準備開始　日米市場を視野、2027年秋にも</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T21:06:04+09:00" aria-label="2026-11-09T21:06:04+09:00">2026年11月9日 21時06分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVC93Q9HVC9ULFA018M.html?iref=comtop_Business_02" class="c-articleModule__link"><span>無印良品ネットストア、不正ログイン27万件　氏名や住所が流出か</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93Q9HVC9ULFA018M.html?iref=comtop_Business_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003674_commL.jpg" alt="無印良品の看板" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93Q9HVC9ULFA018M.html?iref=comtop_Business_02">無印良品ネットストア、不正ログイン27万件　氏名や住所が流出か</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T20:55:00+09:00" aria-label="2026-11-09T20:55:00+09:00">2026年11月9日 20時55分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_03" class="c-articleModule__link"><span>会社に私有車、秘書が別荘探し…フクダ電子元会長めぐり第三者委報告</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003560_commL.jpg" alt="元会長による経費の不正利用で揺れるフクダ電子=東京都文京区、堀篭俊材撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93HJPVC9ULFA009M.html?iref=comtop_Business_03">会社に私有車、秘書が別荘探し…フクダ電子元会長めぐり第三者委報告</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T19:55:35+09:00" aria-label="2026-11-09T19:55:35+09:00">2026年11月9日 19時55分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_02" class="c-articleModule__link"><span>トンネル工事の「女人禁制」規定廃止へ　厚労省調査「必要性乏しい」</span></a>
+            <a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_04" class="c-articleModule__link"><span>トンネル工事の「女人禁制」規定廃止へ　厚労省調査「必要性乏しい」</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003493_commL.jpg" alt="厚生労働省=東京都千代田区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003493_commL.jpg" alt="厚生労働省=東京都千代田区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_02">トンネル工事の「女人禁制」規定廃止へ　厚労省調査「必要性乏しい」</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93G01VC9ULFA00JM.html?iref=comtop_Business_04">トンネル工事の「女人禁制」規定廃止へ　厚労省調査「必要性乏しい」</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T19:55:07+09:00" aria-label="2026-11-09T19:55:07+09:00">2026年11月9日 19時55分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_03" class="c-articleModule__link"><span>ANAとベトナム航空が共同事業開始へ　ダイヤ調整や運賃共通化狙い</span></a>
+            <a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_05" class="c-articleModule__link"><span>ANAとベトナム航空が共同事業開始へ　ダイヤ調整や運賃共通化狙い</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002311_commL.jpg" alt="共同事業を開始する方針の発表を受けて鏡割りで祝うベトナムのトー・ラム共産党書記長兼国家主席（左から２人目）やANAHD芝田浩二社長（左端）ら=2026年11月9日午前、東京都千代田区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002311_commL.jpg" alt="共同事業を開始する方針の発表を受けて鏡割りで祝うベトナムのトー・ラム共産党書記長兼国家主席（左から２人目）やANAHD芝田浩二社長（左端）ら=2026年11月9日午前、東京都千代田区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_03">ANAとベトナム航空が共同事業開始へ　ダイヤ調整や運賃共通化狙い</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91VP1VC9ULFA00RM.html?iref=comtop_Business_05">ANAとベトナム航空が共同事業開始へ　ダイヤ調整や運賃共通化狙い</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T19:13:39+09:00" aria-label="2026-11-09T19:13:39+09:00">2026年11月9日 19時13分</time></span></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC90TN6VC9ULFA004M.html?iref=comtop_Business_04" class="c-articleModule__link"><span>三井化学、半導体材料大手JSRを買収へ　約1.8兆円でJICから</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90TN6VC9ULFA004M.html?iref=comtop_Business_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003342_commL.jpg" alt="会見後に記念撮影する（左から）JSRの堀哲朗社長、三井化学の市村聡社長、JICキャピタルの池内省五社長=2026年11月9日、東京都中央区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90TN6VC9ULFA004M.html?iref=comtop_Business_04">三井化学、半導体材料大手JSRを買収へ　約1.8兆円でJICから</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T19:01:38+09:00" aria-label="2026-11-09T19:01:38+09:00">2026年11月9日 19時01分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC92T9PVC9PLFA007M.html?iref=comtop_Business_05" class="c-articleModule__link"><span>ハウス食品、「マロニーちゃん」など値上げへ　来年2月から</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC92T9PVC9PLFA007M.html?iref=comtop_Business_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003013_commL.jpg" alt="マロニーちゃん１８０" class="lazyload portrait" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC92T9PVC9PLFA007M.html?iref=comtop_Business_05">ハウス食品、「マロニーちゃん」など値上げへ　来年2月から</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T18:00:00+09:00" aria-label="2026-11-09T18:00:00+09:00">2026年11月9日 18時00分</time></span></div>
 
                 </div>
             </div>
@@ -2298,45 +2298,45 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Politics_02" class="c-articleModule__link"><span>休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</span></a>
+            <a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_02" class="c-articleModule__link"><span>福岡市長選、立候補したのはどんな人？　13人の人となりや政策紹介</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Politics_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109001292_commL.jpg" alt="京都府八幡市の川田翔子市長" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261106004436_commL.jpg" alt="政令指定市で過去最多の13人が立候補した福岡市長選のポスター掲示場。用意しなかった候補を除く12人分が貼られていた=2026年11月1日午後5時5分、福岡市博多区、杉江隼撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Politics_02">休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T14:00:00+09:00" aria-label="2026-11-09T14:00:00+09:00">2026年11月9日 14時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_03" class="c-articleModule__link"><span>福岡市長選、立候補したのはどんな人？　13人の人となりや政策紹介</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261106004436_commL.jpg" alt="政令指定市で過去最多の13人が立候補した福岡市長選のポスター掲示場。用意しなかった候補を除く12人分が貼られていた=2026年11月1日午後5時5分、福岡市博多区、杉江隼撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_03">福岡市長選、立候補したのはどんな人？　13人の人となりや政策紹介</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC63PGNVC6TIPE01PM.html?iref=comtop_Politics_02">福岡市長選、立候補したのはどんな人？　13人の人となりや政策紹介</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T13:06:24+09:00" aria-label="2026-11-09T13:06:24+09:00">2026年11月9日 13時06分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_04" class="c-articleModule__link"><span>「副議長になり500万円払った」　金銭授受疑惑、5人目の実名証言</span></a>
+            <a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_03" class="c-articleModule__link"><span>「副議長になり500万円払った」　金銭授受疑惑、5人目の実名証言</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261109001761_commL.jpg" alt="副議長就任後の金銭授受について証言する畑中茂広氏=2026年11月9日午前10時16分、福岡県みやこ町豊津、田中久稔撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109001761_commL.jpg" alt="副議長就任後の金銭授受について証言する畑中茂広氏=2026年11月9日午前10時16分、福岡県みやこ町豊津、田中久稔撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_04">「副議長になり500万円払った」　金銭授受疑惑、5人目の実名証言</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91669VC9TIPE002M.html?iref=comtop_Politics_03">「副議長になり500万円払った」　金銭授受疑惑、5人目の実名証言</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T13:06:11+09:00" aria-label="2026-11-09T13:06:11+09:00">2026年11月9日 13時06分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_05" class="c-articleModule__link"><span>中国で拘束のアステラス製薬社員、12月に刑期終え出所の見通し</span></a>
+            <a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_04" class="c-articleModule__link"><span>中国で拘束のアステラス製薬社員、12月に刑期終え出所の見通し</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002218_commL.jpg" alt="北京の人民大会堂の前で風に揺れる旗=2025年3月4日、北京、藤原伸雄撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002218_commL.jpg" alt="北京の人民大会堂の前で風に揺れる旗=2025年3月4日、北京、藤原伸雄撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_05">中国で拘束のアステラス製薬社員、12月に刑期終え出所の見通し</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC910ZWVC9UTFK003M.html?iref=comtop_Politics_04">中国で拘束のアステラス製薬社員、12月に刑期終え出所の見通し</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T12:24:47+09:00" aria-label="2026-11-09T12:24:47+09:00">2026年11月9日 12時24分</time></span></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVC90BJQVC9PLZB00KM.html?iref=comtop_Politics_05" class="c-articleModule__link"><span>「産休」取得の京都府八幡市長が公務復帰　早速、火災予防啓発活動に</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90BJQVC9PLZB00KM.html?iref=comtop_Politics_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261109000996_top_0000046671.jpg" alt="全国火災予防運動の街頭広報活動に参加する川田翔子市長=2026年11月9日午前7時38分、京都府八幡市、平岡和幸撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90BJQVC9PLZB00KM.html?iref=comtop_Politics_05">「産休」取得の京都府八幡市長が公務復帰　早速、火災予防啓発活動に</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T10:11:38+09:00" aria-label="2026-11-09T10:11:38+09:00">2026年11月9日 10時11分</time></span><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
@@ -2467,56 +2467,56 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 </div>
     <div class="p-listModule__body">
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_01" class="c-articleModule__link"><span>次の地震へのエネルギー、たまり始める　東日本大震災の震源域で確認</span></a>
+            <a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Tech_science_01" class="c-articleModule__link"><span>サカナAI、上場へ準備開始　日米市場を視野、2027年秋にも</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003543_commL.jpg" alt="海底での地殻変動を観測する装置=東北大提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Tech_science_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003908_commL.jpg" alt="AI開発企業「サカナAI」本社のロゴ=東京都港区" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_01">次の地震へのエネルギー、たまり始める　東日本大震災の震源域で確認</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93VL8VC9ULFA01TM.html?iref=comtop_Tech_science_01">サカナAI、上場へ準備開始　日米市場を視野、2027年秋にも</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T21:06:04+09:00" aria-label="2026-11-09T21:06:04+09:00">2026年11月9日 21時06分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_02" class="c-articleModule__link"><span>次の地震へのエネルギー、たまり始める　東日本大震災の震源域で確認</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109003543_commL.jpg" alt="海底での地殻変動を観測する装置=東北大提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC93HBNVC9UTFL012M.html?iref=comtop_Tech_science_02">次の地震へのエネルギー、たまり始める　東日本大震災の震源域で確認</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T20:30:00+09:00" aria-label="2026-11-09T20:30:00+09:00">2026年11月9日 20時30分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_02" class="c-articleModule__link"><span>鹿児島の認定患者493人　なお1千人申請中もここ10年認定はなく</span></a>
+            <a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_03" class="c-articleModule__link"><span>鹿児島の認定患者493人　なお1千人申請中もここ10年認定はなく</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261005002885_commL.jpg" alt="2月に開かれた鹿児島県公害健康被害認定審査会=2026年2月11日午後2時9分、県庁、宮田富士男撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261005002885_commL.jpg" alt="2月に開かれた鹿児島県公害健康被害認定審査会=2026年2月11日午後2時9分、県庁、宮田富士男撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_02">鹿児島の認定患者493人　なお1千人申請中もここ10年認定はなく</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVB52DMXVB5TLTB00DM.html?iref=comtop_Tech_science_03">鹿児島の認定患者493人　なお1千人申請中もここ10年認定はなく</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T20:00:00+09:00" aria-label="2026-11-09T20:00:00+09:00">2026年11月9日 20時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_03" class="c-articleModule__link"><span>水鳥のねぐらから鳥インフルウイルス検出　鹿児島県が対策会議</span></a>
+            <a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_04" class="c-articleModule__link"><span>水鳥のねぐらから鳥インフルウイルス検出　鹿児島県が対策会議</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002752_commL.jpg" alt="鳥インフルエンザの防疫対策会議が開かれた=2026年11月9日午後3時38分、鹿児島県庁、井潟克弘撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002752_commL.jpg" alt="鳥インフルエンザの防疫対策会議が開かれた=2026年11月9日午後3時38分、鹿児島県庁、井潟克弘撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_03">水鳥のねぐらから鳥インフルウイルス検出　鹿児島県が対策会議</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC92GTLVC9TLTB004M.html?iref=comtop_Tech_science_04">水鳥のねぐらから鳥インフルウイルス検出　鹿児島県が対策会議</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T17:30:00+09:00" aria-label="2026-11-09T17:30:00+09:00">2026年11月9日 17時30分</time></span></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_04" class="c-articleModule__link"><span>スーパーの冷蔵庫、不正に温度変更　「日本でも起き得る」専門家警鐘</span></a>
+            <a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_05" class="c-articleModule__link"><span>スーパーの冷蔵庫、不正に温度変更　「日本でも起き得る」専門家警鐘</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261106004886_commL.jpg" alt="スウェーデンの首都ストックホルムの店舗では2026年11月2日、冷凍庫の電源が切られていた=AP" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261106004886_commL.jpg" alt="スウェーデンの首都ストックホルムの店舗では2026年11月2日、冷凍庫の電源が切られていた=AP" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_04">スーパーの冷蔵庫、不正に温度変更　「日本でも起き得る」専門家警鐘</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC64QQHVC6OXIE01HM.html?iref=comtop_Tech_science_05">スーパーの冷蔵庫、不正に温度変更　「日本でも起き得る」専門家警鐘</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:30:00+09:00" aria-label="2026-11-09T16:30:00+09:00">2026年11月9日 16時30分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Tech_science_05" class="c-articleModule__link"><span>アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Tech_science_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261107000411_commL.jpg" alt="喜望峰にほど近いビーチで、茂みの中を歩く野生のペンギン=2026年10月13日、南アフリカ南西部ケープタウン、今泉奏撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC665KXVC6UHBI028M.html?iref=comtop_Tech_science_05">アフリカのペンギン、9年で絶滅状態の危機　熱波や中東の紛争が打撃</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T11:00:00+09:00" aria-label="2026-11-09T11:00:00+09:00">2026年11月9日 11時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
@@ -2658,45 +2658,45 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Edu_02" class="c-articleModule__link"><span>産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span></a>
+            <a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_02" class="c-articleModule__link"><span>「産休」期間中の影響は　職員とラインでやり取りも　市長が公務復帰</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Edu_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002436_commL.jpg" alt="産休から復帰し、記者会見をする川田翔子市長=2026年11月9日、京都府八幡市役所、机美鈴撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002110_commL.jpg" alt="定例市議会で答弁する川田翔子市長=2026年6月15日午前10時21分、京都府八幡市、平岡和幸撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Edu_02">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:05:44+09:00" aria-label="2026-11-09T16:05:44+09:00">2026年11月9日 16時05分</time></span><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_03" class="c-articleModule__link"><span>「産休」期間中の影響は　職員とラインでやり取りも　市長が公務復帰</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002110_commL.jpg" alt="定例市議会で答弁する川田翔子市長=2026年6月15日午前10時21分、京都府八幡市、平岡和幸撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_03">「産休」期間中の影響は　職員とラインでやり取りも　市長が公務復帰</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC91RYZVC9PLZB002M.html?iref=comtop_Edu_02">「産休」期間中の影響は　職員とラインでやり取りも　市長が公務復帰</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T15:30:00+09:00" aria-label="2026-11-09T15:30:00+09:00">2026年11月9日 15時30分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_04" class="c-articleModule__link"><span>「みんなで歌えてうれしい」合唱コン小学生部門、全団体の写真と言葉</span></a>
+            <a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_03" class="c-articleModule__link"><span>「みんなで歌えてうれしい」合唱コン小学生部門、全団体の写真と言葉</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261108000957_commL.jpg" alt="北上市立黒沢尻北=浜松市のアクトシティ浜松、関口達朗撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261108000957_commL.jpg" alt="北上市立黒沢尻北=浜松市のアクトシティ浜松、関口達朗撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_04">「みんなで歌えてうれしい」合唱コン小学生部門、全団体の写真と言葉</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC80R4VVC8OXIE001M.html?iref=comtop_Edu_03">「みんなで歌えてうれしい」合唱コン小学生部門、全団体の写真と言葉</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T14:12:52+09:00" aria-label="2026-11-09T14:12:52+09:00">2026年11月9日 14時12分</time></span></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_05" class="c-articleModule__link"><span>那覇市立石嶺小が最優秀賞　全日本合唱コンクール小学生部門</span></a>
+            <a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_04" class="c-articleModule__link"><span>那覇市立石嶺小が最優秀賞　全日本合唱コンクール小学生部門</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261108002786_commL.jpg" alt="那覇市立石嶺=浜松市のアクトシティ浜松、関口達朗撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261108002786_commL.jpg" alt="那覇市立石嶺=浜松市のアクトシティ浜松、関口達朗撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_05">那覇市立石嶺小が最優秀賞　全日本合唱コンクール小学生部門</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC8366GVC8ULIP00KM.html?iref=comtop_Edu_04">那覇市立石嶺小が最優秀賞　全日本合唱コンクール小学生部門</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T14:11:18+09:00" aria-label="2026-11-09T14:11:18+09:00">2026年11月9日 14時11分</time></span></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVBZ24D6VBZUTIL01FM.html?iref=comtop_Edu_05" class="c-articleModule__link"><span>初舞台の当日、父に余命宣告「笑わせるのが使命」覚悟決めたある芸人</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVBZ24D6VBZUTIL01FM.html?iref=comtop_Edu_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261030002825_commL.jpg" alt="お笑いトリオ・インスタントジョンソンのスギ。さん=太田プロダクション提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVBZ24D6VBZUTIL01FM.html?iref=comtop_Edu_05">初舞台の当日、父に余命宣告「笑わせるのが使命」覚悟決めたある芸人</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T10:00:00+09:00" aria-label="2026-11-09T10:00:00+09:00">2026年11月9日 10時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
@@ -2707,56 +2707,56 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 </div>
     <div class="p-listModule__body">
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Apital_01" class="c-articleModule__link"><span>産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</span></a>
+            <a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_01" class="c-articleModule__link"><span>「どうして僕は歩けないの」車いすの少年 魚と生きる集落の先住民</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Apital_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261109002436_commL.jpg" alt="産休から復帰し、記者会見をする川田翔子市長=2026年11月9日、京都府八幡市役所、机美鈴撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261107000407_commL.jpg" alt="母親に支えられて立つアレクソンさん。自力で立って歩くことはできない=2026年5月17日、ブラジル・パラ州、岩田誠司撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90RFZVC9OXIE009M.html?iref=comtop_Apital_01">産休中もオンライン公務23回「堂々と両立」　京都府八幡市長が復帰</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T16:05:44+09:00" aria-label="2026-11-09T16:05:44+09:00">2026年11月9日 16時05分</time></span><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Apital_02" class="c-articleModule__link"><span>休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Apital_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261109001292_commL.jpg" alt="京都府八幡市の川田翔子市長" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC90Q02VC9OXIE002M.html?iref=comtop_Apital_02">休めないなら「首長めざす若者いなくなる」　産休取得に若手首長の声</a></h2>
-                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T14:00:00+09:00" aria-label="2026-11-09T14:00:00+09:00">2026年11月9日 14時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
-
-                </div>
-            </div>
-        </div>
-        <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_03" class="c-articleModule__link"><span>「どうして僕は歩けないの」車いすの少年 魚と生きる集落の先住民</span></a>
-            <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261107000407_commL.jpg" alt="母親に支えられて立つアレクソンさん。自力で立って歩くことはできない=2026年5月17日、ブラジル・パラ州、岩田誠司撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-                <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_03">「どうして僕は歩けないの」車いすの少年 魚と生きる集落の先住民</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC514PVVC5TIPE018M.html?iref=comtop_Apital_01">「どうして僕は歩けないの」車いすの少年 魚と生きる集落の先住民</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T09:01:00+09:00" aria-label="2026-11-09T09:01:00+09:00">2026年11月9日 9時01分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_04" class="c-articleModule__link"><span>「金塊買わないか」鉱夫は言った　先住民の「苦しみ」を運ぶゴールド</span></a>
+            <a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_02" class="c-articleModule__link"><span>「金塊買わないか」鉱夫は言った　先住民の「苦しみ」を運ぶゴールド</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261102003967_commL.jpg" alt="2025年12月に押収された、違法な51キロ分の金地金=ブラジル連邦警察提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261102003967_commL.jpg" alt="2025年12月に押収された、違法な51キロ分の金地金=ブラジル連邦警察提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_04">「金塊買わないか」鉱夫は言った　先住民の「苦しみ」を運ぶゴールド</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC23QGBVC2TPJB00DM.html?iref=comtop_Apital_02">「金塊買わないか」鉱夫は言った　先住民の「苦しみ」を運ぶゴールド</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-09T09:00:00+09:00" aria-label="2026-11-09T09:00:00+09:00">2026年11月9日 9時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure><figure class="c-icon"><img src="//www.asahicom.jp/images/icon/top/icon__movie.svg" alt="動画記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
         </div>
         <div class="c-articleModule p-listModule__item">
-            <a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_05" class="c-articleModule__link"><span>カルテの中で出会った中村哲医師　偶然背中追いかけ、気づけば会長に</span></a>
+            <a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_03" class="c-articleModule__link"><span>カルテの中で出会った中村哲医師　偶然背中追いかけ、気づけば会長に</span></a>
             <div class="c-articleModule__cont">
-                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261030004369_commL.jpg" alt="玄界診療所で診療にあたる原祐一さん=2026年10月6日午後2時24分、福岡市西区の玄界島、興津洋樹撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261030004369_commL.jpg" alt="玄界診療所で診療にあたる原祐一さん=2026年10月6日午後2時24分、福岡市西区の玄界島、興津洋樹撮影" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
                 <div class="c-articleModule__txt">
-                    <h2 class="c-articleModule__title"><a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_05">カルテの中で出会った中村哲医師　偶然背中追いかけ、気づけば会長に</a></h2>
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVBZ3GHXVBZTIPE009M.html?iref=comtop_Apital_03">カルテの中で出会った中村哲医師　偶然背中追いかけ、気づけば会長に</a></h2>
                     <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-08T15:00:00+09:00" aria-label="2026-11-08T15:00:00+09:00">2026年11月8日 15時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVBZ3JPGVBZTIPE017M.html?iref=comtop_Apital_04" class="c-articleModule__link"><span>半信半疑の水路、完成させた中村哲医師　背中追う会長が胸に刻む言葉</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVBZ3JPGVBZTIPE017M.html?iref=comtop_Apital_04"><img data-src="https://www.asahicom.jp/articles/images/AS20261106000319_commL.jpg" alt="西南学院大で開かれた会合で並んで写真に納まる中村哲医師（左）と原祐一さん=2019年6月、福岡市早良区、原さん提供" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVBZ3JPGVBZTIPE017M.html?iref=comtop_Apital_04">半信半疑の水路、完成させた中村哲医師　背中追う会長が胸に刻む言葉</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-08T15:00:00+09:00" aria-label="2026-11-08T15:00:00+09:00">2026年11月8日 15時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
+
+                </div>
+            </div>
+        </div>
+        <div class="c-articleModule p-listModule__item">
+            <a href="/articles/ASVC40P1HVC4UTFL011M.html?iref=comtop_Apital_05" class="c-articleModule__link"><span>500円玉大から広がった脱毛症　家族に隠れ泣いた私、発信するまで</span></a>
+            <div class="c-articleModule__cont">
+                <figure class="c-articleModule__image" data-order="1"><a href="/articles/ASVC40P1HVC4UTFL011M.html?iref=comtop_Apital_05"><img data-src="https://www.asahicom.jp/articles/images/AS20261104001236_commL.jpg" alt="伊藤裕子さん=仙台市内" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
+                <div class="c-articleModule__txt">
+                    <h2 class="c-articleModule__title"><a href="/articles/ASVC40P1HVC4UTFL011M.html?iref=comtop_Apital_05">500円玉大から広がった脱毛症　家族に隠れ泣いた私、発信するまで</a></h2>
+                    <div class="c-articleModule__meta"><span class="c-note c-note--gray"><time datetime="2026-11-08T12:00:00+09:00" aria-label="2026-11-08T12:00:00+09:00">2026年11月8日 12時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料記事" oncontextmenu="return false"></figure></div>
 
                 </div>
             </div>
@@ -3214,358 +3214,4 @@ Amazonギフトカード<br class="u-sp">1,000円分が当たる！
 <div class="l-row__col3 p-listModule">
 <h4 class="p-listModule__header">
 <a href="https://www.asahi.com/rensai/list.html?id=401&iref=comtop_Rensai2_tag">
-<img data-src="https://www.asahicom.jp/rensai/images/genba_660x370.jpg" alt="現場へ！" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy">
-</a>
-</h4>
-<div class="p-listModule__body">
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVC57QN4VC5UTIL00NM.html?iref=comtop_Rensai2_01" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">被害だけでなく加害にも向き合う　日本で唯一の満蒙開拓平和記念館</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVC57QN4VC5UTIL00NM.html?iref=comtop_Rensai2_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261106000861_comm.jpg" alt="被害だけでなく加害にも向き合う　日本で唯一の満蒙開拓平和記念館" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVC57QN4VC5UTIL00NM.html?iref=comtop_Rensai2_01">被害だけでなく加害にも向き合う　日本で唯一の満蒙開拓平和記念館</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-11-09T16:00:00+09:00" aria-label="2026-11-09T16:00:00+09:00">2026年11月9日 16時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVBW0T0ZVBWUJUB00PM.html?iref=comtop_Rensai2_02" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">仮設住宅、「ホームセンターで買える材料で」　速くて大量供給可能に</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVBW0T0ZVBWUJUB00PM.html?iref=comtop_Rensai2_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261027001512_comm.jpg" alt="仮設住宅、「ホームセンターで買える材料で」　速くて大量供給可能に" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVBW0T0ZVBWUJUB00PM.html?iref=comtop_Rensai2_02">仮設住宅、「ホームセンターで買える材料で」　速くて大量供給可能に</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-10-30T16:00:00+09:00" aria-label="2026-10-30T16:00:00+09:00">2026年10月30日 16時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVBV2C2TVBVUJUB00NM.html?iref=comtop_Rensai2_03" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">今度は私が支える側に　10年前に被災した写真家　「一緒に仕事を」</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVBV2C2TVBVUJUB00NM.html?iref=comtop_Rensai2_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261026002867_comm.jpg" alt="今度は私が支える側に　10年前に被災した写真家　「一緒に仕事を」" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVBV2C2TVBVUJUB00NM.html?iref=comtop_Rensai2_03">今度は私が支える側に　10年前に被災した写真家　「一緒に仕事を」</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-10-29T16:00:00+09:00" aria-label="2026-10-29T16:00:00+09:00">2026年10月29日 16時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="l-row__col3 p-listModule">
-<h4 class="p-listModule__header">
-<a href="https://www.asahi.com/rensai/list.html?id=1535&iref=comtop_Rensai3_tag">
-<img data-src="https://www.asahicom.jp/images23/fbox/edit5/202303/anpokiki%EF%BC%88L%EF%BC%89.jpg" alt="読み解く　世界の安保危機　牧野愛博" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy">
-</a>
-</h4>
-<div class="p-listModule__body">
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVC6153SVC6UHBI007M.html?iref=comtop_Rensai3_01" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">量子AIは核抑止にどう影響するのか　「人間の判断に強い圧力も」</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVC6153SVC6UHBI007M.html?iref=comtop_Rensai3_01"><img data-src="https://www.asahicom.jp/articles/images/AS20261106001939_comm.jpg" alt="量子AIは核抑止にどう影響するのか　「人間の判断に強い圧力も」" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVC6153SVC6UHBI007M.html?iref=comtop_Rensai3_01">量子AIは核抑止にどう影響するのか　「人間の判断に強い圧力も」</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-11-09T11:00:00+09:00" aria-label="2026-11-09T11:00:00+09:00">2026年11月9日 11時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVBZ368MVBZUHBI01LM.html?iref=comtop_Rensai3_02" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">「女性も歴史の主役になれる」　済州4・3事件を描いたチ監督に聞く</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVBZ368MVBZUHBI01LM.html?iref=comtop_Rensai3_02"><img data-src="https://www.asahicom.jp/articles/images/AS20261030004140_comm.jpg" alt="「女性も歴史の主役になれる」　済州4・3事件を描いたチ監督に聞く" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVBZ368MVBZUHBI01LM.html?iref=comtop_Rensai3_02">「女性も歴史の主役になれる」　済州4・3事件を描いたチ監督に聞く</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-11-07T11:00:00+09:00" aria-label="2026-11-07T11:00:00+09:00">2026年11月7日 11時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-<div class="c-articleModule p-rensai__item">
-<a href="/articles/ASVC21JRZVC2UHBI00TM.html?iref=comtop_Rensai3_03" class="c-articleModule__link" tabindex="-1"><span aria-hidden="true">米軍の第2列島線後退論、「米政権に同調の声も」米元駐日武官の懸念</span></a>
-<div class="c-articleModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS"><a href="/articles/ASVC21JRZVC2UHBI00TM.html?iref=comtop_Rensai3_03"><img data-src="https://www.asahicom.jp/articles/images/AS20261102002151_comm.jpg" alt="米軍の第2列島線後退論、「米政権に同調の声も」米元駐日武官の懸念" class="lazyload landscape" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a></figure>
-<div class="c-articleModule__txt">
-<h2 class="c-articleModule__title"><a href="/articles/ASVC21JRZVC2UHBI00TM.html?iref=comtop_Rensai3_03">米軍の第2列島線後退論、「米政権に同調の声も」米元駐日武官の懸念</a></h2>
-<div class="c-articleModule__meta">
-<span class="c-note c-note--gray"><time datetime="2026-11-03T17:00:00+09:00" aria-label="2026-11-03T17:00:00+09:00">2026年11月3日 17時00分</time></span><figure class="c-icon c-icon--keyGold"><img src="//www.asahicom.jp/images/icon/top/icon__keyGold.svg" alt="有料会員記事" oncontextmenu="return false"></figure></div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="l-section p-footerAd">
-<!-- フッター上広告 -->
-<div class="l-section__container">
-<div class="l-section__body">
-<div class="l-row">
-<div class="l-row__col3 p-ad--infeed">
-<a href="https://www.asahi.com/ads/sozoku_vs/column/basic/01/?cid=chiki1">
-<div class="p-ad--infeed__text">
-<span class="c-iconText--pr">最低限知っておきたい「相続のキホン」とは？</span>
-</div>
-</a>
-</div>
-</div>
-</div>
-</div>
-
-</div>
-<div class="l-section p-relatedSiteArticle">
-						<!-- 関連サービス -->
-<div class="l-section__container">
-<div class="l-section__body">
-<div class="p-relatedSiteArticle__list">
-<div class="l-row">
-<div class="l-row__col3">
-<div class="c-articleModule p-relatedSiteModule">
-<a href="https://www.asahi.com/thinkcampus/?iref=comtop_Event_01" class="c-articleModule__link" tabindex="-1">
-<span aria-hidden="true">大学選びに役立つ最新ニュースを社会にお届け</span>
-</a>
-<div class="c-articleModule__cont p-relatedSiteModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS">
-<a href="https://www.asahi.com/thinkcampus/?iref=comtop_Event_01"><img data-src="https://www.asahi.com/images18/vertical_media/tc/230502_tc_kanren.jpg" alt="大学選びに役立つ最新ニュースを社会にお届け" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
-</figure>
-<div class="c-articleModule__txt">
-<div class="c-articleModule__genre p-relatedSiteModule__genre">
-<a href="https://www.asahi.com/thinkcampus/?iref=comtop_Event_01">朝日新聞Thinkキャンパス</a>
-</div>
-<h2 class="c-articleModule__title">
-<a href="https://www.asahi.com/thinkcampus/?iref=comtop_Event_01">大学選びに役立つ最新ニュースを社会にお届け</a>
-</h2>
-</div>
-</div>
-</div>
-</div>
-<div class="l-row__col3">
-<div class="c-articleModule p-relatedSiteModule">
-<a href="https://que.digital.asahi.com/question/?digital_top_service&iref=comtop_Event_02" class="c-articleModule__link" tabindex="-1">
-<span aria-hidden="true">多彩なイベント・企画やプレゼントをご用意しています</span>
-</a>
-<div class="c-articleModule__cont p-relatedSiteModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS">
-<a href="https://que.digital.asahi.com/question/?digital_top_service&iref=comtop_Event_02"><img data-src="https://www.asahicom.jp/images20/customerdb/idlogo.jpg" alt="多彩なイベント・企画やプレゼントをご用意しています" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
-</figure>
-<div class="c-articleModule__txt">
-<div class="c-articleModule__genre p-relatedSiteModule__genre">
-<a href="https://id.asahi.com/?iref=comtop_Event_02">朝日IDのサービス</a>
-</div>
-<h2 class="c-articleModule__title">
-<a href="https://que.digital.asahi.com/question/?digital_top_service&iref=comtop_Event_02">多彩なイベント・企画やプレゼントをご用意しています</a>
-</h2>
-</div>
-</div>
-</div>
-</div>
-<div class="l-row__col3">
-<div class="c-articleModule p-relatedSiteModule">
-<a href="https://www.asahi.com/culture/events/?iref=comtop_Event_03" class="c-articleModule__link" tabindex="-1">
-<span aria-hidden="true">多種多様な展覧会やイベント情報をお届けします！</span>
-</a>
-<div class="c-articleModule__cont p-relatedSiteModule__cont">
-<figure class="c-articleModule__image c-articleModule__image--squareS">
-<a href="https://www.asahi.com/culture/events/?iref=comtop_Event_03"><img data-src="https://www.asahicom.jp/event/ac.PNG" alt="多種多様な展覧会やイベント情報をお届けします！" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading="lazy"></a>
-</figure>
-<div class="c-articleModule__txt">
-<div class="c-articleModule__genre p-relatedSiteModule__genre">
-<a href="https://www.asahi.com/culture/events/?iref=comtop_Event_03">朝日新聞Arts & Culture</a>
-</div>
-<h2 class="c-articleModule__title">
-<a href="https://www.asahi.com/culture/events/?iref=comtop_Event_03">多種多様な展覧会やイベント情報をお届けします！</a>
-</h2>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-
-</div>
-<footer class="l-footer">
-
-<div class="l-footer__container l-footer__service">
-<div class="l-footer__header c-titleText c-titleText--borderGray">
-<h3 class="c-titleText__heading">朝日新聞社の関連サイト</h3>
-</div>
-<div class="l-footer__body">
-<div class="p-relatedSite">
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/re-ron/?iref=footer">Re:Ron</a></li>
-<li class="p-footerLinks__item">
-<a href="https://www.asahi.com/and/m/?iref=footer">&amp;M</a>
-<a href="https://www.asahi.com/and/w/?iref=footer">&amp;w</a>
-<a href="https://www.asahi.com/and/travel/?iref=footer">&amp;Travel</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/edua/?iref=footer">EduA</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/thinkcampus/?iref=footer">Thinkキャンパス</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/sensei-connect/?utm_source=asahidigifooter&utm_medium=content-text&iref=footer">先生コネクト</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/withplanet/?iref=footer">with Planet</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/sdgs/?iref=footer">朝日新聞SDGs ACTION！</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/withnews/?iref=footer">withnews</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/relife/?iref=footer">Reライフ.net</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item"><a href="https://japan.cnet.com/?iref=footer">CNET Japan</a></li>
-<li class="p-footerLinks__item"><a href="https://www.cnn.co.jp/?iref=comtop_footer">CNN.co.jp</a></li>
-<li class="p-footerLinks__item"><a href="https://www.huffingtonpost.jp/?iref=footer">ハフポスト日本版</a></li>
-<li class="p-footerLinks__item"><a href="https://www.buzzfeed.com/jp?iref=footer">BuzzFeed Japan</a></li>
-<li class="p-footerLinks__item"><a href="https://www.buzzfeed.com/jp/badge/kawaii?iref=footer">BuzzFeed Kawaii</a></li>
-<li class="p-footerLinks__item"><a href="https://www.buzzfeed.com/jp/badge/tastyjapan?iref=footer">Tasty Japan</a></li>
-<li class="p-footerLinks__item"><a href="https://dot.asahi.com/?iref=footer">AERA DIGITAL</a></li>
-<li class="p-footerLinks__item"><a href="https://moov.ooo/bouncy?iref=footer">bouncy</a></li>
-<li class="p-footerLinks__item"><a href="https://moov.ooo/?iref=footer">Moovoo</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/asagakuplus/?iref=footer">朝日学生新聞デジタルプラス</a></li>
-<li class="p-footerLinks__item"><a href="https://yasashii.asahi.com/?iref=footer">やさしい朝日新聞</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi-mullion.com/?iref=footer">朝日マリオン・コム</a></li>
-<li class="p-footerLinks__item"><a href="https://science.newtonpress.co.jp/?iref=footer">Newtonデジタル</a></li>
-<li class="p-footerLinks__item"><a href="https://sippo.asahi.com/?iref=footer">sippo</a></li>
-<li class="p-footerLinks__item"><a href="https://globe.asahi.com/?iref=footer">GLOBE＋</a></li>
-<li class="p-footerLinks__item"><a href="https://book.asahi.com/?iref=footer">好書好日</a></li>
-<li class="p-footerLinks__item"><a href="https://nakamaaru.asahi.com/?iref=footer">なかまぁる</a></li>
-<li class="p-footerLinks__item"><a href="https://4years.asahi.com/?iref=footer">４years.</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item"><a href="https://smbiz.asahi.com/?iref=footer">ツギノジダイ</a></li>
-<li class="p-footerLinks__item"><a href="https://souzoku.asahi.com/?iref=footer">相続会議</a></li>
-<li class="p-footerLinks__item"><a href="https://rikon.asahi.com/?iref=footer">離婚のカタチ</a></li>
-<li class="p-footerLinks__item"><a href="https://saimuseiri.asahi.com/?iref=footer">債務整理のとびら</a></li>
-<li class="p-footerLinks__item"><a href="https://kotsujiko.asahi.com/?iref=footer">交通事故の羅針盤</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item u-txtBold">各国語サイト</li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/ajw/?iref=footer">The Asahi Shimbun Asia&amp;Japan Watch</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/awd?iref=comtop_footer">Asahi Weekly</a></li>
-</ul>
-</div>
-</div>
-</div>
-<div class="l-footer__container l-footer__service">
-<div class="l-footer__header c-titleText c-titleText--borderGray">
-<h3 class="c-titleText__heading">朝日新聞社のサービス</h3>
-</div>
-<div class="l-footer__body">
-<div class="p-relatedService">
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item u-txtBold">イベント</li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/culture/events/?iref=footer">展覧会情報</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/sports/events/?iref=footer">スポーツイベント</a></li>
-<li class="p-footerLinks__item"><a href="https://a-portmirai.asahi.com/?iref=footer">A-portみらい</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item u-txtBold"><a href="https://manabu.asahi.com/?iref=footer"><span class="c-iconText c-iconText--lineArrow">教育</span></a></li>
-<li class="p-footerLinks__item"><a href="https://manabu.asahi.com/imatoki/?iref=footer">今解き教室</a></li>
-<li class="p-footerLinks__item"><a href="https://manabu.asahi.com/tensei/?iref=footer">天声人語書き写しノート</a></li>
-<li class="p-footerLinks__item"><a href="https://www.newskentei.jp/?iref=footer">ニュース検定</a></li>
-<li class="p-footerLinks__item"><a href="https://asahi.gakujo.ne.jp/?iref=footer">就活ニュースペーパー</a></li>
-<li class="p-footerLinks__item"><a href="https://www.oshihaku.jp/">おしごとはくぶつかん</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item u-txtBold">法人のお客様へ</li>
-<li class="p-footerLinks__item"><a href="http://www.asahi.com/information/db/?iref=footer">朝日新聞クロスサーチ（大学・公共図書館）</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/information/db/kensaku.html?iref=footer">朝日けんさくくん（小中高）</a></li>
-<li class="p-footerLinks__item"><a href="https://digital.asahi.com/houjin/?iref=footer">朝日新聞 デジタル版の法人契約</a></li>
-<li class="p-footerLinks__item"><a href="https://photoarchives.asahi.com/?iref=footer">朝日新聞フォトアーカイブ</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/information/haishin/?iref=footer">ニュース配信</a></li>
-</ul>
-<ul class="p-footerLinks">
-<li class="p-footerLinks__item u-txtBold">その他サービス</li>
-<li class="p-footerLinks__item"><a href="https://id.asahi.com/?iref=footer">朝日ID</a></li>
-<li class="p-footerLinks__item"><a href="https://info.asahi.com/asatike/?iref=footer">あさチケ</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/shimbun/medialab/arukiki/?iref=footer">アルキキ</a></li>
-<li class="p-footerLinks__item"><a href="https://dementiavr.asahi.com/?iref=footer">認知症フレンドリー講座</a></li>
-</ul>
-<ul class="p-footerLinks p-footerLinks--sub">
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/s-plus/?iref=footer">吹奏楽プラス</a></li>
-<li class="p-footerLinks__item"><a href="https://kojinren.com/?iref=footer">コジンレン</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/information/service/?iref=footer">デジタルサービス一覧</a></li>
-<li class="p-footerLinks__item"><a href="https://www.asahi.com/information/mobile/?iref=footer">モバイルサービス一覧</a></li>
-</ul>
-</div>
-</div>
-</div>
-<div class="l-footer__corporate l-footer__container l-footer__container--bgGray">
-<div class="p-footerSection">
-<h6 class="p-footerSection__header"><a href="https://www.asahi.com/corporate/?iref=footer">朝日新聞社から</a></h6>
-<ul class="p-footerSection__list">
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/guide/?iref=footer">会社案内</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/sustainability/?iref=footer">サステナビリティ</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahishimbun-saiyou.com/?iref=footer">採用情報</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/shimbun/chizai/?iref=footer">記事のご利用案内</a></li>
-<li class="p-footerSection__listItem"><a href="https://adv.asahi.com/?iref=footer">新聞広告ガイド</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/guide/outline/11210023?iref=footer">グループ企業</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/eservice/?iref=footer">朝日新聞社のサービス</a></li>
-<li class="p-footerSection__listItem"><a href="https://support.asahi.com/hc/ja?iref=footer">ご意見・お問い合わせ</a></li>
-</ul>
-</div>
-<div class="p-footerSection">
-<h6 class="p-footerSection__header">朝日新聞のデジタル版について</h6>
-<ul class="p-footerSection__list">
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/policy/?iref=footer">サイトポリシー</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/sitemap/?iref=footer">サイトマップ</a></li>
-<li class="p-footerSection__listItem"><a href="https://digital.asahi.com/info/guide/index09_10.html?iref=footer">利用規約</a></li>
-<li class="p-footerSection__listItem"><a href="https://adv.asahi.com/services/media?iref=footer">web広告ガイド</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/policy/link.html?iref=footer">リンク</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/privacy-portal/privacypolicy/?iref=footer">プライバシーポリシー</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/privacy-portal/accessdata/asadigi.html?iref=footer">利用者情報の外部送信</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/corporate/privacy-portal/?iref=footer">プライバシーポータル</a></li>
-<li class="p-footerSection__listItem"><a href="https://www.asahi.com/policy/copyright.html?iref=footer">著作権</a></li>
-</ul>
-</div>
-<div class="p-footerSection">
-<small class="p-footerSection__copy">朝日新聞のデジタル版に掲載の記事・写真の無断転載を禁じます。すべての内容は日本の著作権法並びに国際条約により保護されています。</small>
-<small class="p-footerSection__copy">Copyright &copy; The Asahi Shimbun Company. All rights reserved. No reproduction or republication without written permission.</small>
-</div>
-</div>
-
-</footer>
-</div><script>
-if ("loading" in HTMLImageElement.prototype) {
-		var images = document.querySelectorAll('img[loading="lazy"]');
-		var sources = document.querySelectorAll("source[data-srcset]");
-		sources.forEach(function (source) {
-				source.srcset = source.dataset.srcset;
-		});
-		images.forEach(function (img) {
-				img.src = img.dataset.src;
-		});
-} else {
-		var script = document.createElement("script");
-		script.src = "https://www.asahicom.jp/js/lazyload.js";
-		document.body.appendChild(script);
-}
-</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/object-fit-images/3.2.3/ofi.js"></script>
-<script>
-    objectFitImages('.c-articleModule__image img');
-    objectFitImages('.p-ad--infeed__img');
-</script>
-<!-- facebook宣言スクリプト BGN -->
-<div id="fb-root"></div>
-<script>
-	window.fbAsyncInit = function() {
-		FB.init({
-			appId : '137119773101625',
-			xfbml : true,
-			version : 'v7.0'
-		});
-	};
-	(function(d, s, id){
-		var js, fjs = d.getElementsByTagName(s)[0];
-		if (d.getElementById(id)) {return;}
-		js = d.createElement(s); js.id = id;
-		js.src = "//connect.facebook.net/ja_JP/sdk.js";
-		fjs.parentNode.insertBefore(js, fjs);
-	}(document, 'script', 'facebook-jssdk'));
-</script>
-<!-- facebook宣言スクリプト END -->
-
-<script type="text/javascript"  src="/2RcNab1e/Mhj/ZpJ/0rXXfBFEhl/G0OtNcm5QEic/IDJRUXc/EnITXiBL/O35Y?v=4db2116f-e58c-86ba-b447-674a8a5e1729" defer></script></body>
-</html>
+<img data-src="https://www.asahicom.jp/rensai/images/genba_660x370.jpg" alt="現場へ！" class="lazyload" oncontextmenu="return false" src="https://www.asahicom.jp/images/loading.jpg" data-sizes="auto" loading=

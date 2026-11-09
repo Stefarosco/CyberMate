@@ -13,12 +13,12 @@ Pragma: no-cache
 Expires: 0
 Content-Type: text/html
 Cache-Control: max-age=300
-Expires: Mon, 09 Nov 2026 11:57:20 GMT
-Date: Mon, 09 Nov 2026 11:52:20 GMT
+Expires: Mon, 09 Nov 2026 12:17:53 GMT
+Date: Mon, 09 Nov 2026 12:12:53 GMT
 Connection: keep-alive
-Set-Cookie: ak-inject-mpulse=false; expires=Mon, 09-Nov-2026 12:22:20 GMT; path=/
+Set-Cookie: ak-inject-mpulse=false; expires=Mon, 09-Nov-2026 12:42:53 GMT; path=/
 Alt-Svc: h3=":443"; ma=93600
 Strict-Transport-Security: max-age=15768000
-Server-Timing: ak_p; desc="1794225140642_399584540_293745177_16_20727_2_199_-";dur=1
+Server-Timing: ak_p; desc="1794226372453_399584540_298778379_14_16764_1_746_-";dur=1
 
 <body><div class="container"><div class="container-inner"><div class="main"><div class="main-inner"><h1>Access denied</h1><div class="error-content"><p>You don't have permission to access the page you requested.</p><p class="extra-info"><strong class="title">What is this page?</strong><br>The website you are visiting is protected.<br>For security reasons this page cannot be displayed.</p></div><div class="powered-by"><a class="logo" href="https://www.francemediasmonde.com" title="France Medias Monde" target="_blank">France <span class="red">▪</span> Medias <span class="blue">▪</span> Monde</a></div></div></div></div></div></body>

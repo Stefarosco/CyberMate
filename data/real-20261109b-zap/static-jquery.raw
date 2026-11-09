@@ -6,7 +6,7 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:55 GMT
+Date: Mon, 09 Nov 2026 12:16:04 GMT
 Content-Type: application/javascript; charset=utf-8
 Connection: keep-alive
 access-control-allow-origin: *
@@ -18,17 +18,17 @@ x-content-type-options: nosniff
 strict-transport-security: max-age=31536000; includeSubDomains; preload
 x-jsd-version: 3.7.1
 x-jsd-version-type: version
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=91rVuU7VPG%2B40Xkivkm5A7kxPA4c9s3dhgZTa%2BfoQZvouV79DS%2BFerqEMPuxrdWDEnh%2F1joaRTCa1iFiB8CUUf%2Fh3XyfSNt2w1Sl4yfpHUwoNgUkd8vC0GjyinLCch6S80I%3D"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=wgD3giTPmW2lgbllxkByHl0lo6y6L8EavABgRcUj5R0o%2Ff5h5RDJ2ZI9dxeJtZK%2B5MbCe8eEmTfWq5r88LOrRFKFmmnjNp402%2FR7DFlXNNx%2F88%2FBtOSOP6xD5J9yKduwwR4%3D"}]}
 etag: W/"6b35-5b57b6add7dee6e5"
 x-served-by: cache-fra-eddf8230039-FRA, cache-itm1220044-ITM
 x-cache: HIT, MISS
 vary: Accept-Encoding
 alt-svc: h3=":443"; ma=86400
 Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
-Age: 1091228
+Age: 1092497
 cf-cache-status: HIT
 Server: cloudflare
-CF-RAY: a57ca01de852afb2-NRT
+CF-RAY: a57cbf19d82a2375-NRT
 content-length: 87533
 
 /*! jQuery v3.7.1 | (c) OpenJS Foundation and other contributors | jquery.org/license */

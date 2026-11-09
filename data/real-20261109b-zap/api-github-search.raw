@@ -6,7 +6,7 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:54:37 GMT
+Date: Mon, 09 Nov 2026 12:15:46 GMT
 Content-Type: application/json; charset=utf-8
 Cache-Control: no-cache
 Vary: Accept,Accept-Encoding, Accept, X-Requested-With
@@ -27,13 +27,13 @@ X-RateLimit-Limit: 10
 X-RateLimit-Remaining: 9
 X-RateLimit-Used: 1
 X-RateLimit-Resource: search
-X-RateLimit-Reset: 1794225337
-Content-Length: 6507
-X-GitHub-Request-Id: CA64:241C8B:36A93:57D8F:6AF1B47C
+X-RateLimit-Reset: 1794226606
+X-GitHub-Request-Id: 4662:17F9C6:70A76:B43A5:6AF1B971
 x-github-edge-region: japaneast
+content-length: 6507
 
 {
-  "total_count": 5196,
+  "total_count": 5197,
   "incomplete_results": false,
   "items": [
     {

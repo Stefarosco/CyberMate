@@ -7,12 +7,13 @@ cache-control: no-cache
 
 HTTP/1.1 200 OK
 Server: nginx
-Date: Mon, 09 Nov 2026 11:54:23 GMT
+Date: Mon, 09 Nov 2026 12:15:29 GMT
 Content-Type: text/html; charset=utf-8
 Content-Length: 24640
 Connection: keep-alive
 Cache-Control: max-age=307
 Content-Security-Policy: form-action 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; script-src 'self'; default-src 'self'
+ETag: "4d1b009a49c87ebeb79c4f43054093ff"
 X-Content-Type-Options: nosniff
 Referrer-Policy: strict-origin
 Cross-Origin-Opener-Policy: same-origin

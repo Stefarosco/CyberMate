@@ -332,8 +332,27 @@ def _looks_like_har(data: bytes) -> bool:
     return isinstance(log, dict) and isinstance(log.get("entries"), list)
 
 
+_HTTP_START_LINE_RE = re.compile(
+    r"(?m)^[ \t]*(?:[A-Z]{3,10}[ \t]+\S+[ \t]+HTTP/\d\.\d|HTTP/\d\.\d[ \t]+\d{3})"
+)
+
+
 def _looks_like_burp(text: str) -> bool:
-    return "<items" in text or re.search(r"<item[\s>]", text) is not None
+    """只认「第一条 HTTP 起始行之前」出现的 ``<items`` / ``<item``。
+
+    N11（真实语料跑出来）：原实现是**全文任意位置**匹配 ``<item``，而格式识别顺序是
+    ``har → legacy → burp → curl → raw``。于是响应正文里含 ``<item`` 的**正常抓包**
+    （RSS/Atom/XML API，或带 ``<item>`` 的 HTML）会被判成 Burp XML 导出，整份文件被丢给
+    ``ET.fromstring`` 炸掉 —— 实测 ``api-httpbin-xml``、``news-lefigaro`` 共 4 份解析失败。
+
+    真 Burp 导出是纯 XML，``<items>`` 在第一条 HTTP 起始行之前（请求行即便以 CDATA
+    形式出现，也一定在 ``<items>`` 之后），所以按「起始行之前」截断不会误伤。
+    """
+    head = text
+    match = _HTTP_START_LINE_RE.search(text)
+    if match:
+        head = text[: match.start()]
+    return "<items" in head or re.search(r"<item[\s>]", head) is not None
 
 
 def _looks_like_curl(text: str) -> bool:

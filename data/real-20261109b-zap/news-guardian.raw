@@ -11,14 +11,14 @@ Content-Length: 0
 Retry-After: 0
 Location: /international
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:51:50 GMT
+Date: Mon, 09 Nov 2026 12:12:14 GMT
 X-Robots-Tag: bingbot: noarchive
 Set-Cookie: gu_client_ab_tests=; path=/; max-age=0
-Set-Cookie: gu_client_ab_tests=growth-auxia-banner:variant,commercial-spacefinder-highvalue-sections-set2:variant; path=/; max-age=2592000; domain=.theguardian.com; Secure
+Set-Cookie: gu_client_ab_tests=commercial-spacefinder-highvalue-sections-aus-nz:control,growth-auxia-banner:control,commercial-spacefinder-highvalue-sections-set2:control; path=/; max-age=2592000; domain=.theguardian.com; Secure
 Set-Cookie: gu_v2_mvt_id=; path=/; max-age=0
-Set-Cookie: gu_v2_mvt_id=853; path=/; expires=Sun, 07 Feb 2027 11:51:50 GMT; domain=.theguardian.com; Secure
-Set-Cookie: GU_mvt_id=828359; expires=Sun, 07 Feb 2027 11:51:50 GMT; path=/; domain=.theguardian.com; Secure
-X-Timer: S1794225111.849885,VS0,VE1
+Set-Cookie: gu_v2_mvt_id=16; path=/; expires=Sun, 07 Feb 2027 12:12:14 GMT; domain=.theguardian.com; Secure
+Set-Cookie: GU_mvt_id=953129; expires=Sun, 07 Feb 2027 12:12:14 GMT; path=/; domain=.theguardian.com; Secure
+X-Timer: S1794226334.481017,VS0,VE1
 Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
 X-Frame-Options: SAMEORIGIN
 X-XSS-Protection: 1; mode=block
@@ -29,7 +29,7 @@ Feature-Policy: camera 'none'; microphone 'none'; midi 'none'; geolocation 'none
 Permissions-Policy: camera=(), microphone=(), midi=(), geolocation=(), interest-cohort=(), clipboard-read=(), unload=()
 X-GU-Edition: int
 Age: 0
-X-Request-Id: 90f98fdd-e28e-4229-8882-605feb5f8900
+X-Request-Id: a0905624-8495-4265-bd0e-34c88a9187fb
 Cache-Control: max-age=0
 Set-Cookie: GU_geo_country=JP; path=/; Secure
 alt-svc: h3=":443";ma=86400,h3-29=":443";ma=86400,h3-27=":443";ma=86400

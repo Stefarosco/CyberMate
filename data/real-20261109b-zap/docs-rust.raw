@@ -14,15 +14,15 @@ Location: https://rust-lang.org/
 X-GitHub-Request-Id: A74C:352CA:618029:693739:6AF1ADC2
 x-github-edge-region: japaneast
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:53:03 GMT
+Date: Mon, 09 Nov 2026 12:13:59 GMT
 Via: 1.1 varnish
-Age: 1629
-X-Served-By: cache-nrt-rjtf7700057-NRT
+Age: 2885
+X-Served-By: cache-nrt-rjtf7700087-NRT
 X-Cache: HIT
 X-Cache-Hits: 1
-X-Timer: S1794225183.313435,VS0,VE2
+X-Timer: S1794226440.604800,VS0,VE1
 Vary: Accept-Encoding
-X-Fastly-Request-ID: 3798c767e3f3c3b5c3c85c0cb78e2becd5e11a37
+X-Fastly-Request-ID: 014f0c45abbdd18ccde2fd64e2847fb11a34b810
 
 <html>
 <head><title>301 Moved Permanently</title></head>

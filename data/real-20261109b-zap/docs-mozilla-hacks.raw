@@ -6,11 +6,12 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:53:24 GMT
+Date: Mon, 09 Nov 2026 12:14:22 GMT
 Content-Type: text/html; charset=UTF-8
 Connection: keep-alive
 Server: cloudflare
-cf-cache-status: DYNAMIC
+set-cookie: __cf_bm=3xQVEn7A20wrx6TOFRMJx0saoPYWEx5dAxUUmJag.Xo-1794226461.774107-1.0.1.1-L5y7xkQWkfLDjasZrvcDDZhPHIDLgrMHWgql.ZxXTL1lOi3tH5mQ.Vac4NsPhpfR12FsC3LPbBeumjaGn14RGq1HIFSorthmyun5AeMiIJTVqR.6ENOR_knBI8nMkvcY; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=hacks.mozilla.org; Expires=Mon, 09 Nov 2026 12:44:22 GMT
+set-cookie: _cfuvid=JkRPK7AqxZB.8eqW6zTUmlvcptlfX3JNERLP9fTb_Rs-1794226461.774107-1.0.1.1-CBswFUear_3Njma3epxBxVR2Ms__BSnZI9gDoZmkFx4; HttpOnly; SameSite=None; Secure; Path=/; Domain=hacks.mozilla.org
 Vary: Accept-Encoding
 Vary: Accept-Encoding,Cookie
 Link: <https://hacks.mozilla.org/wp-json/>; rel="https://api.w.org/"
@@ -19,12 +20,11 @@ Link: <https://hacks.mozilla.org/>; rel=shortlink
 X-Powered-By: WP Engine
 X-Cacheable: SHORT
 Cache-Control: max-age=600, must-revalidate
-X-Cache: HIT: 28
+X-Cache: HIT: 19
 X-Cache-Group: normal
-set-cookie: __cf_bm=RdGMj.eV4QgdBjcVHueLISZmSDJMKScmybXxnLvhC1s-1794225203.9810686-1.0.1.1-ylr6iNz4PugbvncZRcYf8s_9ENGNu8ITHc2s0OA6h.3HiW3FUVJXaGJSy6Hfk.OJBd_rKnKwCQxZYRyDJliDj3OxzY_k9Ermzdk1.m9URzXD7tPYeEN3HM0_sLF9T7Um; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=hacks.mozilla.org; Expires=Mon, 09 Nov 2026 12:23:24 GMT
-set-cookie: _cfuvid=rSR3nKD23COO9DCOb.Qh8my8beguizhNqDY2hIYXWm8-1794225203.9810686-1.0.1.1-yMgcJt6aVt7y8by8cz5D3k7.zgZdkC5BJqrlOGuuf4Y; HttpOnly; SameSite=None; Secure; Path=/; Domain=hacks.mozilla.org
 X-Frame-Options: SAMEORIGIN
-CF-RAY: a57c9de4dd54e38e-NRT
+cf-cache-status: DYNAMIC
+CF-RAY: a57cbc9a1bb3e38f-NRT
 alt-svc: h3=":443"; ma=86400
 content-length: 43707
 

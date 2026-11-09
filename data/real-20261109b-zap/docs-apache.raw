@@ -16,12 +16,12 @@ Content-Security-Policy: default-src 'self' data: blob: 'unsafe-inline' 'unsafe-
 Content-Type: text/html
 Via: 1.1 varnish, 1.1 varnish
 Accept-Ranges: bytes
-Age: 9568
-Date: Mon, 09 Nov 2026 11:53:09 GMT
-X-Served-By: cache-hel1410030-HEL, cache-nrt-rjtt7900059-NRT
+Age: 10824
+Date: Mon, 09 Nov 2026 12:14:05 GMT
+X-Served-By: cache-hel1410030-HEL, cache-nrt-rjtt7900047-NRT
 X-Cache: HIT, HIT
 X-Cache-Hits: 13, 0
-X-Timer: S1794225189.073094,VS0,VE2
+X-Timer: S1794226445.317857,VS0,VE2
 Vary: Accept-Encoding
 Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
 

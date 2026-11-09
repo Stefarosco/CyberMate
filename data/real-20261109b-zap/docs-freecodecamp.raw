@@ -6,14 +6,14 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 200 OK
-Date: Mon, 09 Nov 2026 11:53:20 GMT
+Date: Mon, 09 Nov 2026 12:14:17 GMT
 Content-Type: text/html; charset=utf-8
 Connection: keep-alive
 Server: cloudflare
 content-disposition: inline; filename="index.html"
 Server-Timing: cfCacheStatus;desc="DYNAMIC"
-Server-Timing: cfEdge;dur=7,cfOrigin;dur=479
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=6Nz1IU%2BQ%2FakikRbgqpQV0mjGVAMusTzGeFLEcUOXEzIuCD%2F9eDFwGqmBnE06%2Bz5MZm7Wa6cRIK6okMgo5E9x5N0JNQJKL7wvJynCaqa7yTe9GZnmQb3MOVkqHJKEyUS9tkM328ny"}]}
+Server-Timing: cfEdge;dur=9,cfOrigin;dur=477
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=RQ4CkwpCx5s%2FSxRGcFa9yzt1GRAux%2Bohg8srO9V8WPkubXDNI%2FxyhLIjaZSTBmzBTKG5E9YBRm9FlWqu5dg10KmGZMrhKjFuwS4CioeGcLX%2BhEKK8yAdNEOq%2FOJ9fFSoBtFu0ZqM"}]}
 Cache-Control: public, max-age=0, must-revalidate
 vary: Accept-Encoding
 Speculation-Rules: "/cdn-cgi/speculation"
@@ -25,7 +25,7 @@ content-security-policy: default-src 'self' http: https: data: blob: 'unsafe-inl
 strict-transport-security: max-age=31536000; includeSubDomains; preload
 cf-cache-status: DYNAMIC
 Nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
-CF-RAY: a57c9dcc5e63aef2-NRT
+CF-RAY: a57cbc7d5ccfd861-NRT
 alt-svc: h3=":443"; ma=86400
 content-length: 8608
 

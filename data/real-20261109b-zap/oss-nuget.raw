@@ -9,15 +9,15 @@ HTTP/1.1 200 OK
 Cache-Control: private
 Content-Type: text/html; charset=utf-8
 Access-Control-Expose-Headers: Request-Context
-Set-Cookie: ARRAffinity=5f558ef6537f8a1523c03ea21bbba689898b85af71cf71efb11252412bae3e80;Path=/;HttpOnly;Secure;Domain=www.nuget.org
-Set-Cookie: ARRAffinitySameSite=5f558ef6537f8a1523c03ea21bbba689898b85af71cf71efb11252412bae3e80;Path=/;HttpOnly;SameSite=None;Secure;Domain=www.nuget.org
+Set-Cookie: ARRAffinity=800f6814926ff6c198d73000269c81f27eb8e0177ec7483508e3d43072f97f56;Path=/;HttpOnly;Secure;Domain=www.nuget.org
+Set-Cookie: ARRAffinitySameSite=800f6814926ff6c198d73000269c81f27eb8e0177ec7483508e3d43072f97f56;Path=/;HttpOnly;SameSite=None;Secure;Domain=www.nuget.org
 Strict-Transport-Security: max-age=31536000; includeSubDomains
-Content-Security-Policy-Report-Only: default-src 'self' 'nonce-lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg=' 'strict-dynamic' https:; script-src 'nonce-lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='  'sha512-gU7kztaQEl7SHJyraPfZLQCNnrKdaQi5ndOyt4L4UPL/FHDd/uB9Je6KDARIqwnNNE27hnqoWLBq+Kpe4iHfeQ==' 'sha512-DXYctkkhmMYJ4vYp4Dm6jprD4ZareZ7ud/d9mGCKif/Dt3FnN95SjogHvwKvxXHoMAAkZX6EO6ePwpDIR1Y8jw==' 'sha512-mz4SrGyk+dtPY9MNYOMkD81gp8ajViZ4S0VDuM/Zqg40cg9xgIBYSiL5fN79Htbz4f2+uR9lrDO6mgcjM+NAXA==' 'sha512-pnt8OPBTOklRd4/iSW7msOiCVO4uvffF17Egr3c7AaN0h3qFnSu7L6UmdZJUCednMhhruTLRq7X9WbyAWNBegw=='  'strict-dynamic' https:; font-src 'self' https://res-1.cdn.office.net/files/fabric-cdn-prod_20221201.001/assets/fonts/ https://res-1.cdn.office.net/files/fabric-cdn-prod_20221201.001/assets/icons/ 'nonce-lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='; base-uri 'none'; form-action 'self' 'nonce-lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='; style-src 'self' 'nonce-lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='; report-uri ; object-src 'none'; frame-ancestors 'none';
+Content-Security-Policy-Report-Only: default-src 'self' 'nonce-aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo=' 'strict-dynamic' https:; script-src 'nonce-aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='  'sha512-gU7kztaQEl7SHJyraPfZLQCNnrKdaQi5ndOyt4L4UPL/FHDd/uB9Je6KDARIqwnNNE27hnqoWLBq+Kpe4iHfeQ==' 'sha512-DXYctkkhmMYJ4vYp4Dm6jprD4ZareZ7ud/d9mGCKif/Dt3FnN95SjogHvwKvxXHoMAAkZX6EO6ePwpDIR1Y8jw==' 'sha512-mz4SrGyk+dtPY9MNYOMkD81gp8ajViZ4S0VDuM/Zqg40cg9xgIBYSiL5fN79Htbz4f2+uR9lrDO6mgcjM+NAXA==' 'sha512-pnt8OPBTOklRd4/iSW7msOiCVO4uvffF17Egr3c7AaN0h3qFnSu7L6UmdZJUCednMhhruTLRq7X9WbyAWNBegw=='  'strict-dynamic' https:; font-src 'self' https://res-1.cdn.office.net/files/fabric-cdn-prod_20221201.001/assets/fonts/ https://res-1.cdn.office.net/files/fabric-cdn-prod_20221201.001/assets/icons/ 'nonce-aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='; base-uri 'none'; form-action 'self' 'nonce-aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='; style-src 'self' 'nonce-aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='; report-uri ; object-src 'none'; frame-ancestors 'none';
 X-XSS-Protection: 1; mode=block
 Request-Context: appId=cid-v1:338f6804-b1a9-4fe3-bba7-c93064e7ae7b
 X-Frame-Options: deny
 X-Content-Type-Options: nosniff
-Date: Mon, 09 Nov 2026 11:54:33 GMT
+Date: Mon, 09 Nov 2026 12:15:43 GMT
 content-length: 16846
 
 <!DOCTYPE html>
@@ -53,7 +53,7 @@ content-length: 16846
     <link href="/Content/gallery/css/bootstrap.min.css" rel="stylesheet"/>
 
 
-    <script nonce="lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg=">
+    <script nonce="aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo=">
         // Check the browser preferred color scheme
         const prefersDarkMode = window.matchMedia("(prefers-color-scheme: dark)").matches;
         const defaultTheme = prefersDarkMode ? "dark" : "light";
@@ -387,21 +387,21 @@ content-length: 16846
         Built on HEAD Link: https://www.github.com/NuGet/NuGetGallery/tree/HEAD
         Built on 2026-10-15T00:23:15.1264140+00:00
     Deployment label: PROD-USNC.ASE-5.0.0-main-15692112
-    You are on d16dv40001HS.
+    You are on d16dv40001JK.
 -->
 
 </footer>
 
-        <script src="https://wcpstatic.microsoft.com/mscc/lib/v2/wcp-consent.js" nonce="lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg="></script>
+        <script src="https://wcpstatic.microsoft.com/mscc/lib/v2/wcp-consent.js" nonce="aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo="></script>
 
-    <script src="/Scripts/gallery/site.min.js?v=9352ShibzZ-oY8G2paDIJFoRoTrWghNF7YlXi2tc4d01" nonce='lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='></script>
+    <script src="/Scripts/gallery/site.min.js?v=9352ShibzZ-oY8G2paDIJFoRoTrWghNF7YlXi2tc4d01" nonce='aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='></script>
 
     
-    <script type="text/javascript" nonce="lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg=">
+    <script type="text/javascript" nonce="aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo=">
         var feedbackUrl = "/account/sendfeedback";
         var changeMultiFactorAuthenticationUrl = "/account/changeMultiFactorAuthentication";
     </script>
-    <script src="/Scripts/gallery/page-home.min.js?v=49avs5MpLWP-MC3EThOG_qqrwX9Dm7HC9pEs04f_DmU1" nonce='lWC5g9zezf5D4z9nSLG2B4whG0b+zvc5VOWlngrduwg='></script>
+    <script src="/Scripts/gallery/page-home.min.js?v=49avs5MpLWP-MC3EThOG_qqrwX9Dm7HC9pEs04f_DmU1" nonce='aPUKAgqj3kOMoj7bW+VW3r62p+fvVPSsB2Hhr8bhfIo='></script>
 
 
 </body>

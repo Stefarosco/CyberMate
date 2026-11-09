@@ -6,15 +6,15 @@ pragma: no-cache
 cache-control: no-cache
 
 HTTP/1.1 301 Moved Permanently
-Date: Mon, 09 Nov 2026 11:53:54 GMT
+Date: Mon, 09 Nov 2026 12:14:57 GMT
 Content-Type: text/html; charset=UTF-8
 Content-Length: 167
 Connection: keep-alive
 Location: https://www.zoom.com/
-Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=1sqbGS8o8J9N6H4KtGxI6fR4hNWAxerAMUDButagDRfvWsScorGMoZR%2B1E0fTaHd9gflLp2Sq4GINnEAmTpziKazXP5lSkuNo1gvwdR5xMPbSeI2v%2FQRai0%3D"}]}
+Report-To: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=nC1OSqxVFsTYxYTw2%2Bs5To4n51NrwZ9I6xVkgl%2B403Rvb9Iz%2FhT4rLBDcx1xZiooEMKUe05N9VN%2FWk4eL5rrt0WPpUoJ7T4pl4U5Rb%2F%2FA67P44p%2Fhue8nS0%3D"}]}
 Nel: {"report_to":"cf-nel","success_fraction":0.01,"max_age":604800}
 Server: cloudflare
-CF-RAY: a57c9ea32c4fd576-NRT
+CF-RAY: a57cbd7aec0ed5cb-NRT
 alt-svc: h3=":443"; ma=86400
 
 <html>

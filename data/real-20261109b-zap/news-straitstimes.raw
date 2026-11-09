@@ -12,13 +12,14 @@ Server: CloudFront
 Date: Mon, 09 Nov 2026 08:08:34 GMT
 Location: /global
 Cache-Control: max-age=86400
-Via: 1.1 cfb721466a66fb59bbdb29daa0d1d676.cloudfront.net (CloudFront)
+Via: 1.1 9db748920df3be4e382ffbf5e6ae7e84.cloudfront.net (CloudFront)
 Alt-Svc: h3=":443"; ma=86400
-Age: 13439
+Age: 14685
 X-XSS-Protection: 1; mode=block
 Referrer-Policy: strict-origin-when-cross-origin
 X-Content-Type-Options: nosniff
 Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+Server-Timing: cdn-cache-hit,cdn-pop;desc="NRT12-P6",cdn-rid;desc="AAONVxuvXio8BJR5xT8DQuMBRAUklAMTN32kX5mhQ-_Uz4Uq0t7KfA==",cdn-hit-layer;desc="EDGE",cdn-downstream-fbl;dur=20
 set-cookie: auth_status=NOT_AUTHENTICATED; Max-Age=300; Path=/; Secure; SameSite=Lax
 set-cookie: mySPHUserType=y-anoy; Max-Age=5184000; Path=/; Secure; SameSite=Lax
 set-cookie: visitorcat=1; Max-Age=5184000; Path=/; Secure; SameSite=Lax
@@ -38,5 +39,5 @@ Access-Control-Allow-Credentials: true
 Vary: Cookie
 X-Cache: Hit from cloudfront
 X-Amz-Cf-Pop: NRT12-P6
-X-Amz-Cf-Id: Y8NHwNaj41naSF1iU0ofJunBLKwsItsUunGT66xOl--MxxpYFAJvhQ==
+X-Amz-Cf-Id: AAONVxuvXio8BJR5xT8DQuMBRAUklAMTN32kX5mhQ-_Uz4Uq0t7KfA==
 

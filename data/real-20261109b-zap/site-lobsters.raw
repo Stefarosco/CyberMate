@@ -8,14 +8,14 @@ cache-control: no-cache
 HTTP/1.1 200 OK
 Accept-Ranges: bytes
 Alt-Svc: h3=":443"; ma=2592000
-Content-Length: 55365
+Content-Length: 55284
 Content-Security-Policy: default-src 'none'; img-src 'self' data:; script-src 'self' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'
 Content-Type: text/html; charset=utf-8
-Etag: "dmqnrkcnvypk-16px"
-Last-Modified: Mon, 09 Nov 2026 11:54:00 GMT
+Etag: "dmqo6vmt87lq-16no"
+Last-Modified: Mon, 09 Nov 2026 12:14:00 GMT
 Strict-Transport-Security: max-age=31536000
 Vary: Accept-Encoding
-Date: Mon, 09 Nov 2026 11:54:10 GMT
+Date: Mon, 09 Nov 2026 12:15:16 GMT
 
 <!doctype html>
 <html lang="en" >
@@ -46,14 +46,14 @@ Date: Mon, 09 Nov 2026 11:54:10 GMT
     <script src="/application.js" type="module"></script>
 
   <meta name="csrf-param" content="authenticity_token">
-<meta name="csrf-token" content="jzptAMI36wBNhVZOq3mbCWuKkv29QWtp5YKUgsMkaQqB3ihoZyaD6iOio9uxj8zdNDlPPaSGuzDQ_Gsx0FzRGA">
+<meta name="csrf-token" content="cEH69yGsuZkbX1btTBsqv5RK5_ZMPxV1EyA4VXRrEMWLT8_5cBr24ipsakQSPFWpPOwwbej9s8UY_Qz2K3_1Cg">
     <link rel="alternate" type="application/rss+xml"
       title="RSS 2.0" href="https://lobste.rs/rss">
     <link rel="alternate" type="application/rss+xml"
       title="Comments - RSS 2.0"
       href="https://lobste.rs/comments.rss">
   <meta name="robots" content="noai, noimageai">
-    <script type="speculationrules" nonce="fE7HstBmITF6a6Nsz62KWg==">
+    <script type="speculationrules" nonce="DAC5JQq6froN0pePzKfatg==">
       {
         "prefetch": [
           {
@@ -111,7 +111,7 @@ class="story
 ">
 <div class="story_liner h-entry">
   <div class="voters">
-    <a class="upvoter" href="/login">39</a>
+    <a class="upvoter" href="/login">40</a>
   </div>
   <div class="details">
     <h2 class="link h-cite u-repost-of">
@@ -169,7 +169,7 @@ class="story
 ">
 <div class="story_liner h-entry">
   <div class="voters">
-    <a class="upvoter" href="/login">32</a>
+    <a class="upvoter" href="/login">36</a>
   </div>
   <div class="details">
     <h2 class="link h-cite u-repost-of">
@@ -565,6 +565,68 @@ class="story
 </li>
 
 
+<li id="story_umsitb" data-shortid="umsitb"
+class="story 
+
+
+
+
+">
+<div class="story_liner h-entry">
+  <div class="voters">
+    <a class="upvoter" href="/login">17</a>
+  </div>
+  <div class="details">
+    <h2 class="link h-cite u-repost-of">
+        <a class="u-url" href="/s/umsitb/what_can_i_realistically_do_with_local_ai" rel="ugc noreferrer">What can I realistically do with local AI on a Mac mini M5 Pro (48GB)?</a>
+    </h2>
+      <a
+        aria-label="Description text for: What can I realistically do with local AI on a Mac mini M5 Pro (48GB)?"
+        class="description_present"
+        title="I just got a Mac mini with an M5 Pro (base CPU config) and 48GB of unified memory. I want to run as much AI locally as makes sense, but it&#39;s hard to separate what actually works day to day from benchmark hype.
+
+What I&#39;d like to do:
+
+- Coding: autocomplete and agentic workflows with local models
+- Image generation
+- Anything else genuinely useful: transcription, RAG over my notes, etc.
+
+Questions:
+
+1. Which models and quantizations fit comfortably in 48GB and are actually usable, not..."
+        href="/s/umsitb/what_can_i_realistically_do_with_local_ai">&#x2636;</a>
+      
+<ul class="tags" aria-label="Tags">
+    <li><a aria-label="Tag ask" class="tag tag_ask tag_is_media" title="Ask Lobsters" href="/t/ask">ask</a></li>
+    <li><a aria-label="Tag ai" class="tag tag_ai" title="Developing artificial intelligence, machine learning, LLMs." href="/t/ai">ai</a></li>
+    <li><a aria-label="Tag mac" class="tag tag_mac" title="Apple macOS" href="/t/mac">mac</a></li>
+</ul>
+
+
+
+
+    <div class="byline">
+      <a tabindex="-1" aria-hidden="true" href="/~napolux"><img srcset="/avatars/napolux-16.png 1x, /avatars/napolux-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/napolux-16.png" width="16" height="16"></a>
+          <span> authored by </span>
+        <a class="u-author h-card user_is_author" href="/~napolux">napolux</a> 
+
+        <time title="2026-11-08 11:07:51" datetime="2026-11-08 11:07:51" data-at-unix="1794157671">2026-11-08 11:07:51</time>
+
+          <span class="comments_label">
+            <span aria-hidden="true"> | </span>
+            <a href="/s/umsitb/what_can_i_realistically_do_with_local_ai">
+                9 comments
+            </a>
+          </span>
+    </div>
+  </div>
+</div>
+<a href="/s/umsitb/what_can_i_realistically_do_with_local_ai" class="mobile_comments " style="display: none;">
+  <span>9</span>
+</a>
+</li>
+
+
 <li id="story_zozcwa" data-shortid="zozcwa"
 class="story 
 
@@ -619,6 +681,64 @@ class="story
 </div>
 <a href="/s/zozcwa/virtualized_redox_from_virtio_fs_cloud" class="mobile_comments zero" style="display: none;">
   <span>0</span>
+</a>
+</li>
+
+
+<li id="story_za1r6h" data-shortid="za1r6h"
+class="story 
+
+
+
+
+">
+<div class="story_liner h-entry">
+  <div class="voters">
+    <a class="upvoter" href="/login">7</a>
+  </div>
+  <div class="details">
+    <h2 class="link h-cite u-repost-of">
+        <a class="u-url" href="https://medium.com/@pia.fak.sunnanbo/i-hate-pull-requests-17836dd3cc38" rel="ugc noreferrer">I Dislike Pull Requests (2020)</a>
+    </h2>
+      
+<ul class="tags" aria-label="Tags">
+    <li><a aria-label="Tag practices" class="tag tag_practices" title="Development and team practices" href="/t/practices">practices</a></li>
+</ul>
+
+
+        <a class="domain" href="/origins/medium.com%2Fpia.fak.sunnanbo">medium.com/pia.fak.sunnanbo</a>
+
+
+    <div class="byline">
+      <a tabindex="-1" aria-hidden="true" href="/~AccidentallyInvited"><img srcset="/avatars/AccidentallyInvited-16.png 1x, /avatars/AccidentallyInvited-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/AccidentallyInvited-16.png" width="16" height="16"></a>
+          <span> via </span>
+        <a class="u-author h-card" href="/~AccidentallyInvited">AccidentallyInvited</a> 
+
+        <time title="2026-11-08 17:10:34" datetime="2026-11-08 17:10:34" data-at-unix="1794179434">2026-11-08 17:10:34</time>
+
+          <span aria-hidden="true"> | </span>
+          
+<details class="caches" name="caches">
+  <summary>caches</summary>
+  <ul>
+    <li><a href="https://web.archive.org/web/3/https%3A%2F%2Fmedium.com%2F%40pia.fak.sunnanbo%2Fi-hate-pull-requests-17836dd3cc38">Archive.org</a></li>
+    <li><a href="https://ghostarchive.org/search?term=https%3A%2F%2Fmedium.com%2F%40pia.fak.sunnanbo%2Fi-hate-pull-requests-17836dd3cc38">Ghostarchive</a></li>
+  </ul>
+</details>
+
+
+
+          <span class="comments_label">
+            <span aria-hidden="true"> | </span>
+            <a href="/s/za1r6h/i_dislike_pull_requests_2020">
+                9 comments
+            </a>
+          </span>
+    </div>
+  </div>
+</div>
+<a href="/s/za1r6h/i_dislike_pull_requests_2020" class="mobile_comments " style="display: none;">
+  <span>9</span>
 </a>
 </li>
 
@@ -682,68 +802,6 @@ class="story
 </li>
 
 
-<li id="story_umsitb" data-shortid="umsitb"
-class="story 
-
-
-
-
-">
-<div class="story_liner h-entry">
-  <div class="voters">
-    <a class="upvoter" href="/login">17</a>
-  </div>
-  <div class="details">
-    <h2 class="link h-cite u-repost-of">
-        <a class="u-url" href="/s/umsitb/what_can_i_realistically_do_with_local_ai" rel="ugc noreferrer">What can I realistically do with local AI on a Mac mini M5 Pro (48GB)?</a>
-    </h2>
-      <a
-        aria-label="Description text for: What can I realistically do with local AI on a Mac mini M5 Pro (48GB)?"
-        class="description_present"
-        title="I just got a Mac mini with an M5 Pro (base CPU config) and 48GB of unified memory. I want to run as much AI locally as makes sense, but it&#39;s hard to separate what actually works day to day from benchmark hype.
-
-What I&#39;d like to do:
-
-- Coding: autocomplete and agentic workflows with local models
-- Image generation
-- Anything else genuinely useful: transcription, RAG over my notes, etc.
-
-Questions:
-
-1. Which models and quantizations fit comfortably in 48GB and are actually usable, not..."
-        href="/s/umsitb/what_can_i_realistically_do_with_local_ai">&#x2636;</a>
-      
-<ul class="tags" aria-label="Tags">
-    <li><a aria-label="Tag ask" class="tag tag_ask tag_is_media" title="Ask Lobsters" href="/t/ask">ask</a></li>
-    <li><a aria-label="Tag ai" class="tag tag_ai" title="Developing artificial intelligence, machine learning, LLMs." href="/t/ai">ai</a></li>
-    <li><a aria-label="Tag mac" class="tag tag_mac" title="Apple macOS" href="/t/mac">mac</a></li>
-</ul>
-
-
-
-
-    <div class="byline">
-      <a tabindex="-1" aria-hidden="true" href="/~napolux"><img srcset="/avatars/napolux-16.png 1x, /avatars/napolux-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/napolux-16.png" width="16" height="16"></a>
-          <span> authored by </span>
-        <a class="u-author h-card user_is_author" href="/~napolux">napolux</a> 
-
-        <time title="2026-11-08 11:07:51" datetime="2026-11-08 11:07:51" data-at-unix="1794157671">2026-11-08 11:07:51</time>
-
-          <span class="comments_label">
-            <span aria-hidden="true"> | </span>
-            <a href="/s/umsitb/what_can_i_realistically_do_with_local_ai">
-                8 comments
-            </a>
-          </span>
-    </div>
-  </div>
-</div>
-<a href="/s/umsitb/what_can_i_realistically_do_with_local_ai" class="mobile_comments " style="display: none;">
-  <span>8</span>
-</a>
-</li>
-
-
 <li id="story_vtjjbc" data-shortid="vtjjbc"
 class="story 
 
@@ -799,64 +857,6 @@ class="story
 </div>
 <a href="/s/vtjjbc/what_s_new_node_js_27" class="mobile_comments zero" style="display: none;">
   <span>0</span>
-</a>
-</li>
-
-
-<li id="story_za1r6h" data-shortid="za1r6h"
-class="story 
-
-
-
-
-">
-<div class="story_liner h-entry">
-  <div class="voters">
-    <a class="upvoter" href="/login">6</a>
-  </div>
-  <div class="details">
-    <h2 class="link h-cite u-repost-of">
-        <a class="u-url" href="https://medium.com/@pia.fak.sunnanbo/i-hate-pull-requests-17836dd3cc38" rel="ugc noreferrer">I Dislike Pull Requests (2020)</a>
-    </h2>
-      
-<ul class="tags" aria-label="Tags">
-    <li><a aria-label="Tag practices" class="tag tag_practices" title="Development and team practices" href="/t/practices">practices</a></li>
-</ul>
-
-
-        <a class="domain" href="/origins/medium.com%2Fpia.fak.sunnanbo">medium.com/pia.fak.sunnanbo</a>
-
-
-    <div class="byline">
-      <a tabindex="-1" aria-hidden="true" href="/~AccidentallyInvited"><img srcset="/avatars/AccidentallyInvited-16.png 1x, /avatars/AccidentallyInvited-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/AccidentallyInvited-16.png" width="16" height="16"></a>
-          <span> via </span>
-        <a class="u-author h-card" href="/~AccidentallyInvited">AccidentallyInvited</a> 
-
-        <time title="2026-11-08 17:10:34" datetime="2026-11-08 17:10:34" data-at-unix="1794179434">2026-11-08 17:10:34</time>
-
-          <span aria-hidden="true"> | </span>
-          
-<details class="caches" name="caches">
-  <summary>caches</summary>
-  <ul>
-    <li><a href="https://web.archive.org/web/3/https%3A%2F%2Fmedium.com%2F%40pia.fak.sunnanbo%2Fi-hate-pull-requests-17836dd3cc38">Archive.org</a></li>
-    <li><a href="https://ghostarchive.org/search?term=https%3A%2F%2Fmedium.com%2F%40pia.fak.sunnanbo%2Fi-hate-pull-requests-17836dd3cc38">Ghostarchive</a></li>
-  </ul>
-</details>
-
-
-
-          <span class="comments_label">
-            <span aria-hidden="true"> | </span>
-            <a href="/s/za1r6h/i_dislike_pull_requests_2020">
-                9 comments
-            </a>
-          </span>
-    </div>
-  </div>
-</div>
-<a href="/s/za1r6h/i_dislike_pull_requests_2020" class="mobile_comments " style="display: none;">
-  <span>9</span>
 </a>
 </li>
 
@@ -976,6 +976,64 @@ class="story
 </div>
 <a href="/s/rv1icj/netbsd_11_desktop_on_raspberry_pi_4" class="mobile_comments " style="display: none;">
   <span>1</span>
+</a>
+</li>
+
+
+<li id="story_t5bmg5" data-shortid="t5bmg5"
+class="story 
+
+
+
+
+">
+<div class="story_liner h-entry">
+  <div class="voters">
+    <a class="upvoter" href="/login">1</a>
+  </div>
+  <div class="details">
+    <h2 class="link h-cite u-repost-of">
+        <a class="u-url" href="https://gasiulis.name/new-spline/" rel="ugc noreferrer">Slightly better interpolating spline</a>
+    </h2>
+      
+<ul class="tags" aria-label="Tags">
+    <li><a aria-label="Tag graphics" class="tag tag_graphics" title="Graphics programming" href="/t/graphics">graphics</a></li>
+</ul>
+
+
+        <a class="domain" href="/domains/gasiulis.name">gasiulis.name</a>
+
+
+    <div class="byline">
+      <a tabindex="-1" aria-hidden="true" href="/~bazzargh"><img srcset="/avatars/bazzargh-16.png 1x, /avatars/bazzargh-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/bazzargh-16.png" width="16" height="16"></a>
+          <span> via </span>
+        <a class="u-author h-card" href="/~bazzargh">bazzargh</a> 
+
+        <time title="2026-11-09 05:54:39" datetime="2026-11-09 05:54:39" data-at-unix="1794225279">2026-11-09 05:54:39</time>
+
+          <span aria-hidden="true"> | </span>
+          
+<details class="caches" name="caches">
+  <summary>caches</summary>
+  <ul>
+    <li><a href="https://web.archive.org/web/3/https%3A%2F%2Fgasiulis.name%2Fnew-spline%2F">Archive.org</a></li>
+    <li><a href="https://ghostarchive.org/search?term=https%3A%2F%2Fgasiulis.name%2Fnew-spline%2F">Ghostarchive</a></li>
+  </ul>
+</details>
+
+
+
+          <span class="comments_label">
+            <span aria-hidden="true"> | </span>
+            <a href="/s/t5bmg5/slightly_better_interpolating_spline">
+                no comments
+            </a>
+          </span>
+    </div>
+  </div>
+</div>
+<a href="/s/t5bmg5/slightly_better_interpolating_spline" class="mobile_comments zero" style="display: none;">
+  <span>0</span>
 </a>
 </li>
 
@@ -1389,7 +1447,7 @@ class="story
 ">
 <div class="story_liner h-entry">
   <div class="voters">
-    <a class="upvoter" href="/login">101</a>
+    <a class="upvoter" href="/login">102</a>
   </div>
   <div class="details">
     <h2 class="link h-cite u-repost-of">
@@ -1488,64 +1546,6 @@ class="story
 </div>
 <a href="/s/f1nsnm/hacking_t_mobile_sidekick_20_years_too" class="mobile_comments " style="display: none;">
   <span>2</span>
-</a>
-</li>
-
-
-<li id="story_lhovnm" data-shortid="lhovnm"
-class="story 
-
-
-
-
-">
-<div class="story_liner h-entry">
-  <div class="voters">
-    <a class="upvoter" href="/login">33</a>
-  </div>
-  <div class="details">
-    <h2 class="link h-cite u-repost-of">
-        <a class="u-url" href="https://opensourcesecurity.io/2026/10-embargo/" rel="ugc noreferrer">Dear Open Source Developers: It&#39;s OK not to embargo</a>
-    </h2>
-      
-<ul class="tags" aria-label="Tags">
-    <li><a aria-label="Tag security" class="tag tag_security" title="Netsec, appsec, and infosec" href="/t/security">security</a></li>
-</ul>
-
-
-        <a class="domain" href="/domains/opensourcesecurity.io">opensourcesecurity.io</a>
-
-
-    <div class="byline">
-      <a tabindex="-1" aria-hidden="true" href="/~liberty"><img srcset="/avatars/liberty-16.png 1x, /avatars/liberty-32.png 2x" class="avatar" alt="" loading="lazy" decoding="async" src="/avatars/liberty-16.png" width="16" height="16"></a>
-          <span> via </span>
-        <a class="u-author h-card" href="/~liberty">liberty</a> 
-
-        <time title="2026-11-07 17:31:05" datetime="2026-11-07 17:31:05" data-at-unix="1794094265">2026-11-07 17:31:05</time>
-
-          <span aria-hidden="true"> | </span>
-          
-<details class="caches" name="caches">
-  <summary>caches</summary>
-  <ul>
-    <li><a href="https://web.archive.org/web/3/https%3A%2F%2Fopensourcesecurity.io%2F2026%2F10-embargo%2F">Archive.org</a></li>
-    <li><a href="https://ghostarchive.org/search?term=https%3A%2F%2Fopensourcesecurity.io%2F2026%2F10-embargo%2F">Ghostarchive</a></li>
-  </ul>
-</details>
-
-
-
-          <span class="comments_label">
-            <span aria-hidden="true"> | </span>
-            <a href="/s/lhovnm/dear_open_source_developers_it_s_ok_not">
-                4 comments
-            </a>
-          </span>
-    </div>
-  </div>
-</div>
-<a href="/s/lhovnm/dear_open_source_developers_it_s_ok_not" class="mobile_comments " style="display: none;">
-  <span>4</span>
 </a>
 </li>
 

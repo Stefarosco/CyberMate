@@ -17,21 +17,21 @@ referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 link: </assets/hammy-8ba0604f.css>; rel=preload; as=style; nopush,</assets/tailwind-fc37c58e.css>; rel=preload; as=style; nopush
 cache-control: max-age=60, public
-content-security-policy: default-src 'self'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://secure.gaug.es https://gravatar.com https://www.gravatar.com https://secure.gravatar.com https://*.fastly-insights.com https://avatars.githubusercontent.com; object-src 'none'; script-src 'self' 'sha256-IRgcCAw28sB9+HDHW32WG2lFN2FWsEKEgjo6GzF/V50=' https://secure.gaug.es https://www.fastly-insights.com 'nonce-yNJIobCabWgQx5Hugdpe2w=='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' https://s3-us-west-2.amazonaws.com/rubygems-dumps/ https://*.fastly-insights.com https://fastly-insights.com https://api.github.com http://localhost:*; form-action 'self' https://github.com/login/oauth/authorize; frame-ancestors 'self'; base-uri 'self'; report-uri https://csp-report.browser-intake-datadoghq.com/api/v2/logs?dd-api-key=pub852fa3e2312391fafa5640b60784e660&dd-evp-origin=content-security-policy&ddsource=csp-report&ddtags=service%3Arubygems.org%2Cversion%3Af88d5e75e59bc57c0800161ebabba734d09c6b09%2Cenv%3Aproduction%2Ctrace_id%3A6af1b458000000000f8802ad6ea11797
-x-request-id: cb3d18a1-f7ee-44ad-bd54-6dd5a7d36317
-x-runtime: 0.009569
+content-security-policy: default-src 'self'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://secure.gaug.es https://gravatar.com https://www.gravatar.com https://secure.gravatar.com https://*.fastly-insights.com https://avatars.githubusercontent.com; object-src 'none'; script-src 'self' 'sha256-IRgcCAw28sB9+HDHW32WG2lFN2FWsEKEgjo6GzF/V50=' https://secure.gaug.es https://www.fastly-insights.com 'nonce-kpTJTasJ2GKrZzJmymQI9A=='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' https://s3-us-west-2.amazonaws.com/rubygems-dumps/ https://*.fastly-insights.com https://fastly-insights.com https://api.github.com http://localhost:*; form-action 'self' https://github.com/login/oauth/authorize; frame-ancestors 'self'; base-uri 'self'; report-uri https://csp-report.browser-intake-datadoghq.com/api/v2/logs?dd-api-key=pub852fa3e2312391fafa5640b60784e660&dd-evp-origin=content-security-policy&ddsource=csp-report&ddtags=service%3Arubygems.org%2Cversion%3Af88d5e75e59bc57c0800161ebabba734d09c6b09%2Cenv%3Aproduction%2Ctrace_id%3A6af1b9620000000018a0e4931d5a5919
+x-request-id: 6a272885-e2f7-4c53-a3bf-9164a3011f59
+x-runtime: 0.006836
 strict-transport-security: max-age=31536000; includeSubDomains
-X-Backend: F_Rails 35.165.230.16:443
+X-Backend: F_Rails 44.239.83.218:443
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:54:31 GMT
+Date: Mon, 09 Nov 2026 12:15:40 GMT
 Via: 1.1 varnish
-Age: 31
-X-Served-By: cache-nrt-rjtt7900037-NRT
+Age: 10
+X-Served-By: cache-nrt-rjtt7900074-NRT
 X-Cache: HIT
 X-Cache-Hits: 1
-X-Timer: S1794225271.283501,VS0,VE1
+X-Timer: S1794226540.303720,VS0,VE1
 Vary: Accept,X-Requested-With,Accept-Encoding
-ETag: "a7f50e6f17d4a77b9ae97086acd418c0"
+ETag: "5428ab949944641929e7a3ae16dee2cd"
 Server: RubyGems.org
 
 <!DOCTYPE html>
@@ -108,45 +108,45 @@ Server: RubyGems.org
     "controllers/stats_controller": "/assets/controllers/stats_controller-5bae7b7f.js"
   }
 }</script>
-<link rel="modulepreload" href="/assets/jquery-15a62848.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@rails--ujs-2089e246.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/application-ae34b86d.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/turbo.min-9fd88cd5.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@hotwired--stimulus-132cbc23.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/stimulus-loading-1fc53fe7.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@stimulus-components--clipboard-d9c44ea9.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@stimulus-components--dialog-74866932.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@stimulus-components--reveal-77f6cb39.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/@stimulus-components--checkbox-select-all-e7db6a97.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/github-buttons-0a3c6d01.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/webauthn-json-74adc0e8.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/local-time-a331fc59.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/src/oidc_api_key_role_form-223a59d4.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/src/pages-64095f36.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/src/transitive_dependencies-9280dc42.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/src/webauthn-44f86263.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/application-e33ffaa8.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/autocomplete_controller-c3fe05ee.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/avatar_controller-c357c7d9.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/confirm_remove_self_controller-a256dee9.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/counter_controller-b739ef1d.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/dialog_controller-6f1063a4.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/dropdown_controller-86c3327c.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/dropdown_menu_controller-fb5d5751.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/dump_controller-5d671745.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/exclusive_checkbox_controller-c624394a.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/gem_filter_controller-92652491.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/gem_scope_controller-9c330c45.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/index-236ab973.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/onboarding_name_controller-60f43d80.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/password_strength_controller-ccb00d57.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/recovery_controller-b051251b.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/reveal_controller-a90af4d9.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/reveal_search_controller-f7f81f50.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/scroll_controller-07f12b0d.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/search_controller-79d09057.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<link rel="modulepreload" href="/assets/controllers/stats_controller-5bae7b7f.js" nonce="yNJIobCabWgQx5Hugdpe2w==">
-<script type="module" nonce="yNJIobCabWgQx5Hugdpe2w==">import "application"</script>
+<link rel="modulepreload" href="/assets/jquery-15a62848.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@rails--ujs-2089e246.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/application-ae34b86d.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/turbo.min-9fd88cd5.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@hotwired--stimulus-132cbc23.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/stimulus-loading-1fc53fe7.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@stimulus-components--clipboard-d9c44ea9.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@stimulus-components--dialog-74866932.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@stimulus-components--reveal-77f6cb39.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/@stimulus-components--checkbox-select-all-e7db6a97.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/github-buttons-0a3c6d01.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/webauthn-json-74adc0e8.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/local-time-a331fc59.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/src/oidc_api_key_role_form-223a59d4.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/src/pages-64095f36.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/src/transitive_dependencies-9280dc42.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/src/webauthn-44f86263.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/application-e33ffaa8.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/autocomplete_controller-c3fe05ee.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/avatar_controller-c357c7d9.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/confirm_remove_self_controller-a256dee9.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/counter_controller-b739ef1d.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/dialog_controller-6f1063a4.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/dropdown_controller-86c3327c.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/dropdown_menu_controller-fb5d5751.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/dump_controller-5d671745.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/exclusive_checkbox_controller-c624394a.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/gem_filter_controller-92652491.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/gem_scope_controller-9c330c45.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/index-236ab973.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/onboarding_name_controller-60f43d80.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/password_strength_controller-ccb00d57.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/recovery_controller-b051251b.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/reveal_controller-a90af4d9.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/reveal_search_controller-f7f81f50.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/scroll_controller-07f12b0d.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/search_controller-79d09057.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<link rel="modulepreload" href="/assets/controllers/stats_controller-5bae7b7f.js" nonce="kpTJTasJ2GKrZzJmymQI9A==">
+<script type="module" nonce="kpTJTasJ2GKrZzJmymQI9A==">import "application"</script>
 </head>
 <body class="bg-neutral-050 dark:bg-neutral-950">
   <div class="min-h-screen flex flex-col" data-controller="reveal-search" data-action="keydown@window->reveal-search#focus" data-reveal-search-toggle-class="bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border">
@@ -329,7 +329,7 @@ Server: RubyGems.org
 
     <div class="flex flex-col items-center gap-6 sm:flex-row sm:gap-8">
         <div class="flex flex-col items-center gap-1.5 leading-none text-orange-900 dark:text-orange-200">
-          <p class="text-b1 font-bold">275,171,266,830</p>
+          <p class="text-b1 font-bold">275,174,126,014</p>
           <p class="text-b4 font-semibold uppercase tracking-wide">downloads &amp; counting</p>
         </div>
 

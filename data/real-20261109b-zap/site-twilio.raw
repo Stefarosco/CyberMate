@@ -9,20 +9,20 @@ HTTP/1.1 301 Moved Permanently
 Content-Type: text/html; charset=iso-8859-1
 Content-Length: 276
 Connection: keep-alive
-X-Timer: S1794225150.194836,VS0,VS0,VE621
+X-Timer: S1794226350.224012,VS0,VS0,VE617
 Cache-Control: max-age=600,stale-while-revalidate=30,stale-if-error=7200,max-age=300
 Location: https://www.twilio.com/en-us
-Expires: Mon, 09 Nov 2026 11:57:30 GMT
+Expires: Mon, 09 Nov 2026 12:17:30 GMT
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:52:30 GMT
+Date: Mon, 09 Nov 2026 12:12:30 GMT
 Strict-Transport-Security: max-age=31557600
-Set-Cookie: affinity="ef161c1f5683d4d1"; Path=/; HttpOnly; secure
-X-Served-By: cache-nrt-rjaa8190074-NRT
+Set-Cookie: affinity="a77b1461e0c4f970"; Path=/; HttpOnly; secure
+X-Served-By: cache-nrt-rjaa8190020-NRT
 X-Cache: Hit from cloudfront
-Via: 1.1 9813279b5399c0ec2660ee240e2b8896.cloudfront.net (CloudFront)
+Via: 1.1 b4fcd16c2d55faa87f8fa28379c19ab0.cloudfront.net (CloudFront)
 X-Amz-Cf-Pop: NRT12-P1
-X-Amz-Cf-Id: qGYAXPGMvi5xfzOvHES1pCiQVJ69w1i0XgfBYIPzzwjbsD7YAWPxBg==
-Age: 80
+X-Amz-Cf-Id: D0Yd69HJI6ALtvvUuwtFV3tHXqIKv2i76mG_EWnNknTw7M2_IgPPaw==
+Age: 144
 
 <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
 <html><head>

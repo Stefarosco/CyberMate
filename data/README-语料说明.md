@@ -1,0 +1,88 @@
+# 真实抓包语料说明
+
+本目录下的真实站点语料用于回归与覆盖验证。**每一条都是真发出去的请求、真收到的响应**，
+没有合成、没有补写、没有手改字节。
+
+## 目录与路线
+
+| 目录 | 路线 | 抓取方式 | 证据强度 |
+|---|---|---|---|
+| `real/` | 历史基线 25 份 | 早期人工抓取（12 `.raw` + 9 `.curl` + 4 `.har`） | 冻结锚，**一个字节不动**，20+ 守卫写死其数字 |
+| `real-20261109-direct/` | `direct-tun` | python `socket`/`ssl` 直连 | 站点原始证书 |
+| `real-20261109-burp/` | `burp-proxy-openssl` | `openssl s_client -proxy 127.0.0.1:8080` 经 Burp | 证书由 PortSwigger CA 签发 |
+| `real-20261109-zap/` | `zap-api` | ZAP 2.17.0 `core/action/accessUrl` | manifest 带 `zap_message_id`，可回溯 |
+| `real-20261109b-{direct,burp,zap}/` | 同上 | 第二批（133 个端点） | 同上 |
+
+**三条线不能互相冒充。** 同一目标在三条线各有一份时，响应可能不同（限速、反爬、
+CDN 命中），这是真实现象，不要挑一条写成"唯一正确"。
+
+## manifest.jsonl 字段
+
+每条抓包在所属目录的 `manifest.jsonl` 里有一行：
+
+```json
+{"name": "...", "url": "...", "method": "GET",
+ "capture_route": "burp-proxy-openssl", "proxy": "127.0.0.1:8080",
+ "http_status": "HTTP/1.1 200 OK", "response_bytes": 6826, "total_bytes": 7021,
+ "annotated": true, "truncated": false,
+ "wire_request_sha256": "…", "sha256_of_whole_file": "…",
+ "finished_at_utc": "2026-11-09T11:36:42Z",
+ "error": null}
+```
+
+- `error` 非空的条目**没有对应的 `.raw` 文件**——抓不到就是抓不到，不补。
+- `truncated: true` 表示响应超过 256 KB 上限被截断（直连/Burp/ZAP 三条线口径一致）。
+- `sha256_of_whole_file` 是落盘文件的哈希，可逐份校验（`python -B tools/verify_capture_authenticity.py`）。
+
+## 文件格式
+
+```
+# curl_url: https://example.com/path      ← 元数据行，只存在于文件里，不上线
+GET /path HTTP/1.1
+Host: example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/html
+
+<body>
+```
+
+`# curl_url:` 是 `loader.detect_scheme` 的三种证据之一。没有它、`Host` 又不带端口时，
+`scheme` 判不出来，`header.missing-hsts` / `header.missing-corp` 整族会被 skipped——
+这正是 2026-11-08 那批 112 份抓包"全部不判"的原因。**不要删这一行。**
+
+## 隐私与使用限制
+
+- 语料是**第三方站点的真实响应原文**，可能包含 `Set-Cookie`、跟踪参数、内嵌凭据等。
+- 仓库为 **private**，语料只用于本项目回归。
+- **对外交付/公开分享前必须脱敏**（抓取器支持 `--redact`），并且脱敏后的副本不能覆盖本目录，
+  否则证据与原始字节不再一致。
+- 不要把本目录内容贴到公开 issue / PR / 截图里。
+
+## 已知未覆盖
+
+| 缺口 | 原因 |
+|---|---|
+| HTTP/2 响应 | 工具与规则只支持 HTTP/1.1；Burp MCP 的 `send_http1_request` 对面协商到 h2，`HTTP/2 200` 不能入语料 |
+| ZAP 线的 POST/PUT/PATCH/DELETE | `core/action/accessUrl` 只能发 GET；这 8 条只有直连与 Burp 有样本 |
+| 需要登录的页面 | 未使用任何账号凭据 |
+| WebSocket / 上传 | 未涉及 |
+
+## 复现
+
+```bash
+# 直连
+python -B <scratch>/cap2.py --direct --attempts 2 --delay 1.2 \
+  --targets data/capture-targets-20261109b.txt --out data/real-20261109b-direct
+
+# Burp（需 Burp 在 127.0.0.1:8080 监听）
+python -B <scratch>/cap_burp.py \
+  --targets data/capture-targets-20261109b.txt --out data/real-20261109b-burp
+
+# ZAP（需容器 API 在 8090）
+python -B <scratch>/cap_zap.py \
+  --targets data/capture-targets-20261109b.txt --out data/real-20261109b-zap --body-cap 262144
+```
+
+`<scratch>` = `C:/Users/a/AppData/Local/hermes/profiles/system-bot-v2/cache/scratch`
+（三个抓取器尚未纳入 `tools/`，等门禁覆盖方案定了一起迁）

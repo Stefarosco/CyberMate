@@ -12,10 +12,10 @@ Server: Varnish
 Retry-After: 0
 Location: https://www.paypal.com/jp/home
 Accept-Ranges: bytes
-Date: Mon, 09 Nov 2026 11:53:48 GMT
+Date: Mon, 09 Nov 2026 12:14:52 GMT
 Via: 1.1 varnish
 Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
-X-Served-By: cache-nrt-rjtf7700102-NRT
+X-Served-By: cache-nrt-rjaa8190034-NRT
 X-Cache: HIT
 X-Cache-Hits: 0
 Server-Timing: content-encoding,x-cdn;desc="fastly"
