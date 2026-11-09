@@ -1604,14 +1604,31 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         canonical_text, raw_bytes = _ADAPTERS["legacy"](stripped, file_path, notes)
         encoding = "latin-1"
     else:
-        adapted = _ADAPTERS[source_format](stripped, file_path, notes)
-        # v1.5：HAR 适配器除了正文，还要交回"解析时看到的结构化事实"（数组被忽略、
-        # postData 是否声明正文）。别的适配器只返回文本，两种形状在这里归一。
-        if isinstance(adapted, tuple):
-            canonical_text, har_facts = adapted
+        try:
+            adapted = _ADAPTERS[source_format](stripped, file_path, notes)
+        except AdapterError as burp_exc:
+            # 2 BOT 黑盒第 10 格：判成 burp 但 XML 解析失败时，原实现只报
+            # 「XML 解析失败（第 N 行 junk after document element）」——把读者的注意力
+            # 引向 XML 语法，而真实情况通常是"这不是 Burp 导出，是一份带前缀的报文"。
+            # 试过"回落 raw"，但 v2 判据下这条路径无法成功（raw 适配器要求首行是请求行，
+            # 而这类文件首行是 `<item…>`），写成回落只会留下一条不可达分支。
+            # 所以按 2 BOT 的第二个方案：**把失败理由说清**，不假装能救。
+            if source_format != "burp":
+                raise
+            raise AdapterError(
+                f"{file_path.name}: 判成 Burp 导出（文档以 <items>/<item> 开头），但不是合法 XML（{burp_exc}）。"
+                "常见原因：报文前面多了 XML/注释片段，或这份根本不是 Burp 导出。"
+                "若是抓包，请确认首行是请求行（`GET /path HTTP/1.1`）；"
+                "若确实是 Burp 导出，请用 Burp 重新导出。"
+            ) from burp_exc
         else:
-            canonical_text, har_facts = adapted, {}
-        raw_bytes, encoding = _encode_canonical(canonical_text, notes)
+            # v1.5：HAR 适配器除了正文，还要交回"解析时看到的结构化事实"（数组被忽略、
+            # postData 是否声明正文）。别的适配器只返回文本，两种形状在这里归一。
+            if isinstance(adapted, tuple):
+                canonical_text, har_facts = adapted
+            else:
+                canonical_text, har_facts = adapted, {}
+            raw_bytes, encoding = _encode_canonical(canonical_text, notes)
 
     strict = source_format == "legacy"
     notes.append(LENIENT_BODY_NOTE)
