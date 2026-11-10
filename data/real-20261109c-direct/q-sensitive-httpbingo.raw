@@ -1,0 +1,64 @@
+# curl_url: https://httpbingo.org/get?password=pw123&session_id=xyz
+GET /get?password=pw123&session_id=xyz HTTP/1.1
+Host: httpbingo.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+content-type: application/json; charset=utf-8
+date: Tue, 10 Nov 2026 13:11:00 GMT
+content-length: 766
+server: Fly/366e4bf88 (2026-10-27)
+via: 1.1 fly.io, 1.1 fly.io
+fly-request-id: 01M72SAN0W8FCJJP1C2M2QFGWE-cdg
+connection: close
+
+{
+  "args": {
+    "password": [
+      "pw123"
+    ],
+    "session_id": [
+      "xyz"
+    ]
+  },
+  "headers": {
+    "Accept": [
+      "*/*"
+    ],
+    "Accept-Encoding": [
+      "identity"
+    ],
+    "Host": [
+      "httpbingo.org"
+    ],
+    "User-Agent": [
+      "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+    ],
+    "Via": [
+      "1.1 fly.io, 1.1 fly.io"
+    ],
+    "X-Forwarded-For": [
+      "54.255.236.42, 66.241.125.232"
+    ],
+    "X-Forwarded-Port": [
+      "443"
+    ],
+    "X-Forwarded-Proto": [
+      "https"
+    ],
+    "X-Forwarded-Ssl": [
+      "on"
+    ],
+    "X-Request-Start": [
+      "t=1794316260380354"
+    ]
+  },
+  "method": "GET",
+  "origin": "54.255.236.42",
+  "url": "https://httpbingo.org/get?password=pw123&session_id=xyz"
+}

@@ -54,6 +54,10 @@ def parse_targets(path: Path):
             "method": parts[2].upper(),
             "body": parts[3].encode("utf-8") if len(parts) > 3 and parts[3] else b"",
             "ctype": parts[4] if len(parts) > 4 else "",
+            # 第 6 字段：自定义请求头，格式 `Name: value;;Name: value`
+            # 为什么要它：Origin / Cookie 这类头决定规则能不能被"考"到——
+            # 不发 Origin，cors-* 三条规则永远是空真（clean 是空真，不是"看过没中"）。
+            "headers": parts[5] if len(parts) > 5 else "",
         })
     return out
 
@@ -76,6 +80,10 @@ def build_request(t) -> bytes:
         f"User-Agent: {UA}",
         "Accept: */*",
     ]
+    for pair in (t.get("headers") or "").split(";;"):
+        pair = pair.strip()
+        if pair and ":" in pair:
+            lines.append(pair)
     if t["body"]:
         if t["ctype"]:
             lines.append(f"Content-Type: {t['ctype']}")

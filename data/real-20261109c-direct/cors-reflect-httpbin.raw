@@ -1,0 +1,23 @@
+# curl_url: https://httpbin.org/cors
+GET /cors HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Origin: https://evil.test
+Connection: close
+
+HTTP/1.1 404 Not Found
+access-control-allow-credentials: true
+access-control-allow-origin: https://evil.test
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 233
+content-type: text/html
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:10:42 GMT
+connection: close
+
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<title>404 Not Found</title>
+<h1>Not Found</h1>
+<p>The requested URL was not found on the server.  If you entered the URL manually please check your spelling and try again.</p>

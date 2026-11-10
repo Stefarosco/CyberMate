@@ -1,0 +1,34 @@
+# curl_url: https://httpbin.org/get
+GET /get HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/x-www-form-urlencoded
+Content-Length: 7
+Connection: close
+
+probe=1HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 364
+content-type: application/json
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:16:15 GMT
+connection: close
+
+{
+  "args": {},
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Content-Length": "7",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+  },
+  "method": "GET",
+  "origin": "54.255.236.42",
+  "url": "https://httpbin.org/get"
+}

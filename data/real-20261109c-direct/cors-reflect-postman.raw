@@ -1,0 +1,25 @@
+# curl_url: https://postman-echo.com/response-headers?Access-Control-Allow-Origin=https://evil.test
+GET /response-headers?Access-Control-Allow-Origin=https://evil.test HTTP/1.1
+Host: postman-echo.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Tue, 10 Nov 2026 13:10:49 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 51
+Connection: close
+access-control-allow-origin: https://evil.test
+etag: W/"33-Z0wu3a+FI+M1zlUu5iJijQTYt10"
+vary: Accept-Encoding
+x-envoy-upstream-service-time: 5
+cf-cache-status: DYNAMIC
+Set-Cookie: sails.sid=s%3ADN8qRgnuwgztFIW7XapnmzW8v9iNZ0gw.coP3iz6AN4wDy152qneFThoqv6kHfULUJn8mAh%2BUlY4; Path=/; HttpOnly
+set-cookie: __cf_bm=zEd.Es6JHvh_UqqbJ5wdIyOmr.ocRwDkoVEMlvk6r5E-1794316249.5303586-1.0.1.1-ZOAWqMvNYtkSxV3f8HC0GW0iiL3L.0cOm6jE4iuTatR_rX7vsPgA.spTCGBDrQgF5OXdU3aQSfP2VgzkdNIAiimqrxDGl34gezK_e3P7Zkhs1aNYjZNOE7qgL9fvzc79; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=postman-echo.com; Expires=Tue, 10 Nov 2026 13:40:49 GMT
+set-cookie: _cfuvid=V31NCUikPeDKgA9vwSLzbzrP1DSPkIZgIJXIggvAMFw-1794316249.5303586-1.0.1.1-Y.QgoZ2jl39VFF7fP.9IGj5uOniMjcpgD9GlAkktsqk; HttpOnly; SameSite=None; Secure; Path=/; Domain=postman-echo.com
+Server: cloudflare
+CF-RAY: a5854caf897d9c6e-SIN
+
+{"Access-Control-Allow-Origin":"https://evil.test"}

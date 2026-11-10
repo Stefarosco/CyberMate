@@ -1,0 +1,24 @@
+# curl_url: https://httpbin.org/response-headers?Access-Control-Allow-Origin=null&Access-Control-Allow-Credentials=true
+GET /response-headers?Access-Control-Allow-Origin=null&Access-Control-Allow-Credentials=true HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: null
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 155
+content-type: application/json
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:10:44 GMT
+connection: close
+
+{
+  "Access-Control-Allow-Credentials": "true",
+  "Access-Control-Allow-Origin": "null",
+  "Content-Length": "155",
+  "Content-Type": "application/json"
+}

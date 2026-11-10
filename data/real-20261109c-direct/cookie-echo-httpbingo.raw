@@ -1,0 +1,25 @@
+# curl_url: https://httpbingo.org/cookies
+GET /cookies HTTP/1.1
+Host: httpbingo.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Cookie: k=v
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+content-type: application/json; charset=utf-8
+date: Tue, 10 Nov 2026 13:10:54 GMT
+content-length: 36
+server: Fly/366e4bf88 (2026-10-27)
+via: 1.1 fly.io, 1.1 fly.io
+fly-request-id: 01M72SAEXYVNECCT1PXS18KRY6-cdg
+connection: close
+
+{
+  "cookies": {
+    "k": "v"
+  }
+}

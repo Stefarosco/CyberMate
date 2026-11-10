@@ -1,0 +1,71 @@
+# curl_url: https://httpbingo.org/put
+PUT /put HTTP/1.1
+Host: httpbingo.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Content-Type: application/json
+Content-Length: 7
+Connection: close
+
+{"d":4}HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+content-type: application/json; charset=utf-8
+date: Tue, 10 Nov 2026 13:11:26 GMT
+content-length: 831
+server: Fly/366e4bf88 (2026-10-27)
+via: 1.1 fly.io, 1.1 fly.io
+fly-request-id: 01M72SBER7JDVBB5JNSQ4J5Q9T-cdg
+connection: close
+
+{
+  "args": {},
+  "headers": {
+    "Accept": [
+      "*/*"
+    ],
+    "Accept-Encoding": [
+      "identity"
+    ],
+    "Content-Length": [
+      "7"
+    ],
+    "Content-Type": [
+      "application/json"
+    ],
+    "Host": [
+      "httpbingo.org"
+    ],
+    "User-Agent": [
+      "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+    ],
+    "Via": [
+      "1.1 fly.io, 1.1 fly.io"
+    ],
+    "X-Forwarded-For": [
+      "54.255.236.42, 66.241.125.232"
+    ],
+    "X-Forwarded-Port": [
+      "443"
+    ],
+    "X-Forwarded-Proto": [
+      "https"
+    ],
+    "X-Forwarded-Ssl": [
+      "on"
+    ],
+    "X-Request-Start": [
+      "t=1794316286727060"
+    ]
+  },
+  "method": "PUT",
+  "origin": "54.255.236.42",
+  "url": "https://httpbingo.org/put",
+  "data": "{\"d\":4}",
+  "files": {},
+  "form": {},
+  "json": {
+    "d": 4
+  }
+}

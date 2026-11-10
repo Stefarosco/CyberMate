@@ -1,0 +1,34 @@
+# curl_url: https://httpbin.org/delete
+DELETE /delete HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 345
+content-type: application/json
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:11:40 GMT
+connection: close
+
+{
+  "args": {},
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+  },
+  "method": "DELETE",
+  "origin": "54.255.236.42",
+  "url": "https://httpbin.org/delete",
+  "data": "",
+  "files": {},
+  "form": {},
+  "json": null
+}

@@ -1,0 +1,48 @@
+# CyberMate 真实抓包靶场 · 第三批（2026-11-09）
+# 格式：name|url|METHOD|body(可选)|content-type(可选)|headers(可选，Name: value;;Name: value)
+#
+# 目的：喂饱上一批的 4 条空真规则（clean 是空真 = 一次都没被考）
+#   header.cors-null-origin       缺 Origin
+#   header.cors-reflect-origin    缺 Origin
+#   header.h2-connection-specific 缺 HTTP/2
+#   request.cookie-over-http      缺请求侧 Cookie
+# 以及把请求侧（查询串 / POST）从 7 / 5 抬上去。
+#
+# 原则：只用公开可访问的真实站点；抓不到就记 error，不补不造。
+
+# ---------- CORS：发 Origin，让 cors-* 规则真的被考到 ----------
+cors-reflect-httpbin|https://httpbin.org/cors|GET|||Origin: https://evil.test
+cors-null-httpbin|https://httpbin.org/response-headers?Access-Control-Allow-Origin=null&Access-Control-Allow-Credentials=true|GET
+cors-wildcard-cred-httpbin|https://httpbin.org/response-headers?Access-Control-Allow-Origin=*&Access-Control-Allow-Credentials=true|GET
+cors-reflect-httpbingo|https://httpbingo.org/cors|GET|||Origin: https://evil.test
+cors-reflect-postman|https://postman-echo.com/response-headers?Access-Control-Allow-Origin=https://evil.test|GET
+
+# ---------- 请求侧 Cookie ----------
+cookie-echo-httpbin|https://httpbin.org/cookies|GET|||Cookie: a=1; session=abc
+cookie-echo-httpbingo|https://httpbingo.org/cookies|GET|||Cookie: k=v
+cookie-echo-postman|https://postman-echo.com/cookies|GET|||Cookie: sid=xyz
+
+# ---------- 查询串里的敏感参数（request.sensitive-param-in-url） ----------
+q-token-httpbin|https://httpbin.org/get?access_token=tok123&api_key=k456|GET
+q-sensitive-httpbingo|https://httpbingo.org/get?password=pw123&session_id=xyz|GET
+q-echo-postman|https://postman-echo.com/get?token=abc&q=hello|GET
+q-wiki-search|https://en.wikipedia.org/w/index.php?search=HTTP&title=Special:Search|GET
+q-github-search|https://api.github.com/search/repositories?q=cybermate&per_page=1|GET
+q-jsonplaceholder-comments|https://jsonplaceholder.typicode.com/comments?postId=1|GET
+
+# ---------- POST / PUT / DELETE（请求正文与参数规则） ----------
+post-json-httpbin|https://httpbin.org/post|POST|{"a":1}|application/json
+post-form-httpbin|https://httpbin.org/post|POST|a=1&b=2|application/x-www-form-urlencoded
+post-json-httpbingo|https://httpbingo.org/post|POST|{"b":2}|application/json
+post-form-httpbingo|https://httpbingo.org/post|POST|x=1&y=2|application/x-www-form-urlencoded
+post-json-postman|https://postman-echo.com/post|POST|{"c":3}|application/json
+put-json-httpbingo|https://httpbingo.org/put|PUT|{"d":4}|application/json
+put-json-httpbin|https://httpbin.org/put|PUT|{"e":5}|application/json
+patch-json-httpbin|https://httpbin.org/patch|PATCH|{"f":6}|application/json
+delete-httpbingo|https://httpbingo.org/delete|DELETE
+delete-httpbin|https://httpbin.org/delete|DELETE
+
+# ---------- GET 带正文（request.get-with-body 的唯一可判输入）----------
+# 这不是编的：RFC 9110 没禁止 GET 带正文，现实中搜索引擎/GraphQL 网关会用；
+# 规则要能"考"到它，语料里就必须真有一份。
+q-get-with-body|https://httpbin.org/get|GET|probe=1|application/x-www-form-urlencoded

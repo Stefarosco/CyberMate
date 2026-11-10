@@ -1,0 +1,40 @@
+# curl_url: https://api.github.com/search/repositories?q=cybermate&per_page=1
+GET /search/repositories?q=cybermate&per_page=1 HTTP/1.1
+Host: api.github.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Tue, 10 Nov 2026 13:11:06 GMT
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-cache
+Vary: Accept,Accept-Encoding, Accept, X-Requested-With
+X-GitHub-Media-Type: github.v3; format=json
+Link: <https://api.github.com/search/repositories?q=cybermate&per_page=1&page=2>; rel="next", <https://api.github.com/search/repositories?q=cybermate&per_page=1&page=50>; rel="last"
+x-github-api-version-selected: 2022-11-28
+Access-Control-Expose-Headers: ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning
+Access-Control-Allow-Origin: *
+Strict-Transport-Security: max-age=31536000; includeSubdomains; preload
+X-Frame-Options: deny
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Referrer-Policy: origin-when-cross-origin, strict-origin-when-cross-origin
+Content-Security-Policy: default-src 'none'
+Server: github.com
+Accept-Ranges: bytes
+X-RateLimit-Limit: 10
+X-RateLimit-Remaining: 9
+X-RateLimit-Used: 1
+X-RateLimit-Resource: search
+X-RateLimit-Reset: 1794316326
+Transfer-Encoding: chunked
+X-GitHub-Request-Id: DA9C:32A03D:2FDA520:4B16914:6AF317EA
+x-github-edge-region: southeastasia
+connection: close
+
+1455
+{"total_count":50,"incomplete_results":false,"items":[{"id":1148561294,"node_id":"R_kgDORHWnjg","name":"cybermate","full_name":"seishiono/cybermate","private":false,"owner":{"login":"seishiono","id":12798078,"node_id":"MDQ6VXNlcjEyNzk4MDc4","avatar_url":"https://avatars.githubusercontent.com/u/12798078?v=4","gravatar_id":"","url":"https://api.github.com/users/seishiono","html_url":"https://github.com/seishiono","followers_url":"https://api.github.com/users/seishiono/followers","following_url":"https://api.github.com/users/seishiono/following{/other_user}","gists_url":"https://api.github.com/users/seishiono/gists{/gist_id}","starred_url":"https://api.github.com/users/seishiono/starred{/owner}{/repo}","subscriptions_url":"https://api.github.com/users/seishiono/subscriptions","organizations_url":"https://api.github.com/users/seishiono/orgs","repos_url":"https://api.github.com/users/seishiono/repos","events_url":"https://api.github.com/users/seishiono/events{/privacy}","received_events_url":"https://api.github.com/users/seishiono/received_events","type":"User","user_view_type":"public","site_admin":false},"html_url":"https://github.com/seishiono/cybermate","description":"cybermate site","fork":false,"url":"https://api.github.com/repos/seishiono/cybermate","forks_url":"https://api.github.com/repos/seishiono/cybermate/forks","keys_url":"https://api.github.com/repos/seishiono/cybermate/keys{/key_id}","collaborators_url":"https://api.github.com/repos/seishiono/cybermate/collaborators{/collaborator}","teams_url":"https://api.github.com/repos/seishiono/cybermate/teams","hooks_url":"https://api.github.com/repos/seishiono/cybermate/hooks","issue_events_url":"https://api.github.com/repos/seishiono/cybermate/issues/events{/number}","events_url":"https://api.github.com/repos/seishiono/cybermate/events","assignees_url":"https://api.github.com/repos/seishiono/cybermate/assignees{/user}","branches_url":"https://api.github.com/repos/seishiono/cybermate/branches{/branch}","tags_url":"https://api.github.com/repos/seishiono/cybermate/tags","blobs_url":"https://api.github.com/repos/seishiono/cybermate/git/blobs{/sha}","git_tags_url":"https://api.github.com/repos/seishiono/cybermate/git/tags{/sha}","git_refs_url":"https://api.github.com/repos/seishiono/cybermate/git/refs{/sha}","trees_url":"https://api.github.com/repos/seishiono/cybermate/git/trees{/sha}","statuses_url":"https://api.github.com/repos/seishiono/cybermate/statuses/{sha}","languages_url":"https://api.github.com/repos/seishiono/cybermate/languages","stargazers_url":"https://api.github.com/repos/seishiono/cybermate/stargazers","contributors_url":"https://api.github.com/repos/seishiono/cybermate/contributors","subscribers_url":"https://api.github.com/repos/seishiono/cybermate/subscribers","subscription_url":"https://api.github.com/repos/seishiono/cybermate/subscription","commits_url":"https://api.github.com/repos/seishiono/cybermate/commits{/sha}","git_commits_url":"https://api.github.com/repos/seishiono/cybermate/git/commits{/sha}","comments_url":"https://api.github.com/repos/seishiono/cybermate/comments{/number}","issue_comment_url":"https://api.github.com/repos/seishiono/cybermate/issues/comments{/number}","contents_url":"https://api.github.com/repos/seishiono/cybermate/contents/{+path}","compare_url":"https://api.github.com/repos/seishiono/cybermate/compare/{base}...{head}","merges_url":"https://api.github.com/repos/seishiono/cybermate/merges","archive_url":"https://api.github.com/repos/seishiono/cybermate/{archive_format}{/ref}","downloads_url":"https://api.github.com/repos/seishiono/cybermate/downloads","issues_url":"https://api.github.com/repos/seishiono/cybermate/issues{/number}","pulls_url":"https://api.github.com/repos/seishiono/cybermate/pulls{/number}","milestones_url":"https://api.github.com/repos/seishiono/cybermate/milestones{/number}","notifications_url":"https://api.github.com/repos/seishiono/cybermate/notifications{?since,all,participating}","labels_url":"https://api.github.com/repos/seishiono/cybermate/labels{/name}","releases_url":"https://api.github.com/repos/seishiono/cybermate/releases{/id}","deployments_url":"https://api.github.com/repos/seishiono/cybermate/deployments","created_at":"2026-02-03T05:20:00Z","updated_at":"2026-02-03T07:20:23Z","pushed_at":"2026-02-03T07:20:19Z","git_url":"git://github.com/seishiono/cybermate.git","ssh_url":"git@github.com:seishiono/cybermate.git","clone_url":"https://github.com/seishiono/cybermate.git","svn_url":"https://github.com/seishiono/cybermate","homepage":null,"size":4079,"stargazers_count":0,"watchers_count":0,"language":"Astro","has_issues":true,"has_projects":true,"has_downloads":false,"has_wiki":true,"has_pages":true,"has_discussions":false,"forks_count":0,"mirror_url":null,"archived":false,"disabled":false,"open_issues_count":0,"license":{"key":"mit","name":"MIT License","spdx_id":"MIT","url":"https://api.github.com/licenses/mit","node_id":"MDc6TGljZW5zZTEz"},"allow_forking":true,"is_template":false,"web_commit_signoff_required":false,"has_pull_requests":true,"pull_request_creation_policy":"all","topics":[],"visibility":"public","forks":0,"open_issues":0,"watchers":0,"default_branch":"main","score":1.0}]}
+0
+

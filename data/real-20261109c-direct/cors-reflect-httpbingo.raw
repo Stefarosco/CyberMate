@@ -1,0 +1,22 @@
+# curl_url: https://httpbingo.org/cors
+GET /cors HTTP/1.1
+Host: httpbingo.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Origin: https://evil.test
+Connection: close
+
+HTTP/1.1 404 Not Found
+access-control-allow-credentials: true
+access-control-allow-origin: https://evil.test
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:10:47 GMT
+content-length: 19
+server: Fly/366e4bf88 (2026-10-27)
+via: 1.1 fly.io, 1.1 fly.io
+fly-request-id: 01M72SA8QJWRDQFK1FKM2K612Z-cdg
+connection: close
+
+404 page not found

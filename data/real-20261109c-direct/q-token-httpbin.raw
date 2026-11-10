@@ -1,0 +1,33 @@
+# curl_url: https://httpbin.org/get?access_token=tok123&api_key=k456
+GET /get?access_token=tok123&api_key=k456 HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 368
+content-type: application/json
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:10:58 GMT
+connection: close
+
+{
+  "args": {
+    "access_token": "tok123",
+    "api_key": "k456"
+  },
+  "headers": {
+    "Accept": "*/*",
+    "Accept-Encoding": "identity",
+    "Host": "httpbin.org",
+    "User-Agent": "CyberMate-2BOT-capture/2.0 (security-header self-check)"
+  },
+  "method": "GET",
+  "origin": "54.255.236.42",
+  "url": "https://httpbin.org/get?access_token=tok123&api_key=k456"
+}

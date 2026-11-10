@@ -1,0 +1,25 @@
+# curl_url: https://httpbin.org/cookies
+GET /cookies HTTP/1.1
+Host: httpbin.org
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Cookie: a=1; session=abc
+Connection: close
+
+HTTP/1.1 200 OK
+access-control-allow-credentials: true
+access-control-allow-origin: *
+access-control-expose-headers: Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+content-length: 58
+content-type: application/json
+x-content-type-options: nosniff
+date: Tue, 10 Nov 2026 13:10:51 GMT
+connection: close
+
+{
+  "cookies": {
+    "a": "1",
+    "session": "abc"
+  }
+}

@@ -93,3 +93,38 @@ python -B tools/capture_zap.py \
 
 三个脚本的冒烟用例在 `tests/test_capture_tools.py`（不联网）。
 
+
+## 第三批（2026-11-09）· 为「空真」补的可判输入
+
+上一批的探针把 4 条规则标成**空真**（clean 是空真 = 一次都没被考，不是"看过没中"）。
+这批专门喂它们，语料本身仍是真实站点、真实响应，没有一处手写报文。
+
+| 目录 | 路线 | 份数 | 补的是什么 |
+|---|---|---|---|
+| `real-20261109c-direct` | 自建 TLS 直连 | 25 | 带 `Origin` 的 CORS 请求、带请求 `Cookie`、查询串敏感参数、GET 带正文、POST/PUT/PATCH/DELETE |
+| `real-20261109c-h2` | **本机 Chrome 录 HAR** | 5 | 真实的 HTTP/2 与 HTTP/3 响应（自建 socket 路线构造上只能是 HTTP/1.1） |
+
+**两条必须写明的口径**
+
+1. `real-20261109c-h2` 是**浏览器录的 HAR**，不是代理抓的原始流：
+   * 用 `tools/capture_h2_har.py`，`--chrome` 指定本机安装版 Chrome（不是 Playwright 自带 Chromium）；
+   * 必须带 `--no-proxy-server`：本机开着系统代理 `127.0.0.1:7890`，经代理时 Chrome 只走 HTTP/1.1，
+     第一轮 164 条条目的 `httpVersion` 全是 `HTTP/1.1`——那是**代理降级**，不是"站点不支持 h2"；
+   * `--content omit`（默认）：HAR 里不内嵌响应正文。这批只判响应头，内嵌第三方 JS/图片
+     会让体积从 436 KB 涨到 8.1 MB，且不该把别人的静态资源提交进库。
+
+2. 目标文件新增第 6 字段：`Name: value;;Name: value`（自定义请求头）。
+   见 `data/capture-targets-20261109c.txt` 头部注释。不发 `Origin` / `Cookie`，对应规则永远是空真。
+
+**实测效果**（`tools/probe_corpus_value.py`）
+
+```
+改前：data/real 与三线 1109b 都有 4 条空真
+      cors-null-origin / cors-reflect-origin / h2-connection-specific / cookie-over-http
+改后：c-direct 只剩 h2-connection-specific；c-h2 只剩 get-with-body（在 c-direct 里已喂到）
+⇒ 4 条全部拿到可判输入；且规则真的判出结论，不是"跑过就算"：
+      cors-reflect-origin          high    （ACAO 回显 Origin + 允许凭据）
+      cors-null-origin             high    （ACAO: null + 允许凭据）
+      cors-wildcard-with-credentials medium（ACAO: * + 允许凭据）
+      request.get-with-body        info    （GET 带正文）
+```
