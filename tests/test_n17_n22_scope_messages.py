@@ -136,3 +136,101 @@ class TestRealCorpusUnaffected(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBase64PayloadReason(unittest.TestCase):
+    """D3（4 BOT 打出）：N22 的同类错在 base64 路径上复发。
+
+    XML **完全合法**，坏的是 `<request base64="true">` 里的内容。
+    旧版 `_burp_payload` 抛错不带 reason ⇒ 落到兜底分支 ⇒ 说成「但不是合法 XML」，
+    与 N22 要消灭的"说反"是同一个病，只是换了条路径。
+    """
+
+    BLOB = ('<?xml version="1.0"?>' + SEP
+            + '<items><item><request base64="true">!!!not-base64!!!</request>'
+            + '<response base64="false"><![CDATA[HTTP/1.1 200 OK' + SEP + SEP + 'ok]]></response>'
+            + '</item></items>')
+
+    def test_message_says_valid_xml_bad_payload(self):
+        with self.assertRaises(loader.AdapterError) as caught:
+            loader.load_exchange(_write(self.BLOB.encode("utf-8")))
+        text = str(caught.exception)
+        self.assertIn("合法 XML", text)
+        self.assertIn("base64", text)
+        self.assertIn("解不开", text)
+        self.assertNotIn("但不是合法 XML", text,
+                         "合法 XML 被说成非法——base64 路径上复发了 N22")
+
+    def test_reason_reaches_the_caller(self):
+        """4 BOT 的结构性观察：包装层的异常 reason 全是 None，等于分档对外失效。"""
+        with self.assertRaises(loader.AdapterError) as caught:
+            loader.load_exchange(_write(self.BLOB.encode("utf-8")))
+        self.assertEqual(getattr(caught.exception, "reason", None), "payload")
+
+
+class TestNoContentLengthNoise(unittest.TestCase):
+    """D2（4 BOT 实测 322/680 = 47.4%）：无 CL 就无条件刷一条 = 噪音。
+
+    改成：只有正文里**真的找到行首标记**才报，并给行号与偏移。
+    """
+
+    def _notes(self, blob: str):
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        return [n for n in (loaded.notes or []) if n.startswith("解析范围")]
+
+    def test_plain_body_without_marker_is_silent(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "X-Only: 1", "", "hello world"]))
+        self.assertFalse(any("到文件尾" in n for n in self._notes(blob)),
+                         "没有拼接迹象时不该刷噪音")
+
+    def test_empty_body_is_silent(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "X-Only: 1", "", ""]))
+        self.assertFalse(any("到文件尾" in n for n in self._notes(blob)))
+
+    def test_marker_inside_body_is_reported_with_position(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "X-Only: 1", "", "hello"])
+                + SEP + SEP + '<?xml version="1.0"?><items><item><url>x</url></item></items>')
+        notes = self._notes(blob)
+        hit = [n for n in notes if "到文件尾" in n]
+        self.assertTrue(hit, f"正文里有 <?xml 却没报：{notes}")
+        self.assertIn("第", hit[0])
+        self.assertIn("字节", hit[0])
+
+    def test_body_starting_with_xml_is_not_a_splice(self):
+        """正文本身就是 XML（真实语料里有 3 份）时，标记在第 0 行，不算拼接。"""
+        path = ROOT / "data" / "real-20261109b-direct" / "api-httpbin-xml.raw"
+        if not path.exists():
+            self.skipTest("语料不在，跳过")
+        loaded = loader.load_exchange(path)
+        self.assertFalse(any("到文件尾" in n for n in (loaded.notes or [])))
+
+
+class TestSpliceFixtures(unittest.TestCase):
+    """D1（4 BOT）：三档形态描述在真实语料上 0 次触发——唯一价值场景缺样本。
+
+    所以把三种拼接**形状**固化成夹具（`data/formats/splice/`），
+    让"拼接件"这件事以后有回归锤，不依赖某天的抓包目录还在不在。
+    """
+
+    def test_raw_then_burp_reports_leftover_shape(self):
+        path = ROOT / "data" / "formats" / "splice" / "raw_then_burp.txt"
+        loaded = loader.load_exchange(path)
+        self.assertEqual(len(loaded.exchange.transactions), 1)
+        joined = " ".join(loaded.notes or [])
+        self.assertIn("形态像另一份 XML", joined)
+
+    def test_burp_then_raw_names_splice(self):
+        path = ROOT / "data" / "formats" / "splice" / "burp_then_raw.txt"
+        with self.assertRaises(loader.AdapterError) as caught:
+            loader.load_exchange(path)
+        self.assertIn("两份材料被拼进", str(caught.exception))
+
+    def test_raw_without_length_then_burp_reports_position(self):
+        path = ROOT / "data" / "formats" / "splice" / "raw_nocl_then_burp.txt"
+        loaded = loader.load_exchange(path)
+        joined = " ".join(loaded.notes or [])
+        self.assertIn("<?xml 声明", joined)
+        self.assertIn("字节", joined)

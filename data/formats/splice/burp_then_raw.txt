@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<items><item><request><![CDATA[GET /b HTTP/1.1
+Host: b.test
+
+]]></request><response><![CDATA[HTTP/1.1 200 OK
+
+ok]]></response></item></items>
+
+GET /a HTTP/1.1
+Host: a.test
+
+HTTP/1.1 200 OK
+Content-Length: 5
+
+hello

@@ -128,3 +128,16 @@ python -B tools/capture_zap.py \
       cors-wildcard-with-credentials medium（ACAO: * + 允许凭据）
       request.get-with-body        info    （GET 带正文）
 ```
+
+## 拼接件夹具（`data/formats/splice/`）
+
+`N17` 三档"形态描述"的价值场景（一份文件里拼了两份材料）在真实抓包里 0 次触发
+（4 BOT 扫 691 份确认）。为了让这件事以后有回归锤，把三种**形状**固化成夹具：
+
+```
+raw_then_burp.txt         有 CL 的抓包 + Burp 导出   → 1 笔 + 「形态像另一份 XML」
+burp_then_raw.txt         Burp 导出 + 抓包           → 「两份材料被拼进同一个文件」
+raw_nocl_then_burp.txt    无 CL 的抓包 + Burp 导出   → 正文第 N 行出现 <?xml 声明（带字节偏移）
+```
+
+夹具是**合成**的，只为钉住形状；真实语料不受影响。

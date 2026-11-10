@@ -1019,7 +1019,8 @@ def _burp_payload(element, notes: list, label: str):
         try:
             raw = base64.b64decode(payload, validate=True)
         except (binascii.Error, ValueError) as exc:
-            raise AdapterError(f"{label}: base64 解码失败：{exc}") from exc
+            raise AdapterError(f"{label}: base64 解码失败：{exc}",
+                                   reason="payload") from exc
         notes.append(f"{label}: base64 已解码（{len(raw)} 字节），按 latin-1 转文本保字节")
         return _bytes_to_text(raw)
     return text
@@ -1379,6 +1380,34 @@ def _raw_facts(*messages) -> dict:
     return {"unterminated_headers": kinds}
 
 
+def _find_splice_candidate(response_text: str):
+    """无 CL/chunked 时，在正文里找**行首**的报文/文档起始标记。
+
+    返回 ``(行号, 字节偏移, 标记)`` 或 ``None``。
+
+    为什么要求这么严：4 BOT 实测，无条件说「正文按到文件尾，可能吞了第二份」
+    会在 680 份真实抓包里触发 **322 份（47.4%）**——那是噪音，不是"说实话"。
+    只在**能指出具体位置**时才说：标记必须位于行首、且不在正文第一行
+    （正文本身就是 XML 时标记在第 0 行，那是正文，不是拼接）。
+    """
+    body_start = _head_end(response_text)
+    if body_start is None:
+        return None
+    body = response_text[body_start:]
+    cursor = body_start
+    for line_no, line in enumerate(body.splitlines(keepends=True)):
+        stripped = line.strip()
+        if line_no > 0 and stripped:
+            if stripped.startswith("<?xml"):
+                return line_no, cursor, "<?xml 声明"
+            if _HTTP_STATUS_LINE_RE.match(stripped):
+                return line_no, cursor, "状态行"
+            if _REQUEST_LINE_TOKEN_RE.match(stripped) and "HTTP/" in stripped:
+                return line_no, cursor, "请求行"
+        cursor += len(line)
+    return None
+
+
 def adapt_raw(data: bytes, path: Path, notes: list):
     """裸报文 → 标记文本；请求在前、响应在后，靠「以 HTTP/ 开头的行」分界。"""
     text = _decode_source(data, notes)
@@ -1430,13 +1459,17 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
     declared_end = _declared_body_end(response_text, base=offset)
     if declared_end is None:
-        # N17 的另一半：没有 CL/chunked 时，正文按"到文件尾"处理，
-        # 于是**拼接在后面的第二份报文会被算进正文**，而旧版这里一句话都不说。
-        # 不猜里面有什么（那要靠 CL 才能证实），只把这条口径讲明。
-        notes.append(
-            "解析范围：响应没有 Content-Length / chunked 声明，正文按「到文件尾」处理——"
-            "若这份文件里拼接了第二份报文，它会被算进正文而不单独解析。"
-        )
+        # N17 的另一半：没有 CL/chunked 时正文按"到文件尾"处理，拼接件的第二份会被吞。
+        # D2（4 BOT 实测）：无条件说这句话 = 47.4% 的抓包都刷一条噪音。
+        # 改成**只有真的在正文里找到行首标记**才报，并给出位置与形态。
+        candidate = _find_splice_candidate(response_text)
+        if candidate is not None:
+            line_no, at, kind = candidate
+            notes.append(
+                f"解析范围：响应没有 Content-Length / chunked，正文按「到文件尾」处理；"
+                f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
+                "可能是拼接进来的第二份报文/文档，本工具未解析它。"
+            )
     _announce_parse_scope(text, notes, path, declared_end)
     return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
 
@@ -1726,13 +1759,24 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
                 raise AdapterError(
                     f"{file_path.name}: 文档是**合法 XML**，但根元素不是 Burp 的 <items>"
                     f"（{burp_exc}）。如果这是网页或其它 XML，说明它不是抓包；"
-                    "如果确实是 Burp 导出，请用 Burp 重新导出。"
+                    "如果确实是 Burp 导出，请用 Burp 重新导出。",
+                    reason=reason,
                 ) from burp_exc
             if reason == "no-item":
                 raise AdapterError(
                     f"{file_path.name}: 文档是**合法 XML**，但没有可解析的 <item>（{burp_exc}）。"
                     "Burp 导出的每个 <item> 至少要带 <request> 或 <response>；"
-                    "若这份是从别处拼出来的，请用 Burp 重新导出。"
+                    "若这份是从别处拼出来的，请用 Burp 重新导出。",
+                    reason=reason,
+                ) from burp_exc
+            if reason == "payload":
+                # D3（4 BOT 打出）：XML 完全合法，坏的是内嵌报文的 base64。
+                # 旧版落到兜底分支，说成「但不是合法 XML」——与 N22 同一个病，换了条路径。
+                raise AdapterError(
+                    f"{file_path.name}: 文档是**合法 XML**，但内嵌报文解不开（{burp_exc}）。"
+                    "通常是 <request>/<response> 的 base64 被截断或替换；"
+                    "请用 Burp 重新导出，或把该字段还原成完整的 base64。",
+                    reason=reason,
                 ) from burp_exc
             if "junk after document element" in str(burp_exc):
                 # N17 的拼接方向：合法的 Burp 导出后面还粘着第二份报文。
@@ -1745,13 +1789,15 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
                     "其中「junk after document element」表示**第一个 XML 文档之后还有内容**——"
                     "看起来是两份材料被拼进了同一个文件，本工具只解析第一份。"
                     "若是抓包，请确认首行是请求行（`GET /path HTTP/1.1`）并单独成文件；"
-                    "若确实是 Burp 导出，请用 Burp 重新导出。"
+                    "若确实是 Burp 导出，请用 Burp 重新导出。",
+                    reason=reason,
                 ) from burp_exc
             raise AdapterError(
                 f"{file_path.name}: 判成 Burp 导出（文档以 <items>/<item> 开头），但不是合法 XML（{burp_exc}）。"
                 "常见原因：报文前面多了 XML/注释片段，或这份根本不是 Burp 导出。"
                 "若是抓包，请确认首行是请求行（`GET /path HTTP/1.1`）；"
-                "若确实是 Burp 导出，请用 Burp 重新导出。"
+                "若确实是 Burp 导出，请用 Burp 重新导出。",
+                reason=reason,
             ) from burp_exc
         else:
             # v1.5：HAR 适配器除了正文，还要交回"解析时看到的结构化事实"（数组被忽略、
