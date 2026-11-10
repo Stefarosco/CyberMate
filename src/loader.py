@@ -83,6 +83,8 @@ _REQUEST_LINE_TOKEN_RE = re.compile(
 # Q3：只认 HTTP/2。`PRI * HTTP/1.1` 是一条语法合法的 HTTP/1.1 请求行（PRI 在
 # RFC 9110 里是合法 token），原来被当成 h2 前言拒、且理由与事实不符。
 _H2_PREFACE_RE = re.compile(r"^PRI[ \t]+\*[ \t]+HTTP/2")
+# 剩余内容是否以 XML 根元素开头（Burp 导出的 <items>、RSS 的 <item>）
+_ITEM_ROOT_RE = re.compile(r"<item[\s>]", re.IGNORECASE)
 _HTTP_STATUS_LINE_RE = re.compile(r"^HTTP/\d(?:\.\d)?(?:[ \t]|$)")
 _HTTP_VERSION_IN_CURL_RE = re.compile(r"HTTP/\d(?:\.\d)?[ \t]*$")
 
@@ -102,7 +104,14 @@ class AdapterError(LoaderError):
     """指定/识别出的格式解析失败（JSON 坏了、XML 坏了、缺 entries、起点行不合法等）。
 
     消息里带文件名，能拿到行号时也带上行号（规格 §2.1/§2.4）。
+
+    ``reason`` 是可选的**机器可读原因码**（如 Burp 的 ``not-xml`` / ``root`` /
+    ``no-item``），让上层按原因分档写文案，而不是去匹配错误字符串——后者一改文案就失效。
     """
+
+    def __init__(self, message, *, reason=None):
+        super().__init__(message)
+        self.reason = reason
 
 
 # ---------------------------------------------------------------------------
@@ -1035,7 +1044,8 @@ def adapt_burp(data: bytes, path: Path, notes: list):
     except ET.ParseError as exc:
         position = getattr(exc, "position", None)
         where = f"第 {position[0]} 行第 {position[1]} 列：" if position else ""
-        raise AdapterError(f"{path.name}: XML 解析失败（{where}{exc}）") from exc
+        raise AdapterError(f"{path.name}: XML 解析失败（{where}{exc}）",
+                           reason="not-xml") from exc
 
     tag = root.tag.split("}")[-1] if isinstance(root.tag, str) else ""
     if tag == "item":
@@ -1044,10 +1054,11 @@ def adapt_burp(data: bytes, path: Path, notes: list):
         items = [child for child in root if child.tag.split("}")[-1] == "item"]
     else:
         raise AdapterError(
-            f"{path.name}: 第 1 行：XML 根为 <{tag}>，不是 <items>（Burp 导出格式）"
+            f"{path.name}: 第 1 行：XML 根为 <{tag}>，不是 <items>（Burp 导出格式）",
+            reason="root",
         )
     if not items:
-        raise AdapterError(f"{path.name}: <items> 里没有 <item>")
+        raise AdapterError(f"{path.name}: <items> 里没有 <item>", reason="no-item")
 
     transactions = []
     for index, item in enumerate(items, start=1):
@@ -1077,7 +1088,7 @@ def adapt_burp(data: bytes, path: Path, notes: list):
         transactions.append(_Transaction(request=request_message,
                                          response=response_message))
     if not transactions:
-        raise AdapterError(f"{path.name}: 没有任何可用的 <item>")
+        raise AdapterError(f"{path.name}: 没有任何可用的 <item>", reason="no-item")
     return _build_canonical(transactions, notes)
 
 
@@ -1278,6 +1289,25 @@ def _declared_body_end(message_text, base=0):
     return None
 
 
+def _describe_leftover(leftover: str) -> str:
+    """给未消费的剩余字节一个**形态描述**（只描述看到的字符，不猜内容）。
+
+    为什么要说形态：只报「还有 173 字节未被消费」，读者无法判断丢的是"另半份报文"
+    还是"没声明的正文"。4 BOT 的 C3/N17 正是这种拼接件。
+    """
+    probe = leftover.lstrip()
+    if not probe:
+        return ""
+    if probe.startswith("<?xml") or probe.startswith("<!DOCTYPE") \
+            or probe.startswith("<items") or _ITEM_ROOT_RE.match(probe):
+        return "，形态像另一份 XML（Burp 导出或 RSS）"
+    if _REQUEST_LINE_TOKEN_RE.match(probe) or _RAW_REQUEST_LINE_RE.match(probe):
+        return "，形态像另一份请求行"
+    if probe.startswith("HTTP/"):
+        return "，形态像另一份状态行"
+    return "，形态不像任何报文首行（多半是未声明的正文）"
+
+
 def _announce_parse_scope(text, notes, path, parsed_end=None):
     """O1（用户裁决）：只陈述本次解析到哪，不猜「还有几段」。
 
@@ -1310,7 +1340,7 @@ def _announce_parse_scope(text, notes, path, parsed_end=None):
     notes.append(
         f"解析范围：按 Content-Length / chunked 只消费到第 {parsed_end} 字节，"
         f"其后还有 {len(leftover)} 字节未被消费"
-        f"（可能是额外报文，也可能是未声明的正文）。"
+        f"{_describe_leftover(leftover)}。"
     )
 
 
@@ -1398,8 +1428,16 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         )
     if request is not None and not _REQUEST_LINE_TOKEN_RE.match(request.start_line):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
-    _announce_parse_scope(text, notes, path,
-                          _declared_body_end(response_text, base=offset))
+    declared_end = _declared_body_end(response_text, base=offset)
+    if declared_end is None:
+        # N17 的另一半：没有 CL/chunked 时，正文按"到文件尾"处理，
+        # 于是**拼接在后面的第二份报文会被算进正文**，而旧版这里一句话都不说。
+        # 不猜里面有什么（那要靠 CL 才能证实），只把这条口径讲明。
+        notes.append(
+            "解析范围：响应没有 Content-Length / chunked 声明，正文按「到文件尾」处理——"
+            "若这份文件里拼接了第二份报文，它会被算进正文而不单独解析。"
+        )
+    _announce_parse_scope(text, notes, path, declared_end)
     return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
 
 
@@ -1672,7 +1710,7 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         try:
             adapted = _ADAPTERS[source_format](stripped, file_path, notes)
         except AdapterError as burp_exc:
-            # 2 BOT 黑盒第 10 格：判成 burp 但 XML 解析失败时，原实现只报
+            # 2 BOT 黑盒第 10 格：判成 burp 但解析失败时，原实现只报
             # 「XML 解析失败（第 N 行 junk after document element）」——把读者的注意力
             # 引向 XML 语法，而真实情况通常是"这不是 Burp 导出，是一份带前缀的报文"。
             # 试过"回落 raw"，但 v2 判据下这条路径无法成功（raw 适配器要求首行是请求行，
@@ -1680,6 +1718,35 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
             # 所以按 2 BOT 的第二个方案：**把失败理由说清**，不假装能救。
             if source_format != "burp":
                 raise
+            # N22（本批自查）：上一版把**所有**内部原因都写成「但不是合法 XML」，
+            # 于是"XML 合法、只是没有可用 <item>"也被说成非法——前半句与括号里的原因打架，
+            # 会把读者引去查 XML 语法。改成按 `reason` 分档，文案与事实一致。
+            reason = getattr(burp_exc, "reason", None)
+            if reason == "root":
+                raise AdapterError(
+                    f"{file_path.name}: 文档是**合法 XML**，但根元素不是 Burp 的 <items>"
+                    f"（{burp_exc}）。如果这是网页或其它 XML，说明它不是抓包；"
+                    "如果确实是 Burp 导出，请用 Burp 重新导出。"
+                ) from burp_exc
+            if reason == "no-item":
+                raise AdapterError(
+                    f"{file_path.name}: 文档是**合法 XML**，但没有可解析的 <item>（{burp_exc}）。"
+                    "Burp 导出的每个 <item> 至少要带 <request> 或 <response>；"
+                    "若这份是从别处拼出来的，请用 Burp 重新导出。"
+                ) from burp_exc
+            if "junk after document element" in str(burp_exc):
+                # N17 的拼接方向：合法的 Burp 导出后面还粘着第二份报文。
+                # 这时只报"XML 语法错"会把排查引向导出文件本身，而真正的问题是拼接。
+                # 但「不是合法 XML」在这里是**事实**（XML 文档后还有内容），
+                # 所以把拼接提示**并进** 2 BOT 验证过的四要素，而不是替换它。
+                raise AdapterError(
+                    f"{file_path.name}: 判成 Burp 导出（文档以 <items>/<item> 开头），"
+                    f"但不是合法 XML（{burp_exc}）。"
+                    "其中「junk after document element」表示**第一个 XML 文档之后还有内容**——"
+                    "看起来是两份材料被拼进了同一个文件，本工具只解析第一份。"
+                    "若是抓包，请确认首行是请求行（`GET /path HTTP/1.1`）并单独成文件；"
+                    "若确实是 Burp 导出，请用 Burp 重新导出。"
+                ) from burp_exc
             raise AdapterError(
                 f"{file_path.name}: 判成 Burp 导出（文档以 <items>/<item> 开头），但不是合法 XML（{burp_exc}）。"
                 "常见原因：报文前面多了 XML/注释片段，或这份根本不是 Burp 导出。"
