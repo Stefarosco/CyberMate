@@ -1533,6 +1533,10 @@ def adapt_raw(data: bytes, path: Path, notes: list):
     declared_end = _declared_body_end(response_text, base=offset)
     if declared_end is None:
         # 三种成因措辞不同：说成"没有 Content-Length"对**截断**件是说反话
+        # ⚠ 升级条件（1 BOT 裁决）：这条注记现在是"口径"而非"结论前提"，因为没有任何
+        # 响应体规则读正文内容（analyzer 对 .body 的引用只有 3 处：1 处判有无、2 处请求侧）。
+        # **一旦 analyzer 开始读响应正文**（CSP meta、表单、正文指纹…），它就必须同时
+        # 提到结论句旁并参与 coverage——否则"只见头部"的结论会被当成"全文结论"。
         # （1 BOT 实测 55 份 CL 大于实有字节的全被这么说）。
         cause, detail = _body_end_cause(response_text)
         method = (getattr(request, "method", "") or "").upper()
@@ -1540,10 +1544,18 @@ def adapt_raw(data: bytes, path: Path, notes: list):
             pass          # HEAD 本来就没有正文，不该报
         elif cause == "truncated":
             declared, available = detail
-            notes.append(
-                f"解析范围：响应声明 Content-Length: {declared}，但文件里只有 {available} 字节正文"
-                "（截断 / 未收全）——无法据此判定其后是否还有内容。"
-            )
+            if available == 0:
+                # 1 BOT 裁决：正文一字节都没到不是"截断"，是"正文完全没到"，
+                # 比截断更严重，必须单独一档，否则最恶劣的形态被普通截断稀释。
+                notes.append(
+                    f"解析范围：响应声明 Content-Length: {declared}，但**正文一字节都没到**"
+                    "（连接中断 / 未收全）——这份文件没有可用的正文。"
+                )
+            else:
+                notes.append(
+                    f"解析范围：响应声明 Content-Length: {declared}，但文件里只有 {available} 字节正文"
+                    "（截断 / 未收全）——无法据此判定其后是否还有内容。"
+                )
         elif cause == "chunked-incomplete":
             notes.append(
                 "解析范围：响应声明 Transfer-Encoding: chunked，但分块没有正常结束"

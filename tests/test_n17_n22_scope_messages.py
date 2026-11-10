@@ -331,3 +331,24 @@ class TestSpliceMarkerForms(unittest.TestCase):
     def test_bare_items_in_body_is_not_reported(self):
         """裸 `<items>` 不算拼接：正文本身就是 XML 的抓包有 3 份，误报面实测 0。"""
         self.assertEqual(self._note("body_with_bare_items.txt"), "")
+
+
+class TestZeroBodyArrived(unittest.TestCase):
+    """1 BOT 裁决：正文一字节都没到 ≠ 截断，要单独一档（最恶劣形态不能被稀释）。"""
+
+    def test_zero_body_is_its_own_wording(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "Content-Length: 13864", "", ""]))
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        joined = " ".join(n for n in (loaded.notes or []) if n.startswith("解析范围"))
+        self.assertIn("一字节都没到", joined, joined)
+        self.assertIn("13864", joined)
+        self.assertNotIn("（截断 / 未收全）", joined, "0 字节被当成普通截断了")
+
+    def test_partial_body_still_says_truncated(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "Content-Length: 9999", "", "only-a-bit"]))
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        joined = " ".join(n for n in (loaded.notes or []) if n.startswith("解析范围"))
+        self.assertIn("（截断 / 未收全）", joined)
+        self.assertNotIn("一字节都没到", joined)
