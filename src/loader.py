@@ -152,6 +152,17 @@ class _Message:
     # N10：头块**没有以空行结束**（文件在头部中途断了）。这是"没抓到"，不是"没有"。
     headers_unterminated: bool = False
 
+    @property
+    def method(self) -> str:
+        """起始行里的方法名（``GET`` / ``HEAD`` / ``HTTP/1.1`` 这种状态行返回 ``"HTTP/1.1"``）。
+
+        为什么要有这个属性：原先调用方写 `getattr(request, "method", "")`，
+        而本类**没有** method 字段 —— `getattr` 静默返回 `""`，于是 `method == "HEAD"`
+        是**死代码**，HEAD 响应被当成"正文截断"误报（4 BOT 实测 3 份）。
+        加属性而不是让调用方继续 `getattr` 猜：名字写错当场 AttributeError，不会静默降级。
+        """
+        return (self.start_line or "").split(" ", 1)[0].upper()
+
 
 @dataclass
 class _Transaction:
@@ -1539,7 +1550,8 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         # 提到结论句旁并参与 coverage——否则"只见头部"的结论会被当成"全文结论"。
         # （1 BOT 实测 55 份 CL 大于实有字节的全被这么说）。
         cause, detail = _body_end_cause(response_text)
-        method = (getattr(request, "method", "") or "").upper()
+        # 直接用属性，不再 getattr：写错名字要当场炸，不许静默降级成 "".
+        method = request.method if request is not None else ""
         if method == "HEAD":
             pass          # HEAD 本来就没有正文，不该报
         elif cause == "truncated":
@@ -1552,10 +1564,20 @@ def adapt_raw(data: bytes, path: Path, notes: list):
                     "（连接中断 / 未收全）——这份文件没有可用的正文。"
                 )
             else:
-                notes.append(
-                    f"解析范围：响应声明 Content-Length: {declared}，但文件里只有 {available} 字节正文"
-                    "（截断 / 未收全）——无法据此判定其后是否还有内容。"
-                )
+                missing = declared - available
+                # 4 BOT：丢 2/3/6 字节的"尾部缺失"与整段缺失现在共用一句话，读者看不出严重程度。
+                # 分开写，并把相差字节量说清楚。
+                if missing <= 8:
+                    notes.append(
+                        f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
+                        f"相差 {missing} 字节——**疑似尾部字节缺失**（多为导出/换行处理造成），"
+                        "正文末尾可能不完整。"
+                    )
+                else:
+                    notes.append(
+                        f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
+                        f"相差 {missing} 字节（截断 / 未收全）——无法据此判定其后是否还有内容。"
+                    )
         elif cause == "chunked-incomplete":
             notes.append(
                 "解析范围：响应声明 Transfer-Encoding: chunked，但分块没有正常结束"

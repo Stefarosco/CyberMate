@@ -352,3 +352,72 @@ class TestZeroBodyArrived(unittest.TestCase):
         joined = " ".join(n for n in (loaded.notes or []) if n.startswith("解析范围"))
         self.assertIn("（截断 / 未收全）", joined)
         self.assertNotIn("一字节都没到", joined)
+
+
+class TestHeadIsRecognised(unittest.TestCase):
+    """4 BOT 三审：`getattr(request, "method", "")` 是**死代码**——`_Message` 没有 method 字段。
+
+    `getattr` 静默返回 `""`，于是 `method == "HEAD"` 永远不成立，HEAD 响应
+    （合法声明 CL、本无正文）被报成「截断」。实测 3 份：py_curlse_head / py_httpbin_pair_head /
+    py_wikipedia_head。
+    """
+
+    HEAD_FILES = ("py_curlse_head.raw", "py_httpbin_pair_head.raw", "py_wikipedia_head.raw")
+
+    def test_message_exposes_method(self):
+        from src.loader import _Message
+        self.assertEqual(_Message(start_line="HEAD /x HTTP/1.1").method, "HEAD")
+        self.assertEqual(_Message(start_line="GET / HTTP/1.1").method, "GET")
+        self.assertEqual(_Message(start_line="HTTP/1.1 200 OK").method, "HTTP/1.1")
+
+    def test_head_captures_have_no_truncation_note(self):
+        for name in self.HEAD_FILES:
+            path = ROOT / "data" / "real" / name
+            if not path.exists():
+                continue
+            with self.subTest(file=name):
+                loaded = loader.load_exchange(path)
+                joined = " ".join(loaded.notes or [])
+                self.assertEqual(loaded.exchange.transactions[0].request.method, "HEAD")
+                self.assertNotIn("（截断 / 未收全）", joined, f"{name} 的 HEAD 响应被当成截断")
+                self.assertNotIn("一字节都没到", joined, f"{name} 的 HEAD 响应被当成正文没到")
+
+    def test_no_getattr_on_message_fields(self):
+        """守卫（AST 级）：不许用 `getattr(对象, "常量属性名")` 去猜我们自己的字段。
+
+        为什么必须是 AST 而不是 grep：写这条守卫时，`_Message.method` 的 docstring 里
+        正引用着 `getattr(request, "method", "")`，grep 会把**说明文字**当成违规代码。
+        只认真正的 Call 节点，才既拦得住回归、又不拦文档。
+        """
+        import ast
+
+        source = (ROOT / "src" / "loader.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+
+        declared = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ClassDef):
+                for item in node.body:
+                    if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                        declared.add(item.target.id)
+                    elif isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        declared.add(item.name)
+
+        offenders = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not (isinstance(func, ast.Name) and func.id == "getattr"):
+                continue
+            if len(node.args) < 2:
+                continue
+            target, attr = node.args[0], node.args[1]
+            if not isinstance(attr, ast.Constant) or not isinstance(attr.value, str):
+                continue
+            if not isinstance(target, ast.Name) or target.id not in {"request", "response", "message"}:
+                continue
+            if attr.value not in declared:
+                offenders.append(f"{target.id}.{attr.value}（第 {node.lineno} 行）")
+        self.assertEqual(offenders, [], f"getattr 猜了不存在的字段：{offenders}")
+
