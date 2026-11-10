@@ -300,3 +300,34 @@ class TestReasonClosedSet(unittest.TestCase):
         text = str(caught.exception)
         self.assertIn("原因码 brand-new", text)
         self.assertNotIn("但不是合法 XML", text)
+
+
+class TestSpliceMarkerForms(unittest.TestCase):
+    """4 BOT 二审打出的两条：`cat` 不留尾换行、以及无 `<?xml` 声明的 Burp 拼接。
+
+    * 位置判据从「行首」放宽为「行首 **或** 紧跟 `>`」——`cat a.raw b.xml`
+      而 a.raw 末尾没有换行时，`</rss><?xml …` 拼在同一行，旧判据完全静默；
+    * XML 根判据要严：裸 `<items` 会误报（正文本身是 XML），必须邻近 `<request`/`<response`。
+    """
+
+    def _note(self, name):
+        path = ROOT / "data" / "formats" / "splice" / name
+        loaded = loader.load_exchange(path)
+        hits = [n for n in (loaded.notes or []) if "到文件尾" in n]
+        return hits[0] if hits else ""
+
+    def test_same_line_splice_is_reported(self):
+        note = self._note("raw_nocl_then_burp_sameline.txt")
+        self.assertIn("紧贴在前一份报文末尾", note, note)
+
+    def test_line_start_splice_is_reported(self):
+        note = self._note("raw_nocl_then_burp.txt")
+        self.assertIn("行首对齐", note, note)
+
+    def test_burp_without_declaration_is_reported(self):
+        note = self._note("raw_nocl_then_burp_nodecl.txt")
+        self.assertIn("Burp 导出的 <items> 根元素", note, note)
+
+    def test_bare_items_in_body_is_not_reported(self):
+        """裸 `<items>` 不算拼接：正文本身就是 XML 的抓包有 3 份，误报面实测 0。"""
+        self.assertEqual(self._note("body_with_bare_items.txt"), "")

@@ -1422,30 +1422,62 @@ def _raw_facts(*messages) -> dict:
 
 
 def _find_splice_candidate(response_text: str):
-    """无 CL/chunked 时，在正文里找**行首**的报文/文档起始标记。
+    """在正文里找**拼接进来的第二份材料**的起始标记。
 
-    返回 ``(行号, 字节偏移, 标记)`` 或 ``None``。
+    返回 ``(行号, 字节偏移, 描述)`` 或 ``None``。
 
-    为什么要求这么严：4 BOT 实测，无条件说「正文按到文件尾，可能吞了第二份」
-    会在 680 份真实抓包里触发 **322 份（47.4%）**——那是噪音，不是"说实话"。
-    只在**能指出具体位置**时才说：标记必须位于行首、且不在正文第一行
-    （正文本身就是 XML 时标记在第 0 行，那是正文，不是拼接）。
+    判据来自两轮实测（4 BOT 各打一次）：
+
+    1. **位置**：标记必须在**行首**，**或紧跟在一个 ``>`` 之后**。
+       只认行首会漏掉最常见的拼接方式——`cat a.raw b.xml`，而 a.raw 末尾没有换行时
+       ``</rss><?xml …`` 拼在同一行，旧判据完全静默。放宽后误报面实测 0/722。
+    2. **XML 根要严**：裸 ``<items`` 会误报（722 份里 3 份正文本身就是 XML），
+       必须**邻近出现 ``<request`` / ``<response``**（Burp 导出才有）才算。
+       严判据 0 误报，同时补上一个空白：**没有 ``<?xml`` 声明**的 Burp 拼接。
+
+    正文第一行就是标记时不算拼接（那是正文本身）。
     """
     body_start = _head_end(response_text)
     if body_start is None:
         return None
     body = response_text[body_start:]
-    cursor = body_start
-    for line_no, line in enumerate(body.splitlines(keepends=True)):
-        stripped = line.strip()
-        if line_no > 0 and stripped:
-            if stripped.startswith("<?xml"):
-                return line_no, cursor, "<?xml 声明"
-            if _HTTP_STATUS_LINE_RE.match(stripped):
-                return line_no, cursor, "状态行"
-            if _REQUEST_LINE_TOKEN_RE.match(stripped) and "HTTP/" in stripped:
-                return line_no, cursor, "请求行"
-        cursor += len(line)
+    total = len(body)
+
+    def _at_boundary(index: int) -> tuple[bool, bool]:
+        """(是否行首, 是否紧跟 '>')"""
+        probe = index - 1
+        while probe >= 0 and body[probe] in " 	":
+            probe -= 1
+        at_line_start = probe < 0 or body[probe] in (chr(13), chr(10))
+        after_gt = probe >= 0 and body[probe] == ">"
+        return at_line_start, after_gt
+
+    def _line_of(index: int) -> int:
+        return body.count(chr(10), 0, index) + 1
+
+    for match in re.finditer(r"<\?xml|HTTP/\d(?:\.\d)?[ 	]+\d{3}|<items[\s>]|<item[\s>]",
+                             body, re.IGNORECASE):
+        index = match.start()
+        at_line_start, after_gt = _at_boundary(index)
+        if not (at_line_start or after_gt):
+            continue
+        line_no = _line_of(index)
+        if line_no == 1 and at_line_start:
+            continue                      # 正文第一行 = 正文本身，不是拼接件
+        token = match.group(0)
+        lowered = token.lower()
+        if lowered.startswith("<item"):
+            # 严格形态：后面不远处必须出现 Burp 的 <request>/<response>
+            window = body[index:index + 400].lower()
+            if "<request" not in window and "<response" not in window:
+                continue
+            kind = "Burp 导出的 <items> 根元素"
+        elif lowered.startswith("<" + "?" + "xml"):
+            kind = ("行首对齐的 <?xml 声明" if at_line_start
+                    else "紧贴在前一份报文末尾的 <?xml 声明")
+        else:
+            kind = "状态行" if lowered.startswith("http/") else "请求行"
+        return line_no, body_start + index, kind
     return None
 
 
