@@ -421,3 +421,46 @@ class TestHeadIsRecognised(unittest.TestCase):
                 offenders.append(f"{target.id}.{attr.value}（第 {node.lineno} 行）")
         self.assertEqual(offenders, [], f"getattr 猜了不存在的字段：{offenders}")
 
+
+
+class TestNotesDoNotContradict(unittest.TestCase):
+    """1 BOT 的判据：**同一份文件里「正文没到」与「HEAD 符合 RFC」不能同时出现**。
+
+    改前 `py_curlse_head.raw` 两条注记并存：
+      解析范围：…但正文一字节都没到（连接中断 / 未收全）
+      事务 0：HEAD 响应没有正文符合 RFC 9110 §9.3.2…不算异常
+    读者只会更糊涂，而且真正恶劣的"正文没到"被 3 份正常 HEAD 占位后失去区分度。
+    """
+
+    RFC_MARK = "RFC 9110 §9.3.2"
+
+    def test_head_files_never_say_body_missing(self):
+        for name in ("py_curlse_head.raw", "py_httpbin_pair_head.raw", "py_wikipedia_head.raw"):
+            path = ROOT / "data" / "real" / name
+            if not path.exists():
+                continue
+            with self.subTest(file=name):
+                loaded = loader.load_exchange(path)
+                joined = " ".join(loaded.notes or [])
+                self.assertNotIn("未收全", joined, f"{name}：HEAD 被当成截断")
+                self.assertNotIn("一字节都没到", joined, f"{name}：HEAD 被当成正文没到")
+                self.assertIn(self.RFC_MARK, joined, f"{name}：豁免说明丢了")
+
+    def test_no_corpus_file_has_both_contradicting_notes(self):
+        """全语料扫描：不允许任何一份文件同时出现这两条互相打架的注记。"""
+        offenders = []
+        for directory in sorted((ROOT / "data").glob("real*")):
+            if not directory.is_dir():
+                continue
+            for path in directory.iterdir():
+                if not path.is_file() or path.suffix.lower() not in (".raw", ".curl", ".har", ".xml"):
+                    continue
+                try:
+                    loaded = loader.load_exchange(path)
+                except Exception:                                  # noqa: BLE001
+                    continue
+                joined = " ".join(loaded.notes or [])
+                truncated = ("未收全" in joined) or ("一字节都没到" in joined)
+                if truncated and self.RFC_MARK in joined:
+                    offenders.append(f"{directory.name}/{path.name}")
+        self.assertEqual(offenders, [], f"注记自相矛盾：{offenders[:5]}")
