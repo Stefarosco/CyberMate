@@ -105,8 +105,12 @@ class AdapterError(LoaderError):
 
     消息里带文件名，能拿到行号时也带上行号（规格 §2.1/§2.4）。
 
-    ``reason`` 是可选的**机器可读原因码**（如 Burp 的 ``not-xml`` / ``root`` /
-    ``no-item``），让上层按原因分档写文案，而不是去匹配错误字符串——后者一改文案就失效。
+    ``reason`` 是可选的**机器可读原因码**（见 ``ADAPTER_REASONS``），让上层按原因分档写文案，
+    而不是去匹配错误字符串——后者一改文案就失效。
+
+    ⚠ 维持可见性：`reason` 靠异常默认的 `__reduce__`（带 `__dict__`）才能被 pickle 带过河。
+    将来若给本类或 `LoaderError` 加 `__slots__`，`reason` 会**静默丢失**——那时要自己实现
+    `__reduce__` 或把 reason 塞进 args。
     """
 
     def __init__(self, message, *, reason=None):
@@ -129,6 +133,10 @@ class LoadedExchange:
     # 2.5.2 D9：这份报文来自 HTTP 还是 HTTPS（"http" / "https" / None=未知）。
     # 适配层判得出来就填，判不出来填 None——绝不猜。
     scheme: str | None = None
+
+
+# Burp 适配器可能抛出的原因码**闭集**（新增时必须同时加文案分支与用例）
+ADAPTER_REASONS = ("not-xml", "root", "no-item", "payload")
 
 
 # 适配器内部用的轻量结构
@@ -1290,6 +1298,39 @@ def _declared_body_end(message_text, base=0):
     return None
 
 
+def _body_end_cause(message_text):
+    """`_declared_body_end` 返回 None 的**成因**，用来决定措辞。
+
+    为什么必须区分：`None` 有两种完全不同的成因——
+    * 真的没有 Content-Length/chunked；
+    * **有 CL，但声明的长度超出文件实有字节（截断/未收全）**。
+    旧版一律说「响应没有 Content-Length」，对后者是**说反话**
+    （1 BOT 实测：CL 大于实有字节的 55 份全都命中了这句）。
+
+    返回 ``(cause, detail)``：
+      ``("truncated", (声明值, 实有正文字节))`` / ``("no-length", None)`` /
+      ``("chunked-incomplete", None)`` / ``("bad-head", None)``
+    """
+    head_end = _head_end(message_text)
+    if head_end is None:
+        return "bad-head", None
+    try:
+        _, pairs = _parse_start_line_and_headers(message_text[:head_end], label="响应", notes=[])
+    except AdapterError:
+        return "bad-head", None
+    content_length = _header_value(pairs, "Content-Length")
+    transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
+    if content_length and str(content_length).strip().isdigit():
+        declared = int(str(content_length).strip())
+        available = len(message_text) - head_end
+        if head_end + declared > len(message_text):
+            return "truncated", (declared, available)
+        return "ok", (declared, available)
+    if transfer_encoding.split(",")[-1].strip().lower() == "chunked":
+        return "chunked-incomplete", None
+    return "no-length", None
+
+
 def _describe_leftover(leftover: str) -> str:
     """给未消费的剩余字节一个**形态描述**（只描述看到的字符，不猜内容）。
 
@@ -1301,7 +1342,7 @@ def _describe_leftover(leftover: str) -> str:
         return ""
     if probe.startswith("<?xml") or probe.startswith("<!DOCTYPE") \
             or probe.startswith("<items") or _ITEM_ROOT_RE.match(probe):
-        return "，形态像另一份 XML（Burp 导出或 RSS）"
+        return "，形态像另一份 XML/HTML 文档（Burp 导出、RSS 或网页）"
     if _REQUEST_LINE_TOKEN_RE.match(probe) or _RAW_REQUEST_LINE_RE.match(probe):
         return "，形态像另一份请求行"
     if probe.startswith("HTTP/"):
@@ -1459,17 +1500,33 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
     declared_end = _declared_body_end(response_text, base=offset)
     if declared_end is None:
-        # N17 的另一半：没有 CL/chunked 时正文按"到文件尾"处理，拼接件的第二份会被吞。
-        # D2（4 BOT 实测）：无条件说这句话 = 47.4% 的抓包都刷一条噪音。
-        # 改成**只有真的在正文里找到行首标记**才报，并给出位置与形态。
-        candidate = _find_splice_candidate(response_text)
-        if candidate is not None:
-            line_no, at, kind = candidate
+        # 三种成因措辞不同：说成"没有 Content-Length"对**截断**件是说反话
+        # （1 BOT 实测 55 份 CL 大于实有字节的全被这么说）。
+        cause, detail = _body_end_cause(response_text)
+        method = (getattr(request, "method", "") or "").upper()
+        if method == "HEAD":
+            pass          # HEAD 本来就没有正文，不该报
+        elif cause == "truncated":
+            declared, available = detail
             notes.append(
-                f"解析范围：响应没有 Content-Length / chunked，正文按「到文件尾」处理；"
-                f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
-                "可能是拼接进来的第二份报文/文档，本工具未解析它。"
+                f"解析范围：响应声明 Content-Length: {declared}，但文件里只有 {available} 字节正文"
+                "（截断 / 未收全）——无法据此判定其后是否还有内容。"
             )
+        elif cause == "chunked-incomplete":
+            notes.append(
+                "解析范围：响应声明 Transfer-Encoding: chunked，但分块没有正常结束"
+                "（截断 / 未收全）——无法据此判定其后是否还有内容。"
+            )
+        else:
+            # 真没有长度声明：D2 的降噪在这里——只有正文里真找到行首标记才报。
+            candidate = _find_splice_candidate(response_text)
+            if candidate is not None:
+                line_no, at, kind = candidate
+                notes.append(
+                    f"解析范围：响应没有 Content-Length / chunked，正文按「到文件尾」处理；"
+                    f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
+                    "可能是拼接进来的第二份报文/文档，本工具未解析它。"
+                )
     _announce_parse_scope(text, notes, path, declared_end)
     return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
 
@@ -1790,6 +1847,13 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
                     "看起来是两份材料被拼进了同一个文件，本工具只解析第一份。"
                     "若是抓包，请确认首行是请求行（`GET /path HTTP/1.1`）并单独成文件；"
                     "若确实是 Burp 导出，请用 Burp 重新导出。",
+                    reason=reason,
+                ) from burp_exc
+            if reason is not None and reason not in ADAPTER_REASONS:
+                # 兜底：将来新增 reason 却忘了加文案分支时，宁可给中性事实，也不要说反话。
+                # 注意 `not-xml` 属于闭集且已有正确文案，不能进这里。
+                raise AdapterError(
+                    f"{file_path.name}: Burp 解析失败（原因码 {reason}）：{burp_exc}",
                     reason=reason,
                 ) from burp_exc
             raise AdapterError(

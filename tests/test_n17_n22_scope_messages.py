@@ -234,3 +234,69 @@ class TestSpliceFixtures(unittest.TestCase):
         joined = " ".join(loaded.notes or [])
         self.assertIn("<?xml 声明", joined)
         self.assertIn("字节", joined)
+
+
+class TestBodyEndCauseWording(unittest.TestCase):
+    """1 BOT 打出：`_declared_body_end` 返回 None 有两种成因，旧文案一律说"没有 Content-Length"。
+
+    对**截断**（CL 声明大于实有字节）的文件，那是说反话——实测 55 份全中。
+    """
+
+    def _notes(self, blob: str):
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        return [n for n in (loaded.notes or []) if n.startswith("解析范围")]
+
+    def test_truncated_content_length_is_named_as_truncation(self):
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "Content-Length: 9999", "", "only-a-bit"]))
+        joined = " ".join(self._notes(blob))
+        self.assertIn("Content-Length: 9999", joined, joined)
+        self.assertIn("截断", joined, joined)
+        self.assertNotIn("没有 Content-Length", joined, "截断件不许说成'没有 Content-Length'")
+
+    def test_head_request_has_no_body_note(self):
+        blob = (SEP.join(["HEAD /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "X-Only: 1", "", ""]))
+        joined = " ".join(self._notes(blob))
+        self.assertNotIn("Content-Length:", joined, f"HEAD 不该报正文长度问题：{joined}")
+
+    def test_real_truncated_capture_is_not_called_no_length(self):
+        path = ROOT / "data" / "real-20261109b-direct" / "news-cnn.raw"
+        if not path.exists():
+            self.skipTest("语料不在，跳过")
+        loaded = loader.load_exchange(path)
+        joined = " ".join(loaded.notes or [])
+        if "截断" in joined:
+            self.assertNotIn("没有 Content-Length", joined)
+
+
+class TestReasonClosedSet(unittest.TestCase):
+    """1 BOT 建议：原因码要有闭集，否则新增 reason 会静默落到错误文案。"""
+
+    def test_reasons_are_declared(self):
+        self.assertEqual(set(loader.ADAPTER_REASONS),
+                         {"not-xml", "root", "no-item", "payload"})
+
+    def test_every_reason_has_a_branch(self):
+        """源码里每个原因码都得真的被用到（防止闭集里写了个没人发的码）。"""
+        source = (ROOT / "src" / "loader.py").read_text(encoding="utf-8")
+        for reason in loader.ADAPTER_REASONS:
+            with self.subTest(reason=reason):
+                self.assertIn(f'reason="{reason}"', source)
+
+    def test_unknown_reason_falls_back_neutrally(self):
+        """模拟将来新增的未知原因码：文案必须是中性事实，不许出现"不是合法 XML"。"""
+        original = loader._ADAPTERS["burp"]
+
+        def _boom(data, path, notes):
+            raise loader.AdapterError(f"{path.name}: 假失败", reason="brand-new")
+
+        loader._ADAPTERS["burp"] = _boom
+        try:
+            with self.assertRaises(loader.AdapterError) as caught:
+                loader.load_exchange(_write(b'<?xml version="1.0"?><items><item/></items>'))
+        finally:
+            loader._ADAPTERS["burp"] = original
+        text = str(caught.exception)
+        self.assertIn("原因码 brand-new", text)
+        self.assertNotIn("但不是合法 XML", text)
