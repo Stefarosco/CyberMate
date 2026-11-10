@@ -61,7 +61,7 @@ https://stefarosco.github.io/cybermate-site/
   cp docs/site/index.html /path/to/cybermate-site/index.html
   cd /path/to/cybermate-site && git add -A && git commit -m "update" && git push
   ```
-- 页面上写死的数字：**34 条规则 / 2000+ 条测试 / 91 份语料 / 样例 18 页**——规则或语料一变要同时改页面
+- 页面上写死的数字：**34 条规则 / 2000+ 条测试 / 91 份语料 / 样例 19 页**——规则或语料一变要同时改页面
 
 ## 发布必须用脚本（不要手改内容）
 
