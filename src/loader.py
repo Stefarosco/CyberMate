@@ -133,6 +133,12 @@ class LoadedExchange:
     # 2.5.2 D9：这份报文来自 HTTP 还是 HTTPS（"http" / "https" / None=未知）。
     # 适配层判得出来就填，判不出来填 None——绝不猜。
     scheme: str | None = None
+    # 正文完整性（1 BOT / 4 BOT 共同要求的结构化事实）：
+    # 只靠 notes 里的文字，程序化消费者只能 `'截断' in notes[0]`——正是 `reason` 要消灭的匹配。
+    # 抓包 manifest 里已有 truncated 字段，报告侧缺它会造成两侧对账错位。
+    body_truncated: bool | None = None
+    body_declared_bytes: int | None = None
+    body_available_bytes: int | None = None
 
 
 # Burp 适配器可能抛出的原因码**闭集**（新增时必须同时加文案分支与用例）
@@ -1376,6 +1382,67 @@ def _body_end_cause(message_text, encoding="latin-1"):
     return "no-length", None
 
 
+def _body_facts_and_note(message_text, method, encoding="latin-1"):
+    """正文完整性：**结构化事实**与**人读注记**同源产出，返回 ``(facts, note|None)``。
+
+    为什么必须同源：两处各写一遍会出现「注记说截断、字段说完整」的自相矛盾
+    （1 BOT 实测 35 份）。事实进 `LoadedExchange` → 报告 `inputs[]`，给程序化消费者；
+    note 给读者。两者永远一致。
+
+    升级条件（1 BOT 裁决）：note 现在只是"口径"而非"结论前提"——没有任何响应体规则
+    读正文内容。一旦 analyzer 开始读正文（CSP meta、表单、正文指纹），这条必须同时
+    提到结论句旁并参与 coverage。
+    """
+    if _declared_body_end(message_text, encoding=encoding) is not None:
+        return {"truncated": False, "declared": None, "available": None}, None
+
+    cause, detail = _body_end_cause(message_text, encoding=encoding)
+    declared, available = (detail if detail else (None, None))
+
+    if method == "HEAD":
+        # HEAD 按 RFC 9110 §9.3.2 没有正文：CL 只是"GET 时会是多少"，
+        # 事实层不许标 truncated=True，否则和 RFC 豁免注记打架。
+        return {"truncated": False, "declared": declared, "available": available}, None
+
+    if cause == "truncated":
+        facts = {"truncated": True, "declared": declared, "available": available}
+        if available == 0:
+            # 1 BOT 裁决：正文一字节都没到 ≠ 截断，比截断更严重，单列一档。
+            return facts, (
+                f"解析范围：响应声明 Content-Length: {declared}，但**正文一字节都没到**"
+                "（连接中断 / 未收全）——这份文件没有可用的正文。"
+            )
+        missing = (declared or 0) - (available or 0)
+        if missing <= 8:
+            return facts, (
+                f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
+                f"相差 {missing} 字节——**疑似尾部字节缺失**（多为导出/换行处理造成），"
+                "正文末尾可能不完整。"
+            )
+        return facts, (
+            f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
+            f"相差 {missing} 字节（截断 / 未收全）——无法据此判定其后是否还有内容。"
+        )
+
+    if cause == "chunked-incomplete":
+        return {"truncated": True, "declared": declared, "available": available}, (
+            "解析范围：响应声明 Transfer-Encoding: chunked，但分块没有正常结束"
+            "（截断 / 未收全）——无法据此判定其后是否还有内容。"
+        )
+
+    # 真没有长度声明：D2 的降噪在这里——只有正文里真找到行首标记才报。
+    facts = {"truncated": False, "declared": None, "available": None}
+    candidate = _find_splice_candidate(message_text, encoding=encoding)
+    if candidate is None:
+        return facts, None
+    line_no, at, kind = candidate
+    return facts, (
+        "解析范围：响应没有 Content-Length / chunked，正文按「到文件尾」处理；"
+        f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
+        "可能是拼接进来的第二份报文/文档，本工具未解析它。"
+    )
+
+
 def _describe_leftover(leftover: str) -> str:
     """给未消费的剩余字节一个**形态描述**（只描述看到的字符，不猜内容）。
 
@@ -1546,7 +1613,13 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         response = _raw_message(text, kind="response", notes=notes, label=path.name)
         _announce_parse_scope(text, notes, path, _declared_body_end(text, base=0, encoding=encoding),
                               encoding=encoding)
-        return _build_canonical([_Transaction(response=response)], notes), _raw_facts(("response", response))
+        facts = _raw_facts(("response", response))
+        # 响应-only 分支同样走同一个函数：事实与注记同源，这里也要出注记。
+        body_facts, body_note = _body_facts_and_note(text, "", encoding)
+        if body_note:
+            notes.append(body_note)
+        facts["body"] = body_facts
+        return _build_canonical([_Transaction(response=response)], notes), facts
 
     offset, remaining = find_response_offset(text, notes=notes)
     if offset is None:
@@ -1564,7 +1637,9 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         notes.append("只识别到请求（未找到以 HTTP/ 开头的状态行），无响应侧")
         request = _raw_message(text, kind="request", notes=notes, label=path.name)
         _announce_parse_scope(text, notes, path, None, encoding=encoding)
-        return _build_canonical([_Transaction(request=request)], notes), _raw_facts(("request", request))
+        facts = _raw_facts(("request", request))
+        facts["body"] = {"truncated": False, "declared": None, "available": None}
+        return _build_canonical([_Transaction(request=request)], notes), facts
 
     request_text = text[:offset]
     response_text = text[offset:]
@@ -1578,60 +1653,17 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         )
     if request is not None and not _REQUEST_LINE_TOKEN_RE.match(request.start_line):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
-    declared_end = _declared_body_end(response_text, base=offset, encoding=encoding)
-    if declared_end is None:
-        # 三种成因措辞不同：说成"没有 Content-Length"对**截断**件是说反话
-        # ⚠ 升级条件（1 BOT 裁决）：这条注记现在是"口径"而非"结论前提"，因为没有任何
-        # 响应体规则读正文内容（analyzer 对 .body 的引用只有 3 处：1 处判有无、2 处请求侧）。
-        # **一旦 analyzer 开始读响应正文**（CSP meta、表单、正文指纹…），它就必须同时
-        # 提到结论句旁并参与 coverage——否则"只见头部"的结论会被当成"全文结论"。
-        # （1 BOT 实测 55 份 CL 大于实有字节的全被这么说）。
-        cause, detail = _body_end_cause(response_text, encoding=encoding)
-        # 直接用属性，不再 getattr：写错名字要当场炸，不许静默降级成 "".
-        method = request.method if request is not None else ""
-        if method == "HEAD":
-            pass          # HEAD 本来就没有正文，不该报
-        elif cause == "truncated":
-            declared, available = detail
-            if available == 0:
-                # 1 BOT 裁决：正文一字节都没到不是"截断"，是"正文完全没到"，
-                # 比截断更严重，必须单独一档，否则最恶劣的形态被普通截断稀释。
-                notes.append(
-                    f"解析范围：响应声明 Content-Length: {declared}，但**正文一字节都没到**"
-                    "（连接中断 / 未收全）——这份文件没有可用的正文。"
-                )
-            else:
-                missing = declared - available
-                # 4 BOT：丢 2/3/6 字节的"尾部缺失"与整段缺失现在共用一句话，读者看不出严重程度。
-                # 分开写，并把相差字节量说清楚。
-                if missing <= 8:
-                    notes.append(
-                        f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
-                        f"相差 {missing} 字节——**疑似尾部字节缺失**（多为导出/换行处理造成），"
-                        "正文末尾可能不完整。"
-                    )
-                else:
-                    notes.append(
-                        f"解析范围：响应声明 Content-Length: {declared}，实有 {available} 字节，"
-                        f"相差 {missing} 字节（截断 / 未收全）——无法据此判定其后是否还有内容。"
-                    )
-        elif cause == "chunked-incomplete":
-            notes.append(
-                "解析范围：响应声明 Transfer-Encoding: chunked，但分块没有正常结束"
-                "（截断 / 未收全）——无法据此判定其后是否还有内容。"
-            )
-        else:
-            # 真没有长度声明：D2 的降噪在这里——只有正文里真找到行首标记才报。
-            candidate = _find_splice_candidate(response_text, encoding=encoding)
-            if candidate is not None:
-                line_no, at, kind = candidate
-                notes.append(
-                    f"解析范围：响应没有 Content-Length / chunked，正文按「到文件尾」处理；"
-                    f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
-                    "可能是拼接进来的第二份报文/文档，本工具未解析它。"
-                )
-    _announce_parse_scope(text, notes, path, declared_end, encoding=encoding)
-    return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
+
+    method = request.method if request is not None else ""
+    # 事实与注记同源：一个函数产出两者，杜绝「注记说截断、字段说完整」。
+    body_facts, body_note = _body_facts_and_note(response_text, method, encoding)
+    if body_note:
+        notes.append(body_note)
+    _announce_parse_scope(text, notes, path, _declared_body_end(response_text, base=offset, encoding=encoding), encoding=encoding)
+    return _build_canonical([_Transaction(request=request, response=response)], notes), {
+        **_raw_facts(("request", request), ("response", response)),
+        "body": body_facts,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -2012,6 +2044,7 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         exchange.har_ignored = dict(har_facts.get("ignored") or {"cookies": False, "queryString": False})
         exchange.har_declared_body = list(har_facts.get("declared_body") or [])
 
+    body_facts = har_facts.get("body") or {}
     return LoadedExchange(
         exchange=exchange,
         canonical_text=canonical_text,
@@ -2019,6 +2052,9 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
         encoding=encoding,
         notes=list(notes),
         scheme=detect_scheme(source_format, data, exchange),
+        body_truncated=body_facts.get("truncated"),
+        body_declared_bytes=body_facts.get("declared"),
+        body_available_bytes=body_facts.get("available"),
     )
 
 

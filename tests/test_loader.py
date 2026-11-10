@@ -79,7 +79,10 @@ class TestLoadedExchangeContract(unittest.TestCase):
         self.assertEqual(
             list(loaded.__dataclass_fields__),
             ["exchange", "canonical_text", "source_format", "encoding", "notes",
-             "scheme"],
+             "scheme",
+             # 正文完整性作为结构化事实（1 BOT / 4 BOT 要求）：程序化消费者不该去
+             # notes 里做 '截断' 字符串匹配，report 的 inputs[] 直接带这三个字段。
+             "body_truncated", "body_declared_bytes", "body_available_bytes"],
         )
 
     def test_exchange_type(self):

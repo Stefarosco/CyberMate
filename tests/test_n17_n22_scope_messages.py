@@ -530,3 +530,60 @@ class TestNoMixedUnitsInBoundaryMath(unittest.TestCase):
         self.assertIn("_byte_len(", region, "边界计算里没有按字节算长度")
         self.assertNotIn("len(message_text)", region,
                          "边界计算里又出现了 len(message_text)（字符数），会和 Content-Length 混算")
+
+
+class TestBodyFactsAreStructured(unittest.TestCase):
+    """1 BOT / 4 BOT 共同要求：正文完整性必须是**结构化字段**，不是 notes 里的文字。
+
+    理由（1 BOT）：靠 `'截断' in notes[0]` 做程序化判定，正是 `reason` 要消灭的字符串匹配；
+    而且抓包 manifest 里有 `truncated` 字段，报告侧没有会造成两侧对账错位。
+    """
+
+    def test_loaded_exchange_exposes_body_facts(self):
+        path = ROOT / "data" / "real" / "py_curlse_head.raw"
+        if not path.exists():
+            self.skipTest("语料不在，跳过")
+        loaded = loader.load_exchange(path)
+        self.assertIs(loaded.body_truncated, False, "HEAD 被标成截断")
+        self.assertEqual(loaded.body_declared_bytes, 13864)
+        self.assertEqual(loaded.body_available_bytes, 0)
+
+    def test_truncated_capture_sets_true_with_numbers(self):
+        path = ROOT / "data" / "real-20261109b-direct" / "news-cnn.raw"
+        if not path.exists():
+            self.skipTest("语料不在，跳过")
+        loaded = loader.load_exchange(path)
+        self.assertIs(loaded.body_truncated, True)
+        self.assertGreater(loaded.body_declared_bytes or 0, loaded.body_available_bytes or 0)
+
+    def test_facts_and_notes_agree(self):
+        """事实字段与文字注记必须同口径：说"截断"就必须 truncated=True，反之亦然。"""
+        disagreements = []
+        for directory in sorted((ROOT / "data").glob("real*")):
+            if not directory.is_dir():
+                continue
+            for path in directory.iterdir():
+                if not path.is_file() or path.suffix.lower() not in (".raw", ".curl", ".har", ".xml"):
+                    continue
+                try:
+                    loaded = loader.load_exchange(path)
+                except Exception:                                  # noqa: BLE001
+                    continue
+                joined = " ".join(loaded.notes or [])
+                says_truncated = ("未收全" in joined) or ("一字节都没到" in joined)
+                if says_truncated != bool(loaded.body_truncated):
+                    disagreements.append(f"{directory.name}/{path.name}: 注记={says_truncated} 字段={loaded.body_truncated}")
+        self.assertEqual(disagreements, [], f"事实与注记不同口径：{disagreements[:5]}")
+
+    def test_report_json_carries_the_fields(self):
+        import json
+        import subprocess
+        import sys
+        proc = subprocess.run(
+            [sys.executable, "-B", "-m", "src.report", "data/real", "--format", "json", "--no-timestamp"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stderr[-300:])
+        payload = json.loads(proc.stdout)
+        for key in ("body_truncated", "body_declared_bytes", "body_available_bytes"):
+            with self.subTest(key=key):
+                self.assertIn(key, payload["inputs"][0], f"报告 inputs[] 缺结构化字段 {key}")

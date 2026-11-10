@@ -157,6 +157,10 @@ class InputResult:
     # v1.5（候选 5）：这份输入的通道是 http / https / 未知。
     # 未知时 HSTS 类规则整条不报——**必须让读者看见"这条没检查"**，不能静默跳过。
     scheme: str | None = None
+    # 正文完整性（来自 loader 的结构化事实，见 LoadedExchange 同名注释）
+    body_truncated: bool | None = None
+    body_declared_bytes: int | None = None
+    body_available_bytes: int | None = None
     canonical_text: str = ""
     # N1：除 message_warnings 之外的证据缺口（invalid_lines / 控制字符 /
     # chunk 扩展 / trailer），逐条记录，报告必须展示
@@ -306,6 +310,11 @@ def analyze_input(path: Path, label: str, *, https_hint="auto") -> InputResult:
     # 通道：抓包自己判得出来就用它；判不出来但用户**显式**指定了 https_hint，
     # 就按指定的写（那种情况下 HSTS 确实判过）。两者都没有 → 未知，报告里要写明后果。
     result.scheme = loaded.scheme or {"yes": "https", "no": "http"}.get(str(https_hint).lower())
+    # 正文完整性作为结构化事实带进报告（与 manifest 的 truncated 字段对得上；
+    # 不再让程序化消费者去 notes 里做字符串匹配）。
+    result.body_truncated = getattr(loaded, "body_truncated", None)
+    result.body_declared_bytes = getattr(loaded, "body_declared_bytes", None)
+    result.body_available_bytes = getattr(loaded, "body_available_bytes", None)
     result.transactions = len(loaded.exchange.transactions)
     result.coverage = dict(report.coverage)
     result.skipped = list(report.skipped)
@@ -2346,6 +2355,9 @@ def build_json_text(results, meta, *, redact: bool = False,
         "notes": list(item.notes or []),
         "sha256": input_digest(item.path),
         "scheme": getattr(item, "scheme", None) or "unknown",
+        "body_truncated": getattr(item, "body_truncated", None),
+        "body_declared_bytes": getattr(item, "body_declared_bytes", None),
+        "body_available_bytes": getattr(item, "body_available_bytes", None),
     } for item in results]
     if include_cov:
         # v1.5：逐规则覆盖状态。字段放在这里、**受 --no-coverage 控制**——
