@@ -32,7 +32,7 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 </head>
 <body>
 <h1>CyberMate 分析报告</h1>
-<p class="meta">生成时间：2026-11-10T13:32:05Z ｜ 工具版本：1.7.2（规则集 2026.15，提交 22b17b6） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）<br><strong>通道未判定：2 项</strong>（HSTS 类规则对这些输入未检查——没报不代表没问题；用 <code>--https-hint yes/no</code> 可指定；其中 2 项响应头含 <code>Strict-Transport-Security</code> 或 <code>Alt-Svc</code>（含 :443），可作为你判断通道的线索，但不是传输层证据）</p>
+<p class="meta">生成时间：2026-11-10T13:42:34Z ｜ 工具版本：1.7.2（规则集 2026.15，提交 fed1a07） ｜ https_hint：auto ｜ 输入：2 项（成功 2 / 失败 0）<br><strong>通道未判定：2 项</strong>（HSTS 类规则对这些输入未检查——没报不代表没问题；用 <code>--https-hint yes/no</code> 可指定；其中 2 项响应头含 <code>Strict-Transport-Security</code> 或 <code>Alt-Svc</code>（含 :443），可作为你判断通道的线索，但不是传输层证据）</p>
 <h2>结论</h2>
 <p>2 份报文共 22 条信号：0 条要立刻处理、6 条尽快修、5 条可选加固、10 条加固建议（有空再修）、1 条可忽略。五项相加等于总数（5 + 10 = 15 条 optional）；下面按影响排序列出该动手的部分。「0 条要立刻处理」只说明抓包里没有同时满足两项的证据——① 暴露面由证据确证、② 受影响对象已确证；缺口在哪一条都写在每条 rationale 里。这不代表站点安全：下面 6 条仍建议按优先级处理。</p>
 <blockquote><p><strong>检查范围</strong>：你提供的抓包里出现的 HTTP 响应头、Cookie 属性与请求侧配置，共 34 条规则。证据出处按容器不同：raw / curl / legacy（本工具的标记文本）是原文（可在文件里逐字搜到）；Burp(XML) 是解码后的报文文本（`base64=&quot;true&quot;` 的元素在文件里是 base64 串，搜不到明文）；HAR 是按 name/value 重建的头行（头字段的 name 与 value 都能在文件里逐字搜到）；HAR 的<strong>起始行/状态行</strong>（如 `HTTP/1.1 200 OK`）由 `httpVersion` + `status` + `statusText` 三个字段重建，文件里搜不到这行原文——这也是重建。</p><p><strong>不检查</strong>：不验证漏洞是否可被利用、不发任何请求、不做注入/目录/弱口令扫描、不判断业务逻辑缺陷，也看不到抓包里没出现的响应。HAR 的 `cookies` / `queryString` 数组不参与判定（只看头行与 URL 原文，见输入注记）。</p><p><strong>结论性质</strong>：这是配置层信号 + 整改建议，不是漏洞报告；severity 的 high 表示「影响大、修复成本低，建议立刻处理」，<strong>不等于本站已经被利用</strong>。</p><p><strong>`--redact` 的射程</strong>：它只遮蔽 Cookie / `Authorization` 凭据的<strong>值</strong>（名字、属性、位置全部保留，因为规则判的就是这些）；<strong>URL 查询参数的值不专门遮</strong> —— 规则判的就是「哪个参数带了会话」，值本身就是证据，遮掉不可复核，遮罩层不会针对它做替换；但若它出现在被遮罩的头部行里（`Cookie:` / `Authorization:`），会随那一段一起被替换；<strong>若 URL 里确有真凭据，请自行处理后再对外发送</strong>；<strong>不做站点匿名化</strong> —— 域名、完整 URL、文件名在报告里仍是原文。对外发送前请自行判断哪些字段需要手工删除。</p></blockquote>
@@ -55,7 +55,6 @@ mark { background: #ffd76e; color: #111; padding: 0 .15rem; border-radius: 3px;
 <p>聚合只是索引：下面「输入明细」保留全部 22 条 finding 与逐条证据，未删除任何一条。</p>
 <h2>输入明细</h2>
 <h3>1. <code>py_dropbox_home.raw</code></h3>
-<p class="meta">输入注记：解析范围：响应没有 Content-Length / chunked 声明，正文按「到文件尾」处理——若这份文件里拼接了第二份报文，它会被算进正文而不单独解析。</p>
 <p class="meta">输入注记：解析范围：本工具按「一份文件 = 一笔事务」解析，本份解析了 1 笔（请求 + 响应）。同一文件里的其它报文不会被分析——如需逐笔分析，请用 legacy 标记，或把报文拆成多个文件。</p>
 <p class="meta">输入注记：规范化文本含 latin-1 之外的字符，改用 utf-8 编码</p>
 <p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
@@ -93,7 +92,6 @@ https://www.paypal.com/sdk/js https://applepay.cdn-apple.com https://snippet.met
 <h4><code>header.x-xss-protection-legacy</code> <span class="sev-info">info</span></h4>
 <table><thead><tr><th>字段</th><th>值</th></tr></thead><tbody><tr><td>where</td><td>response</td></tr><tr><td>transaction</td><td>0</td></tr><tr><td>header</td><td><code>X-Xss-Protection</code></td></tr><tr><td>证据</td><td><mark>X-Xss-Protection: 1; mode=block</mark></td></tr><tr><td>处置</td><td>optional（有空再修）</td></tr><tr><td>谁改</td><td>运维</td></tr><tr><td>改什么</td><td>显式写成 X-XSS-Protection: 0（不要用删除代替关闭：删除不等于关闭，旧内核仍默认启用）</td></tr><tr><td>怎么验证</td><td><code>curl -sI https://&lt;域名&gt;/ | grep -i &#x27;^x-xss-protection&#x27;</code></td></tr><tr><td>不改会怎样</td><td>旧版 XSS 过滤器已被现代浏览器移除或忽略，留着不会增加防护，反而在某些旧内核上可被用来放大 XSS。</td></tr><tr><td>依据</td><td>X-XSS-Protection 处于启用态（值 1）。该头已被现代浏览器移除或忽略，旧版 XSS 过滤器本身可被用于绕过 CSP 或放大 XSS；正确的处理是显式写成 X-XSS-Protection: 0。删除该头不等于关闭（旧内核仍默认启用），因此不把删除当推荐动作。</td></tr><tr><td>参考</td><td>OWASP Secure Headers Project: X-XSS-Protection</td></tr></tbody></table>
 <h3>2. <code>py_github_head.raw</code></h3>
-<p class="meta">输入注记：解析范围：响应没有 Content-Length / chunked 声明，正文按「到文件尾」处理——若这份文件里拼接了第二份报文，它会被算进正文而不单独解析。</p>
 <p class="meta">输入注记：解析范围：本工具按「一份文件 = 一笔事务」解析，本份解析了 1 笔（请求 + 响应）。同一文件里的其它报文不会被分析——如需逐笔分析，请用 legacy 标记，或把报文拆成多个文件。</p>
 <p class="meta">输入注记：宽松正文模式：声明与实际不符时降级不抛错（头部一字节不改）</p>
 <p class="meta">格式：raw ｜ 通道：未判定——HSTS 类规则对本输入未检查 ｜ 事务数：1 ｜ 本文件全部信号 8 条（high 0 / medium 0 / low 4 / info 4）</p>
