@@ -1286,7 +1286,32 @@ def _raw_message(text: str, *, kind: str, notes: list, label: str):
                     headers_unterminated=_head_looks_truncated)
 
 
-def _declared_body_end(message_text, base=0):
+def _text_encoding(data: bytes) -> str:
+    """这份源文件是按哪种编码解成文本的（与 `_decode_source` 同一判据）。"""
+    try:
+        data.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        return "latin-1"
+
+
+def _byte_len(text: str, encoding: str) -> int:
+    """`text` 在给定编码下的**字节数**。
+
+    为什么必须有它：`Content-Length` 是**字节**数，而 Python 的 `len(str)` 是**字符**数。
+    两者混算会让多字节正文（中文/emoji）被误判成"截断"——4 BOT 实测 246 份报截断里
+    123 份（50%）是这么来的假警报，「≤8 字节尾部缺失」32 份全落在这一档。
+    `surrogateescape` 保证坏字节也能原样回算，不丢长度。
+    """
+    try:
+        return len(text.encode(encoding, "surrogateescape"))
+    except (UnicodeEncodeError, LookupError):
+        # 调用方给的编码与文本不匹配时（例如把 utf-8 文本按 latin-1 算），
+        # 宁可退回 utf-8 也不许抛——这条路径只用于报数，不该让整份文件解析失败。
+        return len(text.encode("utf-8", "surrogateescape"))
+
+
+def _declared_body_end(message_text, base=0, encoding="latin-1"):
     """按 Content-Length / chunked 算出正文结束的绝对偏移；算不出返回 None。
 
     O1 的核心：只报**算得出来**的事实，不猜。
@@ -1301,15 +1326,23 @@ def _declared_body_end(message_text, base=0):
     content_length = _header_value(pairs, "Content-Length")
     transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
     if content_length and str(content_length).strip().isdigit():
-        finish = head_end + int(str(content_length).strip())
-        return base + finish if finish <= len(message_text) else None
+        declared = int(str(content_length).strip())
+        head_bytes = _byte_len(message_text[:head_end], encoding)
+        total_bytes = _byte_len(message_text, encoding)
+        if head_bytes + declared > total_bytes:
+            return None
+        # 返回值是**字符下标**（调用方拿它做 text[at:] 切片），
+        # 但比较必须在字节上做——两个单位混用会把多字节正文误判成截断。
+        end_bytes = head_bytes + declared
+        prefix = message_text.encode(encoding, "surrogateescape")[:end_bytes]
+        return base + len(prefix.decode(encoding, "surrogateescape"))
     if transfer_encoding.split(",")[-1].strip().lower() == "chunked":
         finish = _consume_chunked_text(message_text, head_end)
         return base + finish if finish is not None else None
     return None
 
 
-def _body_end_cause(message_text):
+def _body_end_cause(message_text, encoding="latin-1"):
     """`_declared_body_end` 返回 None 的**成因**，用来决定措辞。
 
     为什么必须区分：`None` 有两种完全不同的成因——
@@ -1333,8 +1366,9 @@ def _body_end_cause(message_text):
     transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
     if content_length and str(content_length).strip().isdigit():
         declared = int(str(content_length).strip())
-        available = len(message_text) - head_end
-        if head_end + declared > len(message_text):
+        head_bytes = _byte_len(message_text[:head_end], encoding)
+        available = _byte_len(message_text, encoding) - head_bytes
+        if available < declared:
             return "truncated", (declared, available)
         return "ok", (declared, available)
     if transfer_encoding.split(",")[-1].strip().lower() == "chunked":
@@ -1361,7 +1395,7 @@ def _describe_leftover(leftover: str) -> str:
     return "，形态不像任何报文首行（多半是未声明的正文）"
 
 
-def _announce_parse_scope(text, notes, path, parsed_end=None):
+def _announce_parse_scope(text, notes, path, parsed_end=None, encoding="latin-1"):
     """O1（用户裁决）：只陈述本次解析到哪，不猜「还有几段」。
 
     无条件说明「一份文件 = 一笔事务」，同文件里的其它报文不会被静默当成已分析；
@@ -1391,8 +1425,9 @@ def _announce_parse_scope(text, notes, path, parsed_end=None):
             f"本次未分析（这不是猜测：边界是用与首笔相同的解析器算出来的）"
         )
     notes.append(
-        f"解析范围：按 Content-Length / chunked 只消费到第 {parsed_end} 字节，"
-        f"其后还有 {len(leftover)} 字节未被消费"
+        f"解析范围：按 Content-Length / chunked 只消费到第 "
+        f"{_byte_len(text[:parsed_end], encoding)} 字节，"
+        f"其后还有 {_byte_len(leftover, encoding)} 字节未被消费"
         f"{_describe_leftover(leftover)}。"
     )
 
@@ -1432,7 +1467,7 @@ def _raw_facts(*messages) -> dict:
     return {"unterminated_headers": kinds}
 
 
-def _find_splice_candidate(response_text: str):
+def _find_splice_candidate(response_text: str, encoding="latin-1"):
     """在正文里找**拼接进来的第二份材料**的起始标记。
 
     返回 ``(行号, 字节偏移, 描述)`` 或 ``None``。
@@ -1488,13 +1523,14 @@ def _find_splice_candidate(response_text: str):
                     else "紧贴在前一份报文末尾的 <?xml 声明")
         else:
             kind = "状态行" if lowered.startswith("http/") else "请求行"
-        return line_no, body_start + index, kind
+        return line_no, _byte_len(response_text[:body_start + index], encoding), kind
     return None
 
 
 def adapt_raw(data: bytes, path: Path, notes: list):
     """裸报文 → 标记文本；请求在前、响应在后，靠「以 HTTP/ 开头的行」分界。"""
     text = _decode_source(data, notes)
+    encoding = _text_encoding(data)
     stripped_lines = [line for line in _split_lines(text) if line.strip()]
     if not stripped_lines:
         raise AdapterError(f"{path.name}: 空文件")
@@ -1508,7 +1544,8 @@ def adapt_raw(data: bytes, path: Path, notes: list):
     if first_line.startswith("HTTP/"):
         notes.append("只识别到响应（文件以状态行开头），无请求侧")
         response = _raw_message(text, kind="response", notes=notes, label=path.name)
-        _announce_parse_scope(text, notes, path, _declared_body_end(text, base=0))
+        _announce_parse_scope(text, notes, path, _declared_body_end(text, base=0, encoding=encoding),
+                              encoding=encoding)
         return _build_canonical([_Transaction(response=response)], notes), _raw_facts(("response", response))
 
     offset, remaining = find_response_offset(text, notes=notes)
@@ -1526,7 +1563,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
             )
         notes.append("只识别到请求（未找到以 HTTP/ 开头的状态行），无响应侧")
         request = _raw_message(text, kind="request", notes=notes, label=path.name)
-        _announce_parse_scope(text, notes, path, None)
+        _announce_parse_scope(text, notes, path, None, encoding=encoding)
         return _build_canonical([_Transaction(request=request)], notes), _raw_facts(("request", request))
 
     request_text = text[:offset]
@@ -1541,7 +1578,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         )
     if request is not None and not _REQUEST_LINE_TOKEN_RE.match(request.start_line):
         raise AdapterError(f"{path.name}: 首行不是合法请求行：{request.start_line!r}")
-    declared_end = _declared_body_end(response_text, base=offset)
+    declared_end = _declared_body_end(response_text, base=offset, encoding=encoding)
     if declared_end is None:
         # 三种成因措辞不同：说成"没有 Content-Length"对**截断**件是说反话
         # ⚠ 升级条件（1 BOT 裁决）：这条注记现在是"口径"而非"结论前提"，因为没有任何
@@ -1549,7 +1586,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         # **一旦 analyzer 开始读响应正文**（CSP meta、表单、正文指纹…），它就必须同时
         # 提到结论句旁并参与 coverage——否则"只见头部"的结论会被当成"全文结论"。
         # （1 BOT 实测 55 份 CL 大于实有字节的全被这么说）。
-        cause, detail = _body_end_cause(response_text)
+        cause, detail = _body_end_cause(response_text, encoding=encoding)
         # 直接用属性，不再 getattr：写错名字要当场炸，不许静默降级成 "".
         method = request.method if request is not None else ""
         if method == "HEAD":
@@ -1585,7 +1622,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
             )
         else:
             # 真没有长度声明：D2 的降噪在这里——只有正文里真找到行首标记才报。
-            candidate = _find_splice_candidate(response_text)
+            candidate = _find_splice_candidate(response_text, encoding=encoding)
             if candidate is not None:
                 line_no, at, kind = candidate
                 notes.append(
@@ -1593,7 +1630,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
                     f"但正文第 {line_no} 行（文件第 {at} 字节）出现{kind}——"
                     "可能是拼接进来的第二份报文/文档，本工具未解析它。"
                 )
-    _announce_parse_scope(text, notes, path, declared_end)
+    _announce_parse_scope(text, notes, path, declared_end, encoding=encoding)
     return _build_canonical([_Transaction(request=request, response=response)], notes), _raw_facts(("request", request), ("response", response))
 
 

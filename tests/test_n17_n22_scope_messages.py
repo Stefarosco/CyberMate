@@ -464,3 +464,69 @@ class TestNotesDoNotContradict(unittest.TestCase):
                 if truncated and self.RFC_MARK in joined:
                     offenders.append(f"{directory.name}/{path.name}")
         self.assertEqual(offenders, [], f"注记自相矛盾：{offenders[:5]}")
+
+
+class TestUnitsAreBytesNotChars(unittest.TestCase):
+    """4 BOT 四审：`Content-Length` 是**字节**，`len(str)` 是**字符**，混算会造出假截断。
+
+    实测：246 份报截断里 123 份（50%）是这么来的；「≤8 字节尾部缺失」32 份全落在这一档。
+    根因是把 `len(message_text) - head_end`（字符）与 `Content-Length`（字节）直接比。
+    """
+
+    def _notes(self, path):
+        loaded = loader.load_exchange(path)
+        return " ".join(loaded.notes or [])
+
+    def test_utf8_capture_with_exact_cl_is_not_truncated(self):
+        """① home-python.raw：CL 与真实字节相等，改前报截断、改后不报。"""
+        hits = list((ROOT / "data").rglob("home-python.raw"))
+        if not hits:
+            self.skipTest("语料不在，跳过")
+        notes = self._notes(hits[0])
+        self.assertNotIn("未收全", notes)
+        self.assertNotIn("尾部字节缺失", notes)
+        self.assertNotIn("一字节都没到", notes)
+
+    def test_pure_ascii_is_stable(self):
+        """② 纯 ASCII：改前改后都不报（单位错只在多字节正文上显形）。"""
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "Content-Length: 5", "", "hello"]))
+        notes = " ".join(loader.load_exchange(_write(blob.encode("utf-8"))).notes or [])
+        self.assertNotIn("未收全", notes)
+
+    def test_chinese_body_reports_real_bytes(self):
+        """③ 合成件：CL = 中文正文的 UTF-8 字节数 ⇒ 不算截断，且报的数字是字节不是字符。"""
+        body = "中文正文五字"                       # 6 个字符 / 18 字节（UTF-8）
+        declared = len(body.encode("utf-8"))
+        self.assertNotEqual(declared, len(body))     # 前提：这份夹具确实多字节
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", f"Content-Length: {declared}", "", body]))
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        notes = " ".join(loaded.notes or [])
+        self.assertNotIn("未收全", notes, "多字节正文被当成截断")
+        self.assertNotIn("未被消费", notes, "正文边界算错，留下了假剩余")
+
+    def test_declared_body_end_is_char_index(self):
+        """`_declared_body_end` 的返回值是**字符下标**（调用方拿它切片），不能是字节偏移。"""
+        body = "中文"
+        declared = len(body.encode("utf-8"))          # 6 字节
+        response = (SEP.join(["HTTP/1.1 200 OK", f"Content-Length: {declared}", "", body]))
+        end = loader._declared_body_end(response, encoding="utf-8")
+        self.assertEqual(response[end:], "", f"下标 {end} 切不干净（字符 {len(response)} 个）")
+
+
+class TestNoMixedUnitsInBoundaryMath(unittest.TestCase):
+    """口径守卫（4 BOT 建议）：正文边界计算里不许再出现"字符长度"与 Content-Length 同框。
+
+    `Content-Length` 是字节；`len(str)` 是字符。两者一混，多字节正文就被判成截断，
+    而且**不会报错**——只会静默地少解析/多警告。
+    """
+
+    def test_boundary_helpers_use_byte_len_only(self):
+        source = (ROOT / "src" / "loader.py").read_text(encoding="utf-8")
+        start = source.index("def _declared_body_end")
+        end = source.index("def _describe_leftover")
+        region = source[start:end]
+        self.assertIn("_byte_len(", region, "边界计算里没有按字节算长度")
+        self.assertNotIn("len(message_text)", region,
+                         "边界计算里又出现了 len(message_text)（字符数），会和 Content-Length 混算")
