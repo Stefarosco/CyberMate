@@ -5,6 +5,6 @@
 #
 # 任何一项变了，说明判定结果可能变了 → 必须 bump src/version.py 的 RULESET_VERSION，
 # 然后重跑 --write。守卫见 tests/test_ruleset_criteria.py。
-version	2026.15
+version	2026.16
 behavior	df372d7a117dc7dc162d996c04c21f32
 spec	7c5419e364c49b2ff22a22668f0acb14
