@@ -726,3 +726,29 @@ class TestResponseBoundaryIsBytes(unittest.TestCase):
         self.assertEqual(transaction.request.body_bytes, body.encode("utf-8"),
                          "请求正文被切短（边界按字符算就会这样）")
         self.assertEqual(transaction.response.status_code, 200)
+
+
+class TestRemainingBytesAreBytes(unittest.TestCase):
+    """口径巡检第 4 处：`find_response_offset` 报「剩余 N 字节」，N 却是字符数。
+
+    实测：尾部 18 字节的中文被抓包尾部，旧实现报「剩余 6 字节」（6 个字符 × 3 字节）。
+    错误文案里的数字错会让排查方向偏——"剩 6 字节"和"剩 18 字节"是不同的线索。
+    """
+
+    def test_remaining_reports_bytes_not_chars(self):
+        tail = "中文正文四字"                                  # 6 字符 / 18 字节
+        self.assertEqual(len(tail), 6)
+        self.assertEqual(len(tail.encode("utf-8")), 18)
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""]) + tail)
+        with self.assertRaises(loader.AdapterError) as caught:
+            loader.load_exchange(_write(blob.encode("utf-8")))
+        message = str(caught.exception)
+        self.assertIn("剩余 18 字节", message, f"报的不是字节数：{message}")
+        self.assertNotIn("剩余 6 字节", message)
+
+    def test_remaining_ascii_unchanged(self):
+        """纯 ASCII：字节数 == 字符数，前后一致（确保修复没改变原有行为）。"""
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""]) + "abcdef")
+        with self.assertRaises(loader.AdapterError) as caught:
+            loader.load_exchange(_write(blob.encode("utf-8")))
+        self.assertIn("剩余 6 字节", str(caught.exception))

@@ -1249,6 +1249,13 @@ def find_response_offset(text: str, *, notes: list, encoding: str = "latin-1"):
     transfer_encoding = _header_value(pairs, "Transfer-Encoding") or ""
 
     body_end = None
+    # 报给调用方的「剩余 N 字节」必须是**字节**：文件里有非 ASCII 时，
+    # `len(text) - idx` 是字符数（实测 18 字节被报成 6 字节）。
+    total_bytes = _byte_len(text, encoding)
+
+    def bytes_after(index: int) -> int:
+        return max(0, total_bytes - _byte_len(text[:index], encoding))
+
     if content_length and content_length.isdigit():
         # Content-Length 是**字节**：边界在字节上算，再换回字符下标给后面的切片用。
         # 直接在字符上 head_end + CL 会把多字节正文的边界算错（与 _declared_body_end 同源）。
@@ -1270,9 +1277,9 @@ def find_response_offset(text: str, *, notes: list, encoding: str = "latin-1"):
                 notes.append(
                     "请求正文末尾无 CRLF，响应起点贴在同一行（已按声明长度切开）"
                 )
-            return position, len(text) - position
+            return position, bytes_after(position)
         # 声明已精确消费完、后面没有状态行：正文完整，只是没有响应侧
-        return None, max(0, len(text) - body_end)
+        return None, bytes_after(body_end)
 
     # 兜底：行首匹配（无 CL / 无 TE，或声明与实际不符）
     position = 0
@@ -1282,11 +1289,11 @@ def find_response_offset(text: str, *, notes: list, encoding: str = "latin-1"):
         if first_line_end is None:
             first_line_end = end
         elif _HTTP_STATUS_LINE_RE.match(line.strip()):
-            return position, len(text) - position
+            return position, bytes_after(position)
         position = end
         while text[position:position + 1] in ("\r", "\n"):
             position += 1
-    return None, len(text) - head_end
+    return None, bytes_after(head_end)
 
 
 def _find_response_offset(text: str):
@@ -1670,7 +1677,10 @@ def adapt_raw(data: bytes, path: Path, notes: list):
     if offset is None:
         if remaining > 0:
             # D8 禁止静默吞掉响应侧：既没按声明切开、也没找到状态行，就报错
-            _rest = text[len(text) - remaining:].lstrip()
+            # remaining 是**字节**数：切尾部要先换成字符下标，否则多字节文件切错位置。
+            _tail_start = _char_index_at_byte(
+                text, max(0, _byte_len(text, encoding) - remaining), encoding)
+            _rest = text[_tail_start:].lstrip()
             # P4-5/P4-3 衍生：剩余内容以请求行开头时，问题在**请求**侧，
             # 报「疑似响应」会把排查方向指反。
             _which = "请求" if (_REQUEST_LINE_TOKEN_RE.match(_rest)
