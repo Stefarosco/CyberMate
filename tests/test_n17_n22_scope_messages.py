@@ -587,3 +587,142 @@ class TestBodyFactsAreStructured(unittest.TestCase):
         for key in ("body_truncated", "body_declared_bytes", "body_available_bytes"):
             with self.subTest(key=key):
                 self.assertIn(key, payload["inputs"][0], f"报告 inputs[] 缺结构化字段 {key}")
+
+
+class TestChunkedSizesAreBytes(unittest.TestCase):
+    """4 BOT 五审甲：chunk 头写的是**字节**数，在 str 上 `position += size` 会把多字节正文错位。
+
+    实测：chunked 件里含非 ASCII 的 14 份**恰好全部**被报「分块没有正常结束」。
+    """
+
+    def _notes(self, blob: str):
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        return " ".join(loaded.notes or [])
+
+    def test_multibyte_chunked_body_is_complete(self):
+        body = "中文五字"                                   # 15 字节 / 5 字符
+        self.assertNotEqual(len(body), len(body.encode("utf-8")))
+        chunked = f"{len(body.encode('utf-8')):x}\r\n{body}\r\n0\r\n\r\n"
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", "Transfer-Encoding: chunked", "", ""])
+                + chunked)
+        notes = self._notes(blob)
+        self.assertNotIn("分块没有正常结束", notes, f"多字节 chunked 被误判：{notes}")
+
+    def test_real_chunked_captures_only_report_genuine_truncation(self):
+        """剩下的「分块没正常结束」必须是文件里真的没有终止块——不许再留误报。"""
+        false_alarms = []
+        for directory in sorted((ROOT / "data").glob("real*")):
+            if not directory.is_dir():
+                continue
+            for path in directory.iterdir():
+                if not path.is_file() or path.suffix.lower() not in (".raw", ".curl", ".har", ".xml"):
+                    continue
+                try:
+                    loaded = loader.load_exchange(path)
+                except Exception:                                  # noqa: BLE001
+                    continue
+                if "分块没有正常结束" not in " ".join(loaded.notes or []):
+                    continue
+                raw = path.read_bytes()
+                at = raw.rfind(b"0\r\n\r\n")
+                if at >= 0 and raw[at + 5:].strip() == b"":
+                    false_alarms.append(f"{directory.name}/{path.name}")
+        self.assertEqual(false_alarms, [], f"文件其实以终止块结尾却报未结束：{false_alarms[:5]}")
+
+    def test_chunked_helper_operates_on_bytes(self):
+        """区域守卫：chunked 消费必须走字节（`b"\r\n"` / 字节 hex 集合），不许回到 str。"""
+        source = (ROOT / "src" / "loader.py").read_text(encoding="utf-8")
+        start = source.index("def _consume_chunked_bytes")
+        end = source.index("def _consume_chunked_text")
+        region = source[start:end]
+        self.assertIn('data.find(', region, "没在字节上找 chunk 终止符")
+        self.assertNotIn("text.find(", region, "chunked 消费又回到 str 上找终止符")
+        self.assertNotIn('set("0123456789abcdefABCDEF")', region,
+                         "hex 字符集又用回了 str（应与字节比较）")
+
+
+class TestBodyBytesRoundTrip(unittest.TestCase):
+    """4 BOT 五审乙：canonical 编回时换编码 ⇒ 每字符少 1 字节、尾部却一致。
+
+    UTF-8 的 `°`(C2 B0) → `U+00B0` → 按 latin-1 编只剩 `B0`。
+    后果：正文被标 truncated ⇒ 正文规则集体 skip（非 ASCII 正文白丢覆盖）。
+    """
+
+    def test_multibyte_body_byte_exact(self):
+        body = "°±×" * 2                                   # 6 个字符、UTF-8 共 12 字节
+        declared = len(body.encode("utf-8"))
+        self.assertNotEqual(declared, len(body))
+        blob = (SEP.join(["GET /a HTTP/1.1", "Host: a.test", "", ""])
+                + SEP.join(["HTTP/1.1 200 OK", f"Content-Length: {declared}", "", ""])
+                + body)
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        response = loaded.exchange.transactions[0].response
+        self.assertEqual(len(response.body_bytes), declared,
+                         f"正文少了 {declared - len(response.body_bytes)} 字节（换编码吃掉多字节前导字节）")
+        self.assertEqual(response.body_bytes, body.encode("utf-8"))
+        self.assertIs(loaded.body_truncated, False)
+
+    def test_real_corpus_body_bytes_appear_verbatim(self):
+        """全语料：解析出的正文字节必须在源文件里**原样出现**（不许被重新编码）。
+
+        判据范围收窄（不是放水，是排除**本来就不同**的情形）：
+        - HAR 的正文是 JSON 里的转义字符串，源文件里本来就没有原样字节；
+        - 带 Content-Encoding 的正文会被解压，原样字节同样不在文件里。
+        这两种都不是"被重新编码"，混进来只会让这条用例变成噪音。
+        """
+        broken = []
+        skipped = 0
+        for directory in sorted((ROOT / "data").glob("real*")):
+            if not directory.is_dir():
+                continue
+            for path in directory.iterdir():
+                if not path.is_file() or path.suffix.lower() not in (".raw", ".xml"):
+                    continue
+                try:
+                    loaded = loader.load_exchange(path)
+                except Exception:                              # noqa: BLE001
+                    continue
+                transactions = loaded.exchange.transactions
+                if not transactions or transactions[0].response is None:
+                    continue
+                response = transactions[0].response
+                header_names = {
+                    str(getattr(name, "name", name)).lower()
+                    for name in (response.headers or ())
+                }
+                if "content-encoding" in header_names or "transfer-encoding" in header_names:
+                    # 解压 / 去分块之后的正文字节，源文件里本来就没有原样副本。
+                    skipped += 1
+                    continue
+                body = response.body_bytes
+                if len(body) < 16:
+                    continue
+                if body not in path.read_bytes():
+                    broken.append(f"{directory.name}/{path.name}")
+        self.assertEqual(broken, [], f"正文字节被重新编码（源文件里找不到原样字节）：{broken[:5]}")
+
+
+class TestResponseBoundaryIsBytes(unittest.TestCase):
+    """`find_response_offset` 按声明切请求正文时也必须是**字节**边界。
+
+    这是单位错第三处：`body_end = head_end + int(content_length)` 在字符上算。
+    请求正文含多字节字符时，响应起点会被算到正文中间 ⇒ 找不到状态行 ⇒
+    整份文件报「疑似响应未解析」（或把半截正文当响应开头）。
+    """
+
+    def test_multibyte_request_body_then_response(self):
+        body = "中文五字"                                  # 5 字符 / 15 字节
+        declared = len(body.encode("utf-8"))
+        self.assertNotEqual(declared, len(body))
+        # 请求正文与状态行**紧贴**（真实抓包常见：正文末尾没有换行）
+        blob = (SEP.join(["POST /a HTTP/1.1", "Host: a.test", f"Content-Length: {declared}", "", ""])
+                + body
+                + "HTTP/1.1 200 OK" + SEP + "Content-Length: 2" + SEP + SEP + "hi")
+        loaded = loader.load_exchange(_write(blob.encode("utf-8")))
+        self.assertEqual(len(loaded.exchange.transactions), 1, "响应侧没被正确切开")
+        transaction = loaded.exchange.transactions[0]
+        self.assertIsNotNone(transaction.request, "请求侧丢失")
+        self.assertEqual(transaction.request.body_bytes, body.encode("utf-8"),
+                         "请求正文被切短（边界按字符算就会这样）")
+        self.assertEqual(transaction.response.status_code, 200)

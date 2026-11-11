@@ -336,13 +336,34 @@ def _build_canonical(transactions, notes: list) -> str:
     return "".join(chunks)
 
 
-def _encode_canonical(text: str, notes: list):
-    """规范化文本 → 字节：优先 latin-1，必要时退 utf-8。返回 ``(bytes, 编码名)``。"""
-    try:
-        return text.encode("latin-1"), "latin-1"
-    except UnicodeEncodeError:
-        notes.append("规范化文本含 latin-1 之外的字符，改用 utf-8 编码")
-        return text.encode("utf-8"), "utf-8"
+def _encode_canonical(text: str, notes: list, source_encoding: str | None = None):
+    """规范化文本 → 字节，返回 ``(bytes, 编码名)``。
+
+    必须**先按源文件的解码编码**编回：文本是用 utf-8 解的，就用 utf-8 编。
+
+    老实现"优先 latin-1"看着无损，其实对 U+0080–U+00FF 区间**能编成功却改了字节**：
+    UTF-8 的 ``°`` 是 ``C2 B0``，解码成 ``U+00B0`` 后再按 latin-1 编只剩 ``B0``
+    ⇒ 每个多字节字符少 1 字节，而**尾部完全一致**，于是解析器把一份完整正文判成
+    truncated，正文规则集体 skip（4 BOT 实测 10 份，差值 1/2/5 逐个等于该正文的多字节字符数）。
+    """
+    candidates = []
+    if text.isascii():
+        # 纯 ASCII：latin-1 与 utf-8 编出来的**字节完全相同**，
+        # 保留 latin-1 是为了不打破既有契约（`test_encoding_is_latin1_for_ascii_sources`）。
+        candidates.append("latin-1")
+    elif source_encoding == "latin-1" or source_encoding is None:
+        # 源本身按 latin-1 解（或来源不声明，例如 HAR 的 base64 二进制正文，
+        # 那里的文本是 `_bytes_to_text` 用 latin-1 造的，1 字符 = 1 字节）。
+        candidates += ["latin-1", "utf-8"]
+    else:
+        candidates += [source_encoding, "utf-8", "latin-1"]
+    for candidate in candidates:
+        try:
+            return text.encode(candidate), candidate
+        except (UnicodeEncodeError, LookupError):
+            continue
+    notes.append("规范化文本无法按 utf-8 / latin-1 编码，已退回 utf-8 + surrogateescape")
+    return text.encode("utf-8", "surrogateescape"), "utf-8"
 
 
 # ---------------------------------------------------------------------------
@@ -1140,33 +1161,54 @@ def _head_end(text: str):
     return None if best_index is None else best_index + best_len
 
 
-def _consume_chunked_text(text: str, start: int):
-    """按 chunked 结构消费正文，返回结束位置；结构不合法返回 ``None``。"""
+def _char_index_at_byte(text: str, byte_offset: int, encoding: str) -> int:
+    """字节偏移 → 字符下标（调用方拿它切片）。两个单位只在函数边界换一次。"""
+    prefix = text.encode(encoding, "surrogateescape")[:byte_offset]
+    return len(prefix.decode(encoding, "surrogateescape"))
+
+
+def _consume_chunked_bytes(data: bytes, start: int):
+    """按 chunked 结构消费正文，返回**字节**结束位置；结构不合法返回 ``None``。
+
+    必须走字节：chunk 头里的尺寸是**字节**数（RFC 9112 §7.1）。
+    在 str 上 `position += size` 会把多字节正文整体错位，
+    把一份结构完整的 chunked 响应判成「分块没有正常结束」
+    （4 BOT 实测：chunked 32 份里含非 ASCII 的 14 份，恰好全部误报）。
+    """
     position = start
-    hex_digits = set("0123456789abcdefABCDEF")
+    hex_digits = set(b"0123456789abcdefABCDEF")
     while True:
-        end = text.find("\r\n", position)
+        end = data.find(b"\r\n", position)
         if end < 0:
             return None
-        token = text[position:end].split(";", 1)[0].strip()
+        token = data[position:end].split(b";", 1)[0].strip()
         if not token or any(character not in hex_digits for character in token):
             return None
         size = int(token, 16)
         position = end + 2
         if size == 0:
             while True:
-                trailer_end = text.find("\r\n", position)
+                trailer_end = data.find(b"\r\n", position)
                 if trailer_end < 0:
                     return None
-                line = text[position:trailer_end]
+                line = data[position:trailer_end]
                 position = trailer_end + 2
-                if line == "":
+                if line == b"":
                     return position
         position += size
-        if text[position:position + 2] != "\r\n":
+        if data[position:position + 2] != b"\r\n":
             return None
         position += 2
 
+
+def _consume_chunked_text(text: str, start: int, encoding: str = "latin-1"):
+    """文本入口：字符起点换成字节再消费，返回**字符**下标（调用方拿它切片）。"""
+    data = text.encode(encoding, "surrogateescape")
+    start_bytes = len(text[:start].encode(encoding, "surrogateescape"))
+    end_bytes = _consume_chunked_bytes(data, start_bytes)
+    if end_bytes is None:
+        return None
+    return _char_index_at_byte(text, end_bytes, encoding)
 
 def _header_value(pairs, name):
     lowered = name.lower()
@@ -1176,7 +1218,7 @@ def _header_value(pairs, name):
     return None
 
 
-def find_response_offset(text: str, *, notes: list):
+def find_response_offset(text: str, *, notes: list, encoding: str = "latin-1"):
     """找响应起点（D8）。
 
     分界**不再只靠"行首匹配 HTTP/"**：真实抓包里请求正文末尾常常没有 CRLF，响应
@@ -1208,11 +1250,14 @@ def find_response_offset(text: str, *, notes: list):
 
     body_end = None
     if content_length and content_length.isdigit():
-        body_end = head_end + int(content_length)
-        if body_end > len(text):
-            body_end = None
+        # Content-Length 是**字节**：边界在字节上算，再换回字符下标给后面的切片用。
+        # 直接在字符上 head_end + CL 会把多字节正文的边界算错（与 _declared_body_end 同源）。
+        declared_bytes = int(content_length)
+        head_bytes = _byte_len(text[:head_end], encoding)
+        if head_bytes + declared_bytes <= _byte_len(text, encoding):
+            body_end = _char_index_at_byte(text, head_bytes + declared_bytes, encoding)
     elif transfer_encoding.split(",")[-1].strip().lower() == "chunked":
-        body_end = _consume_chunked_text(text, head_end)
+        body_end = _consume_chunked_text(text, head_end, encoding)
 
     if body_end is not None:
         position = body_end
@@ -1343,7 +1388,7 @@ def _declared_body_end(message_text, base=0, encoding="latin-1"):
         prefix = message_text.encode(encoding, "surrogateescape")[:end_bytes]
         return base + len(prefix.decode(encoding, "surrogateescape"))
     if transfer_encoding.split(",")[-1].strip().lower() == "chunked":
-        finish = _consume_chunked_text(message_text, head_end)
+        finish = _consume_chunked_text(message_text, head_end, encoding)
         return base + finish if finish is not None else None
     return None
 
@@ -1621,7 +1666,7 @@ def adapt_raw(data: bytes, path: Path, notes: list):
         facts["body"] = body_facts
         return _build_canonical([_Transaction(response=response)], notes), facts
 
-    offset, remaining = find_response_offset(text, notes=notes)
+    offset, remaining = find_response_offset(text, notes=notes, encoding=encoding)
     if offset is None:
         if remaining > 0:
             # D8 禁止静默吞掉响应侧：既没按声明切开、也没找到状态行，就报错
@@ -2005,7 +2050,12 @@ def load_exchange(path, *, fmt=None) -> LoadedExchange:
                 canonical_text, har_facts = adapted
             else:
                 canonical_text, har_facts = adapted, {}
-            raw_bytes, encoding = _encode_canonical(canonical_text, notes)
+            # 源文件的解码口径（utf-8 或 latin-1）必须原样用于编回，否则字节不保真。
+            # 例外：HAR 的正文来自 base64，文本是 `_bytes_to_text`（latin-1，1 字符 = 1 字节）造的，
+            # 按整个 JSON 文件的 utf-8 编回会把二进制正文改成 C2/C3 前缀（实测 b'\x89PNG…' → b'\xc2\x89PNG…'）。
+            canonical_source_encoding = None if source_format == "har" else _text_encoding(data)
+            raw_bytes, encoding = _encode_canonical(
+                canonical_text, notes, source_encoding=canonical_source_encoding)
 
     strict = source_format == "legacy"
     notes.append(LENIENT_BODY_NOTE)
