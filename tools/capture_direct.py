@@ -163,7 +163,16 @@ def main(argv=None) -> int:
 
     proxy = None
     if not args.direct:
-        ph, pp = args.proxy.split(":")
+        # 接受两种写法：`host:port` 与 `http://host:port`。
+        # 原先只 split(":") 一次，带 scheme 就 ValueError: too many values to unpack
+        # ——用户/脚本按 URL 习惯传代理地址时直接崩（本机实测）。
+        raw = args.proxy.strip()
+        if "://" in raw:
+            raw = raw.split("://", 1)[1]
+        raw = raw.rstrip("/")
+        if ":" not in raw:
+            raise SystemExit(f"--proxy 需要 host:port（收到 {args.proxy!r}）")
+        ph, pp = raw.rsplit(":", 1)
         proxy = (ph, int(pp))
 
     targets = parse_targets(Path(args.targets))

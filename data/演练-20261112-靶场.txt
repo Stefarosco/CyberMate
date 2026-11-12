@@ -1,0 +1,16 @@
+# CyberMate 接客演练 · 3 个真实站点（2026-11-12）
+# 目的：不是扩语料，是走一遍"从抓包到交付报告"的完整客户流程
+# 格式：name|url|METHOD|body(可选)|content-type(可选)|headers(可选，Name: value;;Name: value)
+#
+# 站点 1：德国主机商（SMB / 电商型）
+hetzner-home|https://www.hetzner.com/|GET
+hetzner-pricing|https://www.hetzner.com/dedicated-rootserver|GET
+# 站点 2：宜家（大型零售）
+ikea-home|https://www.ikea.com/|GET
+ikea-business|https://www.ikea.com/global/en/our-business/|GET
+# 站点 3：WordPress.org（开源项目站，典型 CMS 生态）
+wp-home|https://wordpress.org/|GET
+wp-plugins|https://wordpress.org/plugins/|GET
+#
+# 备注：原计划的 www.bbc.com 在 direct 与代理两条路线上都返回 SSLEOFError
+#       （站点侧 TLS 指纹拦截），换成 wordpress.org，未做任何字节级改写。

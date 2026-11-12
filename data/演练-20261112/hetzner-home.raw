@@ -1,0 +1,3365 @@
+# curl_url: https://www.hetzner.com/
+GET / HTTP/1.1
+Host: www.hetzner.com
+Accept-Encoding: identity
+User-Agent: CyberMate-2BOT-capture/2.0 (security-header self-check)
+Accept: */*
+Connection: close
+
+HTTP/1.1 200 OK
+Date: Thu, 12 Nov 2026 05:03:10 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 102407
+Connection: close
+Last-Modified: Tue, 10 Nov 2026 15:44:55 GMT
+Cache-Control: public, must-revalidate, max-age=60
+Expires: Tue, 10 Nov 2026 16:01:05 GMT
+Vary: Accept-Encoding
+Strict-Transport-Security: max-age=31536000; includeSubDomains;
+X-Frame-Options: SAMEORIGIN
+X-Content-Type-Options: nosniff
+Content-Security-Policy: frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src 'self' https://use.hetzner.com
+Referrer-Policy: strict-origin-when-cross-origin
+Server: HeRay
+Alt-Svc: h3=":443"; ma=86400
+Heray-Cache-Status: HIT
+Accept-Ranges: bytes
+
+<!DOCTYPE html>
+<!--                         HETZNER ONLINE GMBH                                 -->
+<!-- 	 Glad to see you are interested in our source code.                      -->
+<!-- 	 We are always looking for talented people to work with us.              -->
+<!-- 	 Why don't you visit our Job Portal at career.hetzner.com?               -->
+
+<!--[if !IE]><!-->
+<html lang="en-US">
+<!--<![endif]-->
+<!--[if IE 6 ]><html lang="en-US" class="ie ie6"><![endif]-->
+<!--[if IE 7 ]><html lang="en-US" class="ie ie7"><![endif]-->
+<!--[if IE 8 ]><html lang="en-US" class="ie ie8"><![endif]-->
+<head>
+    <base href="https://www.hetzner.com/"><!--[if lte IE 6]></base><![endif]-->
+<title>Dedicated Servers, Cloud &amp; Hosting from Germany | Hetzner</title>
+<meta http-equiv="Content-type" content="text/html; charset=utf-8" />
+<meta name="description" content="Dedicated servers, cloud servers, web hosting and storage at fair prices, run in our own data centers in Germany and Finland. Find the right product." />
+
+
+<link rel="canonical" href="https://www.hetzner.com/">
+
+    <link rel="alternate" hreflang="de" href="https://www.hetzner.com/de/">
+
+    <link rel="alternate" hreflang="en" href="https://www.hetzner.com/">
+
+    <link rel="alternate" hreflang="x-default" href="https://www.hetzner.com/">
+
+    <link rel="alternate" hreflang="fr" href="https://www.hetzner.com/fr/">
+
+    <link rel="alternate" hreflang="es" href="https://www.hetzner.com/es/">
+
+
+<script type="application/json" id="locale-alternates">{"de":"/de/","en":"/","fr":"/fr/","es":"/es/"}</script>
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta content='width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=1' name='viewport'/>
+
+	<link rel="shortcut icon" href="/_resources/themes/hetzner/images/favicons/favicon.ico" />
+	<link rel="apple-touch-icon" sizes="57x57" href="/_resources/themes/hetzner/images/favicons/apple-icon-57x57.png">
+	<link rel="apple-touch-icon" sizes="60x60" href="/_resources/themes/hetzner/images/favicons/apple-icon-60x60.png">
+	<link rel="apple-touch-icon" sizes="72x72" href="/_resources/themes/hetzner/images/favicons/apple-icon-72x72.png">
+	<link rel="apple-touch-icon" sizes="76x76" href="/_resources/themes/hetzner/images/favicons/apple-icon-76x76.png">
+	<link rel="apple-touch-icon" sizes="114x114" href="/_resources/themes/hetzner/images/favicons/apple-icon-114x114.png">
+	<link rel="apple-touch-icon" sizes="120x120" href="/_resources/themes/hetzner/images/favicons/apple-icon-120x120.png">
+	<link rel="apple-touch-icon" sizes="144x144" href="/_resources/themes/hetzner/images/favicons/apple-icon-144x144.png">
+	<link rel="apple-touch-icon" sizes="152x152" href="/_resources/themes/hetzner/images/favicons/apple-icon-152x152.png">
+	<link rel="apple-touch-icon" sizes="180x180" href="/_resources/themes/hetzner/images/favicons/apple-icon-180x180.png">
+	<link rel="icon" type="image/png" sizes="192x192"  href="/_resources/themes/hetzner/images/favicons/android-icon-192x192.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="/_resources/themes/hetzner/images/favicons/favicon-32x32.png">
+	<link rel="icon" type="image/png" sizes="96x96" href="/_resources/themes/hetzner/images/favicons/favicon-96x96.png">
+	<link rel="icon" type="image/png" sizes="16x16" href="/_resources/themes/hetzner/images/favicons/favicon-16x16.png">
+	<meta name="msapplication-TileColor" content="#ffffff">
+	<meta name="msapplication-TileImage" content="/_resources/themes/hetzner/images/favicons/ms-icon-144x144.png">
+	<meta name="theme-color" content="#ffffff">
+
+
+<link
+    rel="preconnect"
+    href="https://website-price-api.hetzner.com"
+    crossorigin
+/>
+<link
+    rel="preload"
+    href="/_resources/themes/general/dist/fonts/Inter-Regular.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+/>
+<link
+    rel="preload"
+    href="/_resources/themes/general/dist/fonts/montserrat-v31-latin-600.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+/>
+
+
+
+<!-- Matomo -->
+
+    <script
+        src="/_resources/themes/hetzner/dist/matomo.js?m=1794292637"
+        data-site-id="8"
+        data-cookie-domain="*.hetzner.com"
+    ></script>
+
+<!-- End Matomo Code -->
+
+<!-- Matomo Tag Manager -->
+
+    <script
+        src="/_resources/themes/hetzner/dist/matomoTagManager.js?m=1794292637"
+        data-container-url="https://use.hetzner.com/js/container_IGdNOkAE.js"
+    ></script>
+
+<!-- End Matomo Tag Manager -->
+
+
+<link rel="stylesheet" type="text/css" href="/_resources/themes/general/dist/vendors.css?m=1794292633">
+<link rel="stylesheet" type="text/css" href="/_resources/themes/general/dist/fonts.css?m=1794292633">
+<link rel="stylesheet" type="text/css" href="/_resources/themes/hetzner/dist/bootstrap.css?m=1794292637">
+<link rel="stylesheet" type="text/css" href="/_resources/themes/hetzner/dist/vendors.css?m=1794292637">
+<link rel="stylesheet" type="text/css" href="/_resources/themes/hetzner/dist/app.css?m=1794292637">
+<link rel="stylesheet" type="text/css" href="/_resources/themes/hetzner/dist/startPageHeaderCampaign.css?m=1794292637">
+<script src="/_resources/themes/static/dist/webcomponents.js?m=1794292632"></script>
+</head>
+<body>
+
+
+<header id="header">
+    
+<div class="modal fade h-100 justify-content-center align-items-center d-none" id="InitModal" role="dialog" style="display: flex;">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-width: 768px;">
+        <div class="modal-content text-center">
+            <div class="modal-header" style="padding: 20px;">
+                <h3>THIS WEBSITE USES COOKIES</h3>
+            <div class="modal-body p-0 font-size-normal" style="line-height: 1.6em;">
+                <div style="margin-bottom: 10px;">
+                    <span>We want you to have the best possible user experience on our website. We use cookies to analyze how visitors like you use our website, so we can make improvements. And we use cookies to make sure that the website functions normally. For more info, see our </span>
+                    <a href="/legal/privacy-policy" style="color: #383838; text-decoration: underline; font-weight: 500;">privacy policy</a><span>. You can edit your cookie settings there at any time.</span>
+                </div>
+                <div class="d-flex flex-column flex-md-row" style="gap: 10px;">
+                    <button
+                        class="btn btn-lg btn-block btn-prio-1"
+                        id="AcceptCookies"
+                    >
+                        Allow all cookies
+                    </button>
+                    <button
+                        class="btn btn-lg btn-block btn-prio-3 sliding-background"
+                        id="DeclineCookies"
+                        style="margin-top: 0;"
+                    >
+                        Allow necessary cookies
+                    </button>
+                </div>
+            </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    
+    <script async src="/_resources/themes/hetzner/dist/aichat.js?m=1794292637"></script>
+    <chatbot-widget
+        
+        data-language="en_default"
+        
+        theme="light"
+        custom-button="true"
+        data-current-location-url="https://www.hetzner.com/home/"
+    ></chatbot-widget>
+
+
+    <div class="modal fade js-lang-settings" id="LangSettings" role="dialog">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content lang-model-content">
+            <div class="modal-header p-0">
+                <button type="button" class="close" data-bs-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h3 class="lvc-modal-title modal-title">Choose your location settings</h3>
+            </div>
+            <div class="modal-body lang-settings-grid">
+                <div class="d-flex flex-column settings-wrapper">
+    <h4 class="lvc-modal-sub-title modal-title">
+        Language
+    </h4>
+    <div
+        id="settings-language"
+        class="settings-items"
+    >
+        
+            <button
+                class="btn btn-langsettings lvc-modal-lang-track"
+                id="language-de"
+                data-url="https://www.hetzner.com/de/"
+                data-title="Deutsch"
+            >
+                <span>Deutsch</span>
+            </button>
+        
+            <button
+                class="btn btn-langsettings lvc-modal-lang-track"
+                id="language-en"
+                data-url="https://www.hetzner.com/"
+                data-title="English"
+            >
+                <span>English</span>
+            </button>
+        
+            <button
+                class="btn btn-langsettings lvc-modal-lang-track"
+                id="language-fr"
+                data-url="https://www.hetzner.com/fr/"
+                data-title="Français"
+            >
+                <span>Français</span>
+            </button>
+        
+            <button
+                class="btn btn-langsettings lvc-modal-lang-track"
+                id="language-es"
+                data-url="https://www.hetzner.com/es/"
+                data-title="Español"
+            >
+                <span>Español</span>
+            </button>
+        
+    </div>
+</div>
+
+                <div class="d-flex flex-column settings-wrapper">
+    <h4 class="lvc-modal-sub-title modal-title">
+        Currency
+    </h4>
+    <div
+        id="settings-currency"
+        class="settings-items"
+    >
+        
+            <button
+                class="btn btn-langsettings lvc-modal-currency-track"
+                id="currency-EUR"
+                data-title="EUR"
+            >
+               <span><span class="currency-symbol">€</span> EUR</span>
+            </button>
+        
+            <button
+                class="btn btn-langsettings lvc-modal-currency-track"
+                id="currency-USD"
+                data-title="USD"
+            >
+               <span><span class="currency-symbol">$</span> USD</span>
+            </button>
+        
+    </div>
+</div>
+
+                <div class="d-flex flex-column settings-wrapper">
+    <h4 class="lvc-modal-sub-title modal-title">
+        Country (VAT)
+    </h4>
+    <label class="sr-only" for="settings-vat">Country (VAT)</label>
+    <select
+        class="selectpicker"
+        id="settings-vat"
+    >
+        
+    <option
+    value="ot-0"
+    
+>
+    All others
+</option>
+
+
+
+    <option
+    value="au-10"
+    
+>
+    Australia
+</option>
+
+
+    <option
+    value="at-20"
+    
+>
+    Austria
+</option>
+
+
+    <option
+    value="be-21"
+    
+>
+    Belgium
+</option>
+
+
+    <option
+    value="bg-20"
+    
+>
+    Bulgaria
+</option>
+
+
+    <option
+    value="hr-25"
+    
+>
+    Croatia
+</option>
+
+
+    <option
+    value="cy-19"
+    
+>
+    Cyprus
+</option>
+
+
+    <option
+    value="cz-21"
+    
+>
+    Czech Republic
+</option>
+
+
+    <option
+    value="dk-25"
+    
+>
+    Denmark
+</option>
+
+
+    <option
+    value="ee-24"
+    
+>
+    Estonia
+</option>
+
+
+    <option
+    value="fi-25.5"
+    
+>
+    Finland
+</option>
+
+
+    <option
+    value="fr-20"
+    
+>
+    France
+</option>
+
+
+    <option
+    value="de-19"
+    
+>
+    Germany
+</option>
+
+
+    <option
+    value="gr-24"
+    
+>
+    Greece
+</option>
+
+
+    <option
+    value="hu-27"
+    
+>
+    Hungary
+</option>
+
+
+    <option
+    value="ie-23"
+    
+>
+    Ireland
+</option>
+
+
+    <option
+    value="it-22"
+    
+>
+    Italy
+</option>
+
+
+    <option
+    value="lv-21"
+    
+>
+    Latvia
+</option>
+
+
+    <option
+    value="lt-21"
+    
+>
+    Lithuania
+</option>
+
+
+    <option
+    value="lu-17"
+    
+>
+    Luxembourg
+</option>
+
+
+    <option
+    value="mt-18"
+    
+>
+    Malta
+</option>
+
+
+    <option
+    value="nl-21"
+    
+>
+    Netherlands
+</option>
+
+
+    <option
+    value="no-25"
+    
+>
+    Norway
+</option>
+
+
+    <option
+    value="pl-23"
+    
+>
+    Poland
+</option>
+
+
+    <option
+    value="pt-23"
+    
+>
+    Portugal
+</option>
+
+
+    <option
+    value="ro-21"
+    
+>
+    Romania
+</option>
+
+
+    <option
+    value="sg-9"
+    
+>
+    Singapore
+</option>
+
+
+    <option
+    value="sk-23"
+    
+>
+    Slovakia
+</option>
+
+
+    <option
+    value="si-22"
+    
+>
+    Slovenia
+</option>
+
+
+    <option
+    value="za-15"
+    
+>
+    South Africa
+</option>
+
+
+    <option
+    value="es-21"
+    
+>
+    Spain
+</option>
+
+
+    <option
+    value="se-25"
+    
+>
+    Sweden
+</option>
+
+
+    <option
+    value="ch-8.1"
+    
+>
+    Switzerland
+</option>
+
+
+    <option
+    value="ua-0"
+    
+>
+    Ukraine
+</option>
+
+
+    <option
+    value="gb-20"
+    
+>
+    United Kingdom
+</option>
+
+
+    <option
+    value="us-0"
+    
+>
+    USA
+</option>
+
+
+
+    </select>
+</div>
+
+            </div>
+            <div class="modal-footer p-0 d-flex justify-content-center align-items-center">
+                <button
+                    id="settings-save"
+                    class="btn btn-black lvc-modal-save-track"
+                >
+                    <i class="fa fa-check"></i>
+                    <span>Save settings</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+    <nav id="header-nav" class="header-nav js-nav-bar" role="navigation" aria-label="Main navigation">
+    <div class="lang-notice" id="lang-notice">
+        Automatically translated by AI. Discrepancies or errors may occur.
+    </div>
+    <div id="header-toptoolbar" class="pre-header align-items-center">
+    <div class="flex">
+    <div class=" ">
+        <div class="drefp-obrut-go" style="display: none;"
+             data-src="/_resources/themes/hetzner/images/logo/drefp-obrut-go.png?m=1794292585"></div>
+    </div>
+</div>
+    <div class="header-wrapper">
+        <a class="navbar-brand" href="https://www.hetzner.com/">
+            <img
+                src="/_resources/themes/hetzner/images/logo/hetzner-logo.svg?m=1794292585"
+                class="navbar-logo" alt="Logo Hetzner Online"
+                height="20"
+                width="163"
+            >
+        </a>
+        <div class="d-flex justify-content-center align-items-center toptoolbar-pills">
+            
+                <button
+                    type="button"
+                    class="btn-pre-pill toptoolbar-askai"
+                    data-chatbot-open
+                >
+                    <i class="ho-icon ho-icon-speech-s"></i>
+                    Ask AI
+                </button>
+                
+            
+
+            
+                <ho-localization-provider>
+                    <ho-lvc-switch
+                        languages="de,en,fr,es"
+                        use-api="true"
+                        theme="grey"
+                        size="compact"
+                        short-currency
+                        short-vat
+                    ></ho-lvc-switch>
+                </ho-localization-provider>
+            
+
+            
+                <div class="dropdown toptoolbar-login">
+                    <button
+                        type="button"
+                        class="btn-pre-pill dropdown-toggle"
+                        data-bs-toggle="dropdown"
+                        data-bs-display="static"
+                        aria-haspopup="true"
+                        aria-expanded="false"
+                        aria-label="Login"
+                    >
+                        <span class="d-flex align-items-center" style="gap:4px;">
+                            <i class="ho-icon ho-icon-user-s" aria-hidden="true"></i>
+                            
+                            <i class="ho-icon ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    
+                        <ul class="dropdown-menu dropdown-list">
+                            
+                                <li>
+                                    <a href="https://console.hetzner.com/">
+                                        
+                                            <img src="https://cdn.hetzner.com/assets/Uploads/icon-hetzner-cloud.svg" class="login-img" alt="icon hetzner cloud">
+                                        
+                                        Console
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://robot.hetzner.com/">
+                                        
+                                            <img src="https://cdn.hetzner.com/assets/Uploads/icon-hetzner-robot.svg" class="login-img" alt="icon hetzner robot">
+                                        
+                                        Robot
+                                    </a>
+                                </li>
+                            
+                                <li>
+                                    <a href="https://konsoleh.hetzner.com/">
+                                        
+                                            <img src="https://cdn.hetzner.com/assets/testfolder/icon-hetzner-konsoleh.svg" class="login-img" alt="icon hetzner konsoleh">
+                                        
+                                        konsoleH
+                                    </a>
+                                </li>
+                            
+                        </ul>
+                    
+                </div>
+            
+        </div>
+        <button type="button" id="mnav-toggle" class="mnav-toggle" aria-label="Menu" aria-expanded="false"
+                aria-controls="mobile-nav">
+            <i class="ho-icon ho-icon-menu-m mnav-toggle-open"></i>
+            <i class="ho-icon ho-icon-cross-m mnav-toggle-close"></i>
+        </button>
+    </div>
+</div>
+
+    <div id="header-main-nav">
+    <ul class="main-nav-list">
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176843" data-event-type="1" data-event-category="Navigation" data-event-action="In-Dedicated" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Dedicated</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176843">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-ServerFinder"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Server Finder
+        </span>
+        <span class="flyout-item-sub">Find the right server for you</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/matrix-ax/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-AXLine"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            AX-Line
+        </span>
+        <span class="flyout-item-sub">AMD based performance</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/matrix-ex/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-EXLine"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            EX-Line
+        </span>
+        <span class="flyout-item-sub">Intel based performance</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/matrix-gpu/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-GPULine"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            GPU-Line
+        </span>
+        <span class="flyout-item-sub">Maximum workloads &amp; ai</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/matrix-sx/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-SXLine"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            SX-Line
+        </span>
+        <span class="flyout-item-sub">For large amounts of data</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/dedicated-rootserver/matrix-dell/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-DXLine"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            DX-Line
+        </span>
+        <span class="flyout-item-sub">Dell server for heavy computing</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/sb/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-ServerAuction"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Server Auction
+        </span>
+        <span class="flyout-item-sub">Refurbished dedicated deals</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-item ">
+            
+                
+                    <a
+    class="flyout-teaser-card"
+    href="/sb"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Dedicated-NAVDedicatedTeaser"
+    data-event-name="nav"
+    
+>
+    
+        <img class="flyout-teaser-img" src="https://cdn.hetzner.com/assets/Uploads/ad_hetzner_server_auction.webp" alt="ad hetzner server auction" loading="lazy">
+    
+    <span class="flyout-teaser-headline">Server Auction</span>
+    <span class="flyout-teaser-sub">Save money and do good for the planet with refurbished servers </span>
+    <div class="flyout-teaser-price-row">
+        
+            <span class="flyout-teaser-price">
+            <ho-localization-provider>
+                <ho-price-container
+                    class="price"
+                    price-view="auction"
+                    product-key="auction"
+                >
+                    
+                        <span slot="start">from </span>
+                    
+                    <span class="visually-hidden">€ 77.70 per month, excl. VAT</span>
+                </ho-price-container>
+            </ho-localization-provider>
+        </span>
+        
+    </div>
+</a>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176855" data-event-type="1" data-event-category="Navigation" data-event-action="In-Cloud" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Cloud</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176855">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item flyout-item-card"
+    href="/cloud/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Cloud-CloudOverview"
+    data-event-name="nav"
+    
+>
+    
+        <span class="flyout-item-icon">
+            <i class="ho-icon ho-icon-cloud-computing-m" aria-hidden="true"></i>
+        </span>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Cloud Overview
+        </span>
+        <span class="flyout-item-sub">Affordable Cloud Hosting</span>
+    </span>
+    
+        <i class="ho-icon ho-icon-chevron-right-s" aria-hidden="true"></i>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/cloud/cost-optimized/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Cloud-CostOptimized"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Cost-Optimized
+        </span>
+        <span class="flyout-item-sub">Perfect for test environments</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/cloud/regular-performance/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Cloud-RegularPerformance"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Regular Performance
+        </span>
+        <span class="flyout-item-sub">Best price-performance ratio</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/cloud/general-purpose/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Cloud-GeneralPurpose"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            General Purpose
+        </span>
+        <span class="flyout-item-sub">Ideal for business applications</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-item ">
+            
+                
+                    <a
+    class="flyout-teaser-card"
+    href="/european-cloud/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Cloud-NAVEuropeanCloud"
+    data-event-name="nav"
+    
+>
+    
+        <img class="flyout-teaser-img" src="https://cdn.hetzner.com/assets/Uploads/ad_hetzner_european_cloud.webp" alt="ad hetzner european cloud" loading="lazy">
+    
+    <span class="flyout-teaser-headline">European Cloud</span>
+    <span class="flyout-teaser-sub">Lower costs, more data sovereignty – with Hetzner Cloud</span>
+    <div class="flyout-teaser-price-row">
+        
+    </div>
+</a>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176863" data-event-type="1" data-event-category="Navigation" data-event-action="In-Storage" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Storage</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176863">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/storage/object-storage/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Storage-ObjectStorage"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Object Storage
+        </span>
+        <span class="flyout-item-sub">S3-compatible storage</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/storage/storage-box/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Storage-StorageBox"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Storage Box
+        </span>
+        <span class="flyout-item-sub">Cheap backup servers</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-item ">
+            
+                
+                    <a
+    class="flyout-teaser-card"
+    href="/self-hosting/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Storage-NAVSelfHosting"
+    data-event-name="nav"
+    
+>
+    
+        <img class="flyout-teaser-img" src="https://cdn.hetzner.com/assets/Uploads/ad_hetzner_self_hosting.webp" alt="ad hetzner self hosting" loading="lazy">
+    
+    <span class="flyout-teaser-headline">Sovereignty starts with hosting it yourself</span>
+    <span class="flyout-teaser-sub">Start self-hosting with Hetzner</span>
+    <div class="flyout-teaser-price-row">
+        
+    </div>
+</a>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176869" data-event-type="1" data-event-category="Navigation" data-event-action="In-Managed" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Managed</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176869">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">Web &amp; Mail</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/webhosting/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-Webhosting"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Webhosting
+        </span>
+        <span class="flyout-item-sub">Simple &amp; cheap web hosting</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/whois/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-DomainCheck"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Domain Check
+        </span>
+        <span class="flyout-item-sub">Search for domains</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/registrationrobot/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-RegistrationRobot"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Registration Robot
+        </span>
+        <span class="flyout-item-sub">Domain registration</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">Servers</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/managed-server/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-ManagedServer"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Managed Server
+        </span>
+        <span class="flyout-item-sub">Fully managed servers</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">Cloud Storage</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/storage/storage-share/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-StorageShare"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Storage Share
+        </span>
+        <span class="flyout-item-sub">GDPR-compliant storage</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-item ">
+            
+                
+                    <a
+    class="flyout-teaser-card"
+    href="https://docs.hetzner.com/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Managed-NAVDocs"
+    data-event-name="nav"
+    
+>
+    
+        <img class="flyout-teaser-img" src="https://cdn.hetzner.com/assets/Uploads/ad_hetzner_docs.webp" alt="ad hetzner docs" loading="lazy">
+    
+    <span class="flyout-teaser-headline">Need help?</span>
+    <span class="flyout-teaser-sub">Find self service guides, technical details and helpful information in our Docs</span>
+    <div class="flyout-teaser-price-row">
+        
+    </div>
+</a>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176904" data-event-type="1" data-event-category="Navigation" data-event-action="In-Services" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Services</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176904">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">Domain &amp; Security</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/dns/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Services-DNSManagement"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            DNS Management
+        </span>
+        <span class="flyout-item-sub">Manage DNS entries and zones</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/sslzertifikate/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Services-SSLCertificate"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            SSL-Certificate
+        </span>
+        <span class="flyout-item-sub">For any usecase</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">Network</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/cloud/load-balancer/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Services-LoadBalancer"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Load Balancer
+        </span>
+        <span class="flyout-item-sub">Automatically distributing traffic</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    <p class="flyout-group-name">For Business</p>
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/custom-solutions/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Services-CustomSolutions"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Custom Solutions
+        </span>
+        <span class="flyout-item-sub">Customized IT infrastructure</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-item ">
+            
+                
+                    <a
+    class="flyout-teaser-card"
+    href="https://docs.hetzner.com/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Services-NAVDocs"
+    data-event-name="nav"
+    
+>
+    
+        <img class="flyout-teaser-img" src="https://cdn.hetzner.com/assets/Uploads/ad_hetzner_docs.webp" alt="ad hetzner docs" loading="lazy">
+    
+    <span class="flyout-teaser-headline">Need help?</span>
+    <span class="flyout-teaser-sub">Find self service guides, technical details and helpful information in our Docs</span>
+    <div class="flyout-teaser-price-row">
+        
+    </div>
+</a>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+            <li class="main-nav-entry">
+                
+                    <button type="button" class="main-nav-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="main-nav-flyout-176879" data-event-type="1" data-event-category="Navigation" data-event-action="In-Resources" data-event-name="nav">
+                        <span class="item">
+                            
+                            <span>Resources</span>
+                            <i class="ho-icon main-nav-chevron ho-icon-chevron-down-xs" aria-hidden="true"></i>
+                        </span>
+                    </button>
+                    <div class="main-nav-flyout" id="main-nav-flyout-176879">
+                        
+    <div class="flyout">
+        
+            <div class="flyout-content">
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="/blog/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Blog"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             <span class="badge-new">New</span>
+
+            Blog
+        </span>
+        <span class="flyout-item-sub">Inspiration, usecases &amp; insights</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/newsletter/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Newsletter"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Newsletter
+        </span>
+        <span class="flyout-item-sub">Product news &amp; updates</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="https://docs.hetzner.com/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Docs"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Docs
+        </span>
+        <span class="flyout-item-sub">Self service and technical docs</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="https://community.hetzner.com/tutorials"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Tutorials"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Tutorials
+        </span>
+        <span class="flyout-item-sub">Guides and how-tos</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="https://forum.hetzner.com/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Forum"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Forum
+        </span>
+        <span class="flyout-item-sub">Community support &amp; discussion</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+        <div class="flyout-col">
+            
+                <div>
+                    
+                    <div class="flyout-items">
+                        
+                            <a
+    class="flyout-item"
+    href="https://status.hetzner.com/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Status"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Status
+        </span>
+        <span class="flyout-item-sub">System and service status</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="https://docs.hetzner.cloud/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-API"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            API
+        </span>
+        <span class="flyout-item-sub">Automate via REST API</span>
+    </span>
+    
+</a>
+
+                        
+                            <a
+    class="flyout-item"
+    href="/unternehmen/downloads/"
+    data-event-type="1"
+    data-event-category="Navigation"
+    data-event-action="To-Resources-Downloads"
+    data-event-name="nav"
+    
+>
+    
+    <span class="flyout-item-body">
+        <span class="flyout-item-label">
+             
+            Downloads
+        </span>
+        <span class="flyout-item-sub">Documents and forms</span>
+    </span>
+    
+</a>
+
+                        
+                    </div>
+                </div>
+            
+        </div>
+    
+    
+        <div class="flyout-col flyout-col-point-out  flyout-col-teaser-list ">
+            
+                
+                    <div class="flyout-topiclist">
+    <span class="flyout-topiclist-headline">Current topics</span>
+    
+        <a
+            class="flyout-topiclist-item"
+            href="/blog/inference-experiment/"
+            data-event-type="1"
+            data-event-category="Navigation"
+            data-event-action="To-Resources-NAVBlogInference"
+            data-event-name="nav"
+            
+        >
+            
+                <div class="flyout-topiclist-item-img-wrapper">
+                    <img class="flyout-topiclist-item-img" src="https://cdn.hetzner.com/assets/Uploads/HO-Blog-Experiments.webp" alt="HO Blog Experiments" loading="lazy">
+                </div>
+            
+            <span class="flyout-topiclist-item-text">
+                
+                    <span class="flyout-topiclist-item-label">Engineering</span>
+                
+                
+                    <span class="flyout-topiclist-item-headline">Inference Experiment</span>
+                
+            </span>
+        </a>
+    
+        <a
+            class="flyout-topiclist-item"
+            href="/blog/one-click-self-hosting-with-coolify/"
+            data-event-type="1"
+            data-event-category="Navigation"
+            data-event-action="To-Resources-NAVBlogCoolify"
+            data-event-name="nav"
+            
+        >
+            
+                <div class="flyout-topiclist-item-img-wrapper">
+                    <img class="flyout-topiclist-item-img" src="https://cdn.hetzner.com/assets/Uploads/HO-Blog-Coolify-v2.webp" alt="HO Blog Coolify" loading="lazy">
+                </div>
+            
+            <span class="flyout-topiclist-item-text">
+                
+                    <span class="flyout-topiclist-item-label">Engineering</span>
+                
+                
+                    <span class="flyout-topiclist-item-headline">One-click self-hosting with coolify</span>
+                
+            </span>
+        </a>
+    
+        <a
+            class="flyout-topiclist-item"
+            href="/blog/your-own-vpn-server-with-wireguard-what-are-the-benefits/"
+            data-event-type="1"
+            data-event-category="Navigation"
+            data-event-action="To-Resources-NAVBlogWireguard"
+            data-event-name="nav"
+            
+        >
+            
+                <div class="flyout-topiclist-item-img-wrapper">
+                    <img class="flyout-topiclist-item-img" src="https://cdn.hetzner.com/assets/Uploads/HO-Blog-Grafiken-VPN.webp" alt="HO Blog Grafiken VPN" loading="lazy">
+                </div>
+            
+            <span class="flyout-topiclist-item-text">
+                
+                    <span class="flyout-topiclist-item-label">Engineering</span>
+                
+                
+                    <span class="flyout-topiclist-item-headline">Your own vpn server with wireguard</span>
+                
+            </span>
+        </a>
+    
+</div>
+
+                
+            
+        </div>
+    
+</div>
+
+        
+    </div>
+
+
+                    </div>
+                
+            </li>
+        
+    </ul>
+</div>
+
+</nav>
+
+
+</header>
+
+
+
+<div
+    id="geo-suggestion"
+    class="d-none geo-suggestion"
+>
+    <div class="geo-header-layout">
+        <div class="geo-header-text">
+            <span class="geo-main-text">
+                We noticed you're browsing from a different part of the world.
+            </span>
+            <span class="geo-sub-text">
+                Switch to settings tailored to your location?
+            </span>
+        </div>
+        <div class="d-flex" style="gap: 1rem;">
+            <button
+                id="geo-accept"
+                class="d-flex align-items-center btn btn-sm btn-prio-2 on-dark"
+                style="gap: 5px;"
+            >
+                <i class="ho-icon ho-icon-check-s"></i>
+                yes
+            </button>
+            <button
+                id="geo-decline"
+                class="d-flex align-items-center btn btn-sm btn-prio-2 on-dark"
+            >
+                <i class="ho-icon ho-icon-cross-s"></i>
+                no
+            </button>
+        </div>
+    </div>
+</div>
+
+
+
+    <main>
+    
+    <section class="">
+    <div class="swiper-container startpage-slider">
+        <div class="swiper-wrapper">
+            
+                <div class="startpage-header swiper-slide">
+                    
+                        <div class="d-block d-sm-none mobile-container-category-badge text-shadow-default">
+                            <span class="badge category-badge">Dedicated Servers</span>
+                            <span class="subcategory-badge">GPU-Line</span>
+                        </div>
+                    
+                    <picture class="header-image-product">
+                        
+                            <source
+                                media="(max-width: 767px)"
+                                srcset="https://cdn.hetzner.com/assets/Uploads/Hetzner-GPU-Server_gex430_small.webp"
+                                width="375"
+                                height="516">
+                        
+                        
+                            <source
+                                media="(max-width: 1199px)"
+                                srcset="https://cdn.hetzner.com/assets/Uploads/Hetzner-GPU-Server_gex430_mid.webp"
+                                width="1200"
+                                height="597">
+                        
+                        <img
+                            src="https://cdn.hetzner.com/assets/Uploads/Hetzner-GPU-Server_gex430_big.webp"
+                            alt="Hetzner GPU Server gex430 big"
+                            width="2401"
+                            height="940"
+                            fetchpriority="high">
+                    </picture>
+                    <div class="container container-slider-startpage">
+                        <div class="row row-flex-center-all">
+                            
+                                <div class="d-none d-sm-block color-white">
+                                    <div class="container-category-badge text-shadow-default">
+                                        <span class="badge category-badge">Dedicated Servers</span>
+                                        <span class="subcategory-badge">GPU-Line</span>
+                                    </div>
+                                </div>
+                            
+                            <div class="col-lg-7 col-md-8 col-sm-12 col-12">
+                                <div class="color-white">
+                                    <ul class="list-unstyled list-big-headlines">
+                                        <li>Four GPUs, one server:</li>
+                                        <li><p><span>the GEX430</span></p></li>
+                                        <li></li>
+                                    </ul>
+                                    <p class="lead text-shadow-default"><p><span>With a full 384 GB of VRAM and four NVIDIA RTX PRO™ 6000 GPUs, the GEX430 multi-GPU server is ideal for demanding AI workloads. </span></p></p>
+                                    
+
+                                    <div class="slider-buttons-container">
+                                        <ul class="list-unstyled list-inline list-buttons">
+    
+        
+            <li>
+                <a
+    href="/dedicated-rootserver/matrix-gpu/"
+    
+    data-link="/dedicated-rootserver/matrix-gpu/"
+    data-index="1"
+    data-position="1"
+    class="
+        btn btn-lg btn-prio-1 on-brand slide-active-1 cta-link
+        
+    "
+>
+    Explore GEX430
+    
+</a>
+
+            </li>
+        
+        
+        
+    
+</ul>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            
+        </div>
+        
+        <div class="absolute d-none d-md-flex scroll-msg-container">
+            <div class="scroll-msg-inner">
+                <div class="scroll-msg-wheel"></div>
+            </div>
+            <div class="scroll-msg-text text-shadow-default">
+                Scroll Down
+            </div>
+        </div>
+    </div>
+</section>
+
+    
+    <section class="background-color-grey">
+        <div class="d-none d-sm-block">
+            <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+        </div>
+        <div class="inner-content-top-in-bottom-out">
+            <div class="container">
+                <h1 class="text-center">
+                    Product overview
+                </h1>
+                <div class="row d-flex flex-wrap">
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/sb/"
+                    data-title="Server Auction"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/icon-circle-serverboerse2.svg" alt="Icon Server Auction Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/sb/"
+                    data-title="Server Auction"
+                    class="product-card-cta-track-title"
+                >
+                    Server Auction
+                </a>
+            </p>
+            <p class="margin-0">Prices drop &amp; excitement mounts. Place bids in our Server Auction!</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="auction"
+                            product-key="auction"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 77.70 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/sb/"
+                data-title="Server Auction"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/dedicated-rootserver/"
+                    data-title="Dedicated Server"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/dedicated-rootserver.svg" alt="Icon Dedicated Server Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/dedicated-rootserver/"
+                    data-title="Dedicated Server"
+                    class="product-card-cta-track-title"
+                >
+                    Dedicated Server
+                </a>
+            </p>
+            <p class="margin-0">Dedicated root servers to meet any need. Top performance with an excellent connection.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="10003"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 59.00 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/dedicated-rootserver/"
+                data-title="Dedicated Server"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/cloud/"
+                    data-title="Cloud"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/icon-circle-cloud.svg" alt="Icon Cloud Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/cloud/"
+                    data-title="Cloud"
+                    class="product-card-cta-track-title"
+                >
+                    Cloud
+                </a>
+            </p>
+            <p class="margin-0">A little money gets you lots of cloud. Flexible cloud servers with high-end-hardware.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="173012"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 5.49 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/cloud/"
+                data-title="Cloud"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/managed-server/"
+                    data-title="Managed Servers"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/managed-server.svg" alt="Icon Managed Servers Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/managed-server/"
+                    data-title="Managed Servers"
+                    class="product-card-cta-track-title"
+                >
+                    Managed Servers
+                </a>
+            </p>
+            <p class="margin-0">Stress-free server connection. We‘ll take care of the technical stuff.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="10442"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 34.00 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/managed-server/"
+                data-title="Managed Servers"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/webhosting/"
+                    data-title="Web hosting"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/web-hosting.svg" alt="Icon Web hosting Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/webhosting/"
+                    data-title="Web hosting"
+                    class="product-card-cta-track-title"
+                >
+                    Web hosting
+                </a>
+            </p>
+            <p class="margin-0">The quick and cheap way to your own homepage. Prices for beginners and businesses.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="394"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 1.60 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/webhosting/"
+                data-title="Web hosting"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/storage/storage-share/"
+                    data-title="Storage Share"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/icon-circle-storage-share.svg" alt="Icon Storage Share Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/storage/storage-share/"
+                    data-title="Storage Share"
+                    class="product-card-cta-track-title"
+                >
+                    Storage Share
+                </a>
+            </p>
+            <p class="margin-0">Easily store and share files. Access your data at any time and from any place with Storage Share.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="166886"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 4.29 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/storage/storage-share/"
+                data-title="Storage Share"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/storage/storage-box/"
+                    data-title="Storage Boxes"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/storage-box.svg" alt="Icon Storage Boxes Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/storage/storage-box/"
+                    data-title="Storage Boxes"
+                    class="product-card-cta-track-title"
+                >
+                    Storage Boxes
+                </a>
+            </p>
+            <p class="margin-0">Access your storage from everywhere and at any time via PC, smartphone, and tablet.</p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    <ho-localization-provider>
+                        <ho-price-container
+                            class="d-inline-block product-card-price global-gradient-color"
+                            price-view="startpage_product_cards"
+                            product-key="217"
+                        >
+                            
+                                <span slot="start">Starting at </span>
+                            
+                            <span class="visually-hidden">€ 3.20 per month, excl. VAT</span>
+                        </ho-price-container>
+                    </ho-localization-provider>
+                
+            </div>
+            <a
+                href="/storage/storage-box/"
+                data-title="Storage Boxes"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 align-content-stretch d-flex">
+    <div class="info-box info-box-with-icon global-border-radius-4 d-flex flex-column justify-content-between">
+        <div class="info-box-icon-container">
+            <div class="info-box-icon">
+                <a
+                    href="/custom-solutions/"
+                    data-title="Custom Solutions"
+                    class="product-card-cta-track-icon"
+                >
+                    <img src="https://cdn.hetzner.com/assets/Uploads/icon-custom-solutions-red.svg" alt="Icon Custom Solutions Hetzner Online">
+                </a>
+            </div>
+        </div>
+        <div class="info-box-content info-box-content-startpage">
+            <p class="product-card-headline">
+                <a
+                    href="/custom-solutions/"
+                    data-title="Custom Solutions"
+                    class="product-card-cta-track-title"
+                >
+                    Custom Solutions
+                </a>
+            </p>
+            <p class="margin-0">Because your business isn’t one size fits all. Get the tailored setup and hardware you need.  </p>
+        </div>
+        <div class="info-box-ref">
+            <div class="info-box-price">
+                
+                    on demand
+                
+            </div>
+            <a
+                href="/custom-solutions/"
+                data-title="Custom Solutions"
+                class="btn btn-lg btn-prio-3 on-light sliding-background product-card-cta-track"
+            >
+                Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+                    
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="text-center pt-30">
+                            You need Support?
+                            <a
+                                class="text-link text-link-right"
+                                href="/support-center/"
+                            >
+                                Click here
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+    </section>
+
+
+
+    
+        <section class="background-image-cta-server-auction">
+    <div class="inner-content-top-in-bottom-in">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 col-lg-offset-2 col-md-5 col-md-offset-1 col-sm-6 col-12">
+                    <ul class="list-unstyled list-big-headlines color-white">
+                        <li><h2 class="margin-0">Server auction</h2></li>
+                        <li>The clock is ticking!</li>
+                    </ul>
+                    <p class="lead color-white">It's this easy:</p>
+                    <ul class="list-unstyled list-cta-server-auction">
+                        <li>1. Enter your desired hardware specification.</li>
+                        <li>2. Compare offers.</li>
+                        <li>3. Keep an eye on price changes.</li>
+                        <li>4. Snap up your offer.</li>
+                    </ul>
+                </div>
+                <div class="col-lg-4 col-md-5 col-sm-6 col-12">
+                    <div class="info-box global-border-radius-4">
+                        <div class="info-box-content">
+                            <p class="margin-0">
+                                But, don't wait too long or somebody else might beat you to the bargain.
+                            </p>
+                        </div>
+                        <hr class="hr-grey">
+                        <div class="info-box-content">
+                            <p class="margin-0 lead">
+                                Reduction in:<br>
+                                <strong
+                                    id="sb-time">For more information, see our Server Auction</strong><br>
+                                <span class="font-size-normal color-green">
+                                    <strong id="sb-name"></strong>
+                                </span>
+                            </p>
+                        </div>
+                        <div class="info-box-ref">
+                            <a
+                                id="button-server-auction"
+                                href="sb/"
+                                class="btn btn-prio-1 btn-lg on-dark"
+                            >
+                                <i class="fa fa-gavel"></i> Server auction
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+    
+    
+        <section class="background-color-grey">
+    <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+    <div class="inner-content-top-out-bottom-out">
+        <div class="container">
+      <h2 class="text-center">News / Press</h2>
+            <div class="row">
+                <div class="news-press-section">
+                    <div class="press-news-container">
+    <div class="col-md-6">
+        <div class="headline-container">
+            <h3>News</h3>
+            <small>
+                <a class="btn btn-sm btn-text-link on-dark sliding-bottom-border" href="/news/">
+                    Show all
+                    <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+                </a>
+            </small>
+        </div>
+        <ul class="list-unstyled list-news">
+            
+                <li class="list-card-item">
+    
+        <p><small>6. October 2026</small></p>
+
+    
+    <h4>
+        
+            The new GPU Server GEX63 for professional AI Workloads
+        
+    </h4>
+    <p class="list-card-preview">
+        
+            With the new GEX63, Hetzner offers a GPU server featuring an NVIDIA RTX PRO™ 6000 Blackwell Max-Q and 96 GB of GDDR7 ECC VRAM.
+        
+    </p>
+    <a class="btn btn-md btn-text-link sliding-bottom-border" href="/news/der-neue-gpu-server-gex63-fuer-professionelle-ki-workloads/">
+        Show more
+        <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+    </a>
+</li>
+
+            
+                <li class="list-card-item">
+    
+        <p><small>1. September 2026</small></p>
+
+    
+    <h4>
+        
+            The new GEX45 GPU server: AI power at an entry-level price
+        
+    </h4>
+    <p class="list-card-preview">
+        
+            With the new GEX45, Hetzner is launching a GPU server that gives you professional-grade GPU performance at an attractive entry-level price.
+        
+    </p>
+    <a class="btn btn-md btn-text-link sliding-bottom-border" href="/news/the-new-gex45-gpu-server-ai-power-at-an-entry-level-price/">
+        Show more
+        <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+    </a>
+</li>
+
+            
+                <li class="list-card-item">
+    
+        <p><small>31. July 2026</small></p>
+
+    
+    <h4>
+        
+            Hetzner Named Among Bavaria’s Best 50 Once Again
+        
+    </h4>
+    <p class="list-card-preview">
+        
+            Hetzner is once again among Bavaria’s 50 fastest-growing medium-sized companies in 2026.
+        
+    </p>
+    <a class="btn btn-md btn-text-link sliding-bottom-border" href="/news/hetzner-zaehlt-zu-bayerns-best-50/">
+        Show more
+        <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+    </a>
+</li>
+
+            
+        </ul>
+    </div>
+</div>
+
+                    <div class="press-news-container">
+    <div class="col-md-6">
+        <div class="headline-container">
+            <h3>Press Releases</h3>
+            <small>
+                <a class="btn btn-sm btn-text-link on-dark sliding-bottom-border"
+                   href="/pressroom/">
+                    Show all
+                    <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+                </a>
+            </small>
+        </div>
+        <ul class="list-unstyled list-news">
+    
+        <li>
+            <p><small>10. November 2026</small></p>
+            
+                <h4>Price Reduction: Cloud Servers in Helsinki now 15 percent cheaper</h4>
+            
+            <p class="list-card-preview">
+                
+                    Starting 10. November 2026, we are reducing prices for cloud servers at our Helsinki (HEL1) location by 15 percent for new orders and rescales. Which cloud servers are affected? The…
+                
+            </p>
+            <a class="btn btn-md btn-text-link sliding-bottom-border" href="pressroom/price-reduction-cloud-servers-in-helsinki-now-15-percent-cheaper/">
+                Show more
+                <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+            </a>
+        </li>
+    
+        <li>
+            <p><small>21. October 2026</small></p>
+            
+                <h4>Hetzner introduces its first multi-GPU server with four NVIDIA Blackwell GPUs</h4>
+            
+            <p class="list-card-preview">
+                
+                    With the GEX430, hosting provider Hetzner is expanding its portfolio to include its first multi-GPU server. The new model is equipped with four NVIDIA RTX PRO™ 6000 Blackwell Max-Q GPUs…
+                
+            </p>
+            <a class="btn btn-md btn-text-link sliding-bottom-border" href="pressroom/hetzner-introduces-its-first-multi-gpu-server-with-four-nvidia-blackwell-gpus/">
+                Show more
+                <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+            </a>
+        </li>
+    
+        <li>
+            <p><small>16. October 2026</small></p>
+            
+                <h4>Hetzner wins the 2026 IT Award in Gold for “Sovereign Cloud”</h4>
+            
+            <p class="list-card-preview">
+                
+                    Gunzenhausen/Augsburg, Germany, 16 October 2026 – Hetzner was honored for the first time with Gold in the “Sovereign Cloud” category at this year’s IT Awards presented by Vogel IT-Medien. The…
+                
+            </p>
+            <a class="btn btn-md btn-text-link sliding-bottom-border" href="pressroom/hetzner-wins-the-2026-it-award-in-gold-for-sovereign-cloud/">
+                Show more
+                <i class="fa-solid fa-arrow-right btn-text-link-icon-right"></i>
+            </a>
+        </li>
+    
+</ul>
+
+    
+
+
+
+    </div>
+</div>
+
+               </div>
+            </div>
+        </div>
+    </div>
+    <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+</section>
+
+    
+    
+        <section class="background-image-cta-domain hidden-xs">
+    <div class="inner-content-top-in-bottom-in">
+        <div class="container">
+            <h2 class="text-center color-white">
+                Get your domain now
+            </h2>
+        <div class="row">
+            <div class="col-lg-1 col-md-2 col-sm-2 hidden-xs text-right">
+                <strong class="domain-input-prefix color-white">www.</strong>
+            </div>
+        <div class="col-lg-11 col-md-10 col-sm-10 col-12">
+            <form id="whoisForm">
+                <div class="input-group input-group-lg">
+                    <input
+                        type="text"
+                        class="form-control"
+                        placeholder="desireddomain.com"
+                        value=""
+                        id="domainInput">
+                    <span class="input-group-btn">
+                        <button id="additional-domain-cta-track" class="btn btn-lg btn-prio-1" type="submit">
+                            <i class="fa fa-search"></i>
+                            <span class="hidden-xs">
+                                Search
+                            </span>
+                        </button>
+                    </span>
+                </div>
+            </form>
+            <div class="search-bar-instructions color-white">
+                Enter <strong>any search term</strong> or use the following form <strong>example.de</strong> to start a fast check. Additional information such as <strong>www</strong> or <strong>http://</strong> are not required.
+            </div>
+        </div>
+        </div>
+        </div>
+    </div>
+</section>
+
+
+    
+    
+        
+            <section class="background-color-light-grey">
+    <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-light-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+    <div class="inner-content-top-out-bottom-out">
+        <div class="container">
+            <h2 class="text-center">Awards</h2>
+            <div class="awards-container">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="ho-awards-container">
+                            
+                                
+                                    <div class="ho-award">
+    <div class="wrapper-award-img">
+        <img
+            class="img-responsive center-block"
+            src="https://cdn.hetzner.com/assets/Uploads/Bayerns-Best-50-2026-Hetzner-2-1__ScaleMaxWidthWzMyNl0_ExtRewriteWyJ3ZWJwIiwid2VicCJd.webp"
+            alt="Award Bayerns Best 50 2026"
+            width="326"
+            height="165"
+            loading="lazy"
+        >
+    </div>
+    <div class="award-description">
+        Bayerns Best 50 2026
+    </div>
+</div>
+
+                                
+                                    <div class="ho-award">
+    <div class="wrapper-award-img">
+        <img
+            class="img-responsive center-block"
+            src="https://cdn.hetzner.com/assets/Uploads/eco-award-2011__ScaleMaxWidthWzMyNl0_ExtRewriteWyJ3ZWJwIiwid2VicCJd.webp"
+            alt="Award ECO Award"
+            width="165"
+            height="161"
+            loading="lazy"
+        >
+    </div>
+    <div class="award-description">
+        ECO Award
+    </div>
+</div>
+
+                                
+                                    <div class="ho-award">
+    <div class="wrapper-award-img">
+        <img
+            class="img-responsive center-block"
+            src="https://cdn.hetzner.com/assets/Uploads/SPS2024-Award-platin__ScaleMaxWidthWzMyNl0_ExtRewriteWyJwbmciLCJ3ZWJwIl0.webp"
+            alt="Award Readers&#039; Choice 2024"
+            width="250"
+            height="198"
+            loading="lazy"
+        >
+    </div>
+    <div class="award-description">
+        Readers&#039; Choice 2024
+    </div>
+</div>
+
+                                
+                                    <div class="ho-award">
+    <div class="wrapper-award-img">
+        <img
+            class="img-responsive center-block"
+            src="https://cdn.hetzner.com/assets/Uploads/SPS2025-Award__ScaleMaxWidthWzMyNl0_ExtRewriteWyJwbmciLCJ3ZWJwIl0.webp"
+            alt="Award Readers&#039; Choice 2025"
+            width="250"
+            height="198"
+            loading="lazy"
+        >
+    </div>
+    <div class="award-description">
+        Readers&#039; Choice 2025
+    </div>
+</div>
+
+                                
+                                    <div class="ho-award">
+    <div class="wrapper-award-img">
+        <img
+            class="img-responsive center-block"
+            src="https://cdn.hetzner.com/assets/Uploads/SPS2026-Award__ScaleMaxWidthWzMyNl0_ExtRewriteWyJwbmciLCJ3ZWJwIl0.webp"
+            alt="Award Readers&#039; Choice 2026"
+            width="250"
+            height="190"
+            loading="lazy"
+        >
+    </div>
+    <div class="award-description">
+        Readers&#039; Choice 2026
+    </div>
+</div>
+
+                                
+                            
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="container" style="height:0">
+    <div class="custom-supplement-section custom-supplement-section-light-grey">
+        <svg class="supplement-element-left">
+            <polygon points="0,11 11,0 11,22 "/>
+        </svg>
+        <svg class="supplement-element-middle">
+            <rect width="100%" height="100%"/>
+        </svg>
+        <svg class="supplement-element-right">
+            <polygon points="0,0 11,11 0,22"/>
+        </svg>
+    </div>
+</div>
+
+
+</section>
+
+        
+    
+</main>
+
+
+
+
+    <footer id="footer">
+    <div class="container container-footer">
+        <div class="footer-wrapper footer-wrapper-full">
+            <div class="footer-full-main">
+                <div class="footer-brand-section">
+<a class="footer-brand" href="https://www.hetzner.com/">
+    <img
+        src="/_resources/themes/hetzner/images/logo/hetzner-logo.svg?m=1794292585"
+        class="footer-logo" alt="Logo Hetzner Online"
+        height="21px"
+        width="171.297px"
+    >
+</a>
+
+<div class="footer-newsletter-section">
+    <span>Subscribe to our Newsletter</span>
+    <form action="/newsletter/" method="get">
+    <div class="input-group input-group-footer">
+        <input
+            class="form-control email text"
+            type="email"
+            name="email"
+            value=""
+            required="required"
+            aria-required="true"
+            placeholder="mail address"
+        >
+        <span class="input-group-btn">
+                    <button
+                        class="btn btn-prio-1"
+                        type="submit"
+                        aria-label="Subscribe to the newsletter"
+                    >
+                        <i class="fa fa-angle-right" aria-hidden="true"></i>
+                    </button>
+                </span>
+    </div>
+</form>
+</div>
+</div>
+
+                <div class="footer-menu">
+    
+        <div class="footer-menu-sub">
+            <span class="footer-menu-headline">
+                Hetzner
+                <i class="fa fa-angle-down"></i>
+            </span>
+            <div class="footer-menu-links">
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/unternehmen/ueber-uns/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Company
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/customers/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Our Customers
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/unternehmen/nachhaltigkeit/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Sustainability
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/blog/"
+                        
+                    >
+                        
+                            <span class="highlight-footer-new">
+                                <span data-text="new">new</span>
+                            </span>
+                        
+                        <span class="link-name">
+                            Blog
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="https://career.hetzner.com/"
+                        target="_blank"
+                    >
+                        
+                        <span class="link-name">
+                            Career
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/pressroom/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Pressroom
+                        </span>
+                    </a>
+                
+            </div>
+        </div>
+    
+        <div class="footer-menu-sub">
+            <span class="footer-menu-headline">
+                Support
+                <i class="fa fa-angle-down"></i>
+            </span>
+            <div class="footer-menu-links">
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/support/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Support Center
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/support/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Contact
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/unternehmen/downloads/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Downloads
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="https://docs.hetzner.com/"
+                        target="_blank"
+                    >
+                        
+                        <span class="link-name">
+                            Hetzner Docs
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="https://status.hetzner.com/"
+                        target="_blank"
+                    >
+                        
+                        <span class="link-name">
+                            Status
+                        </span>
+                    </a>
+                
+            </div>
+        </div>
+    
+        <div class="footer-menu-sub">
+            <span class="footer-menu-headline">
+                Legal
+                <i class="fa fa-angle-down"></i>
+            </span>
+            <div class="footer-menu-links">
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/legal/legal-notice/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Legal notice
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/legal/privacy-policy/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Data privacy
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/legal/system-policies/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            System policies
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/legal/terms-and-conditions/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Terms and conditions
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="/legal/digital-services-act/"
+                        
+                    >
+                        
+                        <span class="link-name">
+                            Digital Services Act
+                        </span>
+                    </a>
+                
+                    <a 
+                        class="footer-menu-link" 
+                        href="https://abuse.hetzner.com/"
+                        target="_blank"
+                    >
+                        
+                        <span class="link-name">
+                            Abuse form
+                        </span>
+                    </a>
+                
+            </div>
+        </div>
+    
+</div>
+
+            </div>
+            <div class="footer-grey-section">
+    <div class="footer-grey-section-left">
+        <ho-localization-provider>
+            <ho-lvc-switch
+                languages="de,en,fr,es"
+                use-api="true"
+                theme="grey"
+                size="compact"
+                short-currency
+                short-vat
+            ></ho-lvc-switch>
+        </ho-localization-provider>
+        <div class="footer-copyright">
+    © 2026
+    Hetzner Online GmbH. All Rights Reserved.
+    
+        Prices 
+        <ho-localization-provider>
+            <ho-vat-holder></ho-vat-holder>
+        </ho-localization-provider>
+    
+</div>
+
+    </div>
+    <div class="footer-grey-section-right">
+        <a
+    class="footer-social-icon"
+    href="https://www.facebook.com/hetzner.de"
+    aria-label="Visit us on facebook"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-facebook-hover.svg?m=1794292585"
+        alt="facebook logo"
+        width="40"
+        height="40"
+    >
+</a>
+<a
+    class="footer-social-icon"
+    href="https://www.instagram.com/hetzner.online/"
+    aria-label="Visit us on instagram"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-instagram-hover.svg?m=1794292585"
+        alt="instagram logo"
+        width="40"
+        height="40"
+    >
+</a>
+<a
+    class="footer-social-icon"
+    href="https://www.youtube.com/channel/UC5GXP-_6UWl5I9pisIDohUA"
+    aria-label="Visit us on youtube"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-youtube-hover.svg?m=1794292585"
+        alt="youtube logo"
+        width="40"
+        height="40"
+    >
+</a>
+<a
+    class="footer-social-icon"
+    href="https://mastodon.hetzner.social/@hetzner"
+    aria-label="Visit us on Mastodon"
+    target="_blank"
+    rel="me"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-mastodon-hover.svg?m=1794292585"
+        alt="mastodon logo"
+        width="40"
+        height="40"
+    >
+</a>
+<a
+    class="footer-social-icon"
+    href="https://twitter.com/Hetzner_Online"
+    aria-label="Visit us on x.com (formerly twitter)"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-x-twitter-hover.svg?m=1794292585"
+        alt="twitter logo"
+        width="40"
+        height="40"
+    >
+</a>
+<a
+    class="footer-social-icon"
+    href="https://www.linkedin.com/company/hetzner-online"
+    aria-label="Visit us on linkedin"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <img
+        src="/_resources/themes/hetzner/images/icons/social-media/ICO-linkedin-hover.svg?m=1794292585"
+        alt="linkedin logo"
+        width="40"
+        height="40"
+    >
+</a>
+
+
+    </div>
+</div>
+
+        </div>
+    </div>
+</footer>
+
+
+<div class="back-top animate animated"><i class="fa fa-arrow-up"></i></div>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/runtime.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/vendors.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/app.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/static/dist/bundle.js?m=1794292632"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/initmodal.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/startPageSwiper.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/startPage.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/abTestingStartPage.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/layoutScripts.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/sectionScripts.js?m=1794292637"></script>
+<script type="application/javascript" src="/_resources/themes/hetzner/dist/productPageScripts.js?m=1794292637"></script>
+</body>
+</html>
+
