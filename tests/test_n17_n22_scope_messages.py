@@ -752,3 +752,30 @@ class TestRemainingBytesAreBytes(unittest.TestCase):
         with self.assertRaises(loader.AdapterError) as caught:
             loader.load_exchange(_write(blob.encode("utf-8")))
         self.assertIn("剩余 6 字节", str(caught.exception))
+
+
+class TestEncodingIsRequired(unittest.TestCase):
+    """M1（4 BOT 六审）：`encoding` 不许有默认值。
+
+    理由：默认 `latin-1` 给了"忘了传也不会炸"的错觉，而它**会在多字节文本上炸**：
+
+        _char_index_at_byte("…中文正文", 10, "latin-1") → UnicodeEncodeError
+
+    4 BOT 写复核脚本时两次踩到。默认值去掉后，忘传立刻 `TypeError`，而不是在特定输入上崩。
+    """
+
+    def test_declared_body_end_requires_encoding(self):
+        with self.assertRaises(TypeError):
+            loader._declared_body_end("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc")
+
+    def test_find_response_offset_requires_encoding(self):
+        with self.assertRaises(TypeError):
+            loader.find_response_offset("GET / HTTP/1.1\r\n\r\n", notes=[])
+
+    def test_announce_parse_scope_requires_encoding(self):
+        with self.assertRaises(TypeError):
+            loader._announce_parse_scope("HTTP/1.1 200 OK\r\n\r\n", [], None)
+
+    def test_char_index_helper_requires_encoding(self):
+        with self.assertRaises(TypeError):
+            loader._char_index_at_byte("abc", 1)

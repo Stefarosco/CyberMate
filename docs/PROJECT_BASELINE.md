@@ -511,7 +511,7 @@ HEAD（现取）      = 2ed4858 ｜ 分支 master ｜ 提交 648 ｜ 脏 0 —�
 | N18 | 命名空间根 `<burp:items>` 判 unknown | 真 Burp 不带前缀，属二次加工；改根判据属行为变更 |
 | N19 | 纯 HTML 页少了「根元素是 `<html>`」这个提示 | 判定方向更对，只是文案少一句 |
 | N21 | 前置注释的 raw 抓包判 unknown（Burp 分支容忍） | 改 `_looks_like_raw` 首行判据属行为变更 |
-| 待判 | `encoding` 参数默认 `latin-1`（4 BOT 六审） | 生产调用点都传了，不是活 bug；属 API 收紧，留给下一批 |
+| ~~待判~~ 已关闭 | `encoding` 参数默认 `latin-1`（4 BOT 六审） | 已改为必填（`_declared_body_end` / `find_response_offset` / `_announce_parse_scope`），忘传即 `TypeError`；4 条用例钉住。**发布后加固**：无输出变化、无规则集变化，`v1.7.3` tag 仍指发布提交，本改动只在其后的 master 上 |
 | 待判 | ZAP 导出 `static-png.raw` 双重编码 | 采集侧的锅，loader 忠实还原；只记进 `data/README-语料说明.md` |
 
 ### 14.5 一条基线更正

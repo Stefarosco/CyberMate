@@ -1218,7 +1218,7 @@ def _header_value(pairs, name):
     return None
 
 
-def find_response_offset(text: str, *, notes: list, encoding: str = "latin-1"):
+def find_response_offset(text: str, *, notes: list, encoding: str):
     """找响应起点（D8）。
 
     分界**不再只靠"行首匹配 HTTP/"**：真实抓包里请求正文末尾常常没有 CRLF，响应
@@ -1369,7 +1369,7 @@ def _byte_len(text: str, encoding: str) -> int:
         return len(text.encode("utf-8", "surrogateescape"))
 
 
-def _declared_body_end(message_text, base=0, encoding="latin-1"):
+def _declared_body_end(message_text, *, encoding: str, base=0):
     """按 Content-Length / chunked 算出正文结束的绝对偏移；算不出返回 None。
 
     O1 的核心：只报**算得出来**的事实，不猜。
@@ -1514,7 +1514,7 @@ def _describe_leftover(leftover: str) -> str:
     return "，形态不像任何报文首行（多半是未声明的正文）"
 
 
-def _announce_parse_scope(text, notes, path, parsed_end=None, encoding="latin-1"):
+def _announce_parse_scope(text, notes, path, parsed_end=None, *, encoding: str):
     """O1（用户裁决）：只陈述本次解析到哪，不猜「还有几段」。
 
     无条件说明「一份文件 = 一笔事务」，同文件里的其它报文不会被静默当成已分析；
@@ -1537,7 +1537,7 @@ def _announce_parse_scope(text, notes, path, parsed_end=None, encoding="latin-1"
     leftover = text[parsed_end:]
     if not leftover.strip():
         return
-    extra = _count_parsable_messages(text, parsed_end)
+    extra = _count_parsable_messages(text, parsed_end, encoding)
     if extra:
         notes.append(
             f"解析范围：其后还能按 Content-Length / chunked **完整切出 {extra} 笔报文**，"
@@ -1551,7 +1551,7 @@ def _announce_parse_scope(text, notes, path, parsed_end=None, encoding="latin-1"
     )
 
 
-def _count_parsable_messages(text, start):
+def _count_parsable_messages(text, start, encoding):
     """从 `start` 之后数出「能被严格切分器完整定界」的报文笔数（最多数 99 笔）。
 
     判据是可证伪的：每笔都必须 `_declared_body_end` 给出正数边界。
@@ -1565,7 +1565,7 @@ def _count_parsable_messages(text, start):
         probe = rest[lead:]
         if not probe.strip():
             break
-        end = _declared_body_end(probe)
+        end = _declared_body_end(probe, encoding=encoding)
         if not end or end <= 0:
             break
         count += 1
